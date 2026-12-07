@@ -10,10 +10,13 @@ import type { Lang } from "./i18n";
 export const esc = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function layout(lang: Lang, body: string) {
+export function layout(lang: Lang, body: string, selfSignup = false) {
   const dir = lang === "ar" ? "rtl" : "ltr";
-  const footer =
-    lang === "ar"
+  const footer = selfSignup
+    ? lang === "ar"
+      ? "Omnirent<br>وصلتك هذه الرسالة لأنك أنشأت حساباً على getomnirent.com."
+      : "Omnirent<br>You got this email because you signed up on getomnirent.com."
+    : lang === "ar"
       ? "Omnirent · لوحة الوسيط<br>وصلتك هذه الرسالة لأن فريق Omnirent أنشأ حساباً لشركتك."
       : "Omnirent · Broker dashboard<br>You got this email because the Omnirent team set up an account for your company.";
   return `<!doctype html><html lang="${lang}" dir="${dir}"><body style="margin:0;background:#F3F4F6;font-family:Outfit,'IBM Plex Sans Arabic',Arial,sans-serif;color:#111827">
@@ -112,5 +115,35 @@ export function brokerResetEmail(opts: { lang: Lang; to: string; firstName: stri
   const text = ar
     ? `مرحباً ${firstName}،\nلتعيين كلمة مرور جديدة افتح الرابط (صالح 60 دقيقة ولمرة واحدة):\n${link}`
     : `Hi ${firstName},\nOpen this link to set a new password (works once, expires in 60 minutes):\n${link}`;
+  return { to, subject, html, text };
+}
+
+// Owner self sign-up (landing page): the "set your password" link from the
+// sign-up's last screen. Same layout as the invite; wording from the
+// sign-up design ("Set your password", works for 24 hours).
+export function ownerSetupEmail(opts: { lang: Lang; to: string; firstName: string; link: string }): Email {
+  const { lang, to, firstName, link } = opts;
+  const ar = lang === "ar";
+  const subject = ar ? "عيّن كلمة المرور لحسابك على Omnirent" : "Set your Omnirent password";
+  const html = layout(
+    lang,
+    h1(ar ? `مرحباً ${firstName}،` : `Hi ${firstName},`) +
+      p(
+        ar
+          ? "أهلاً بك في Omnirent، بدأت تجربتك المجانية. عيّن كلمة المرور لتدخل إلى حسابك من أي جهاز."
+          : "Welcome to Omnirent, your free trial has started. Set your password so you can sign in from any device.",
+      ) +
+      button(link, ar ? "تعيين كلمة المرور" : "Set my password") +
+      small(
+        ar
+          ? 'الرابط صالح لمدة <strong style="color:#111827">24 ساعة</strong> ويعمل مرة واحدة.'
+          : 'The link works once and expires in <strong style="color:#111827">24 hours</strong>.',
+      ) +
+      plainLink(lang, link),
+    true,
+  );
+  const text = ar
+    ? `مرحباً ${firstName}،\nعيّن كلمة المرور لحسابك على Omnirent من هذا الرابط (صالح 24 ساعة ويعمل مرة واحدة):\n${link}`
+    : `Hi ${firstName},\nSet your Omnirent password here (works once, expires in 24 hours):\n${link}`;
   return { to, subject, html, text };
 }

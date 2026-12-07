@@ -6,7 +6,9 @@
 import { prisma } from "./db";
 import { hashSecret } from "./tokens";
 
-export async function findUsableBrokerToken(secret: string, type: "RESET" | "INVITE") {
+// SETUP is the "set your password" link an owner gets after signing up on
+// the landing page: they are already active, just without a password.
+export async function findUsableBrokerToken(secret: string, type: "RESET" | "INVITE" | "SETUP") {
   if (!secret || secret.length > 100) return null;
   const token = await prisma.brokerToken.findUnique({
     where: { tokenHash: hashSecret(secret) },
@@ -17,5 +19,6 @@ export async function findUsableBrokerToken(secret: string, type: "RESET" | "INV
   if (brokerUser.broker.status !== "ACTIVE") return null;
   if (type === "RESET" && brokerUser.status !== "ACTIVE") return null;
   if (type === "INVITE" && brokerUser.status !== "INVITED") return null;
+  if (type === "SETUP" && (brokerUser.status !== "ACTIVE" || brokerUser.passwordHash)) return null;
   return token;
 }

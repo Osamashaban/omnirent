@@ -174,7 +174,10 @@ function checkNewPassword(form: FormData): BrokerPasswordState {
 }
 
 export async function brokerAcceptInvite(_prev: BrokerPasswordState, form: FormData): Promise<BrokerPasswordState> {
-  const token = await findUsableBrokerToken(String(form.get("token") ?? ""), "INVITE");
+  // An Ops invite, or the "set your password" link an owner gets after
+  // signing up on the landing page.
+  const secret = String(form.get("token") ?? "");
+  const token = (await findUsableBrokerToken(secret, "INVITE")) ?? (await findUsableBrokerToken(secret, "SETUP"));
   if (!token) return { expired: true };
 
   const state = checkNewPassword(form);
@@ -190,7 +193,7 @@ export async function brokerAcceptInvite(_prev: BrokerPasswordState, form: FormD
     }),
     // This link, and any older one still around, can't be used again.
     prisma.brokerToken.updateMany({
-      where: { brokerUserId: token.brokerUserId, type: "INVITE", usedAt: null },
+      where: { brokerUserId: token.brokerUserId, type: { in: ["INVITE", "SETUP"] }, usedAt: null },
       data: { usedAt: now },
     }),
   ]);

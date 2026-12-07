@@ -73,8 +73,10 @@ export default async function BrokersPage({ searchParams }: Props) {
       id: broker.id,
       company: broker.companyName,
       initials: companyInitials(broker.companyName),
-      cityId: broker.mainCityId,
-      city: lang === "ar" ? broker.mainCity.nameAr : broker.mainCity.nameEn,
+      // Owners who signed up themselves may have picked a city Ops doesn't
+      // list; the list then shows what they picked, and Edit asks for a city.
+      cityId: broker.mainCityId ?? "",
+      city: broker.mainCity ? (lang === "ar" ? broker.mainCity.nameAr : broker.mainCity.nameEn) : (broker.signupCity ?? ""),
       approxUnits: broker.approxUnits,
       notes: broker.notes ?? "",
       contact: user?.name ?? "",
@@ -104,7 +106,7 @@ export default async function BrokersPage({ searchParams }: Props) {
     c.cities.map((city) => ({ id: city.id, name: lang === "ar" ? city.nameAr : city.nameEn, country: lang === "ar" ? c.nameAr : c.nameEn })),
   );
   for (const broker of brokers) {
-    if (!cities.some((c) => c.id === broker.mainCityId)) {
+    if (broker.mainCityId && broker.mainCity && !cities.some((c) => c.id === broker.mainCityId)) {
       cities.push({ id: broker.mainCityId, name: lang === "ar" ? broker.mainCity.nameAr : broker.mainCity.nameEn, country: "", hidden: true });
     }
   }
