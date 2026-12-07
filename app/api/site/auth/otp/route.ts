@@ -24,9 +24,6 @@ export async function POST(request: Request) {
   const ip = await clientIp();
   const now = new Date();
 
-  const existing = await prisma.brokerUser.findFirst({ where: { mobile: phone }, select: { id: true } });
-  if (existing) return json({ exists: true });
-
   const [recent, locked, perIp] = await Promise.all([
     prisma.phoneCode.findMany({
       where: { phone, createdAt: { gte: new Date(now.getTime() - CODE_SEND_WINDOW_MS) } },
@@ -40,6 +37,16 @@ export async function POST(request: Request) {
     ip ? prisma.phoneCode.count({ where: { ip, createdAt: { gte: new Date(now.getTime() - 60 * 60 * 1000) } } }) : 0,
   ]);
   if (perIp >= CODE_MAX_SENDS_PER_IP) return json({ rateLimited: true, retryIn: 900 });
+
+  // "This number already has an account". The check is logged like a sent
+  // code (a row that can never be used), so the same per-number and
+  // per-address limits stop anyone from testing many numbers.
+  const existing = await prisma.brokerUser.findFirst({ where: { mobile: phone }, select: { id: true } });
+  if (existing) {
+    await prisma.phoneCode.create({ data: { phone, channel: "exists-check", codeHash: "-", expiresAt: now, ip } });
+    return json({ exists: true });
+  }
+
   const decision = sendDecision(recent, locked?.lockedUntil ?? null, now);
   if (!decision.ok) return json({ rateLimited: true, retryIn: decision.retryIn });
 
