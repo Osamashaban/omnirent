@@ -147,6 +147,8 @@ model Session {
 enum TokenType {
   RESET // "forgot password" link, valid 60 minutes
   INVITE // invite link, valid 7 days
+  SETUP // owner self sign-up: "set your password" link, valid 24 hours
+  WELCOME // owner self sign-up: signs the new owner in to the app once, valid 5 minutes
 }
 
 // Single-use links sent by email. Only the hash of the link's secret is stored.
@@ -283,11 +285,19 @@ enum BrokerUserStatus {
   DEACTIVATED
 }
 
+enum BrokerSource {
+  OPS_INVITE // added by Ops after a sales call
+  SELF_SIGNUP // signed up on the landing page (getomnirent.com/signup)
+}
+
 model Broker {
   id          String       @id @default(cuid())
   companyName String
-  mainCityId  String
-  mainCity    City         @relation(fields: [mainCityId], references: [id], onDelete: Restrict)
+  // Always set for brokers Ops adds. Owners who sign up themselves pick a
+  // city from the sign-up list; when it isn't one of Ops' cities this stays
+  // empty and signupCity keeps what they chose.
+  mainCityId  String?
+  mainCity    City?        @relation(fields: [mainCityId], references: [id], onDelete: Restrict)
   approxUnits Int?
   // From the intro call. Ops only: never shown to the broker.
   notes       String?
@@ -300,6 +310,16 @@ model Broker {
   // The company's group in Channex, made on its first publish. Its
   // properties go in it.
   channexGroupId String?
+
+  // Self sign-up answers (landing page). Empty for brokers Ops adds.
+  source       BrokerSource @default(OPS_INVITE)
+  propertyKind String? // "apartment" or "hostel"
+  unitsRange   String? // as chosen, e.g. "2 to 5 apartments"
+  signupCity   String? // as chosen, e.g. "North Coast (Sahel)"
+  platforms    String[]     @default([])
+  planId       String? // plan id from the site settings, e.g. "growth"
+  trialEndsAt  DateTime?
+  signupLang   String?
 
   users           BrokerUser[]
   properties      Property[]
@@ -538,10 +558,10 @@ model UnitType {
   // Channex room type, set on the first publish.
   channexId  String?
 
-  rates        RatePlan[]
-  calendar     CalendarDay[]
+  rates         RatePlan[]
+  calendar      CalendarDay[]
   calendarNotes CalendarNote[]
-  channelLinks ChannelLink[]
+  channelLinks  ChannelLink[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -863,45 +883,45 @@ model ChannelBooking {
   status           String
   rooms            Int      @default(1)
 
-  guestId      String?
-  guestProfile Guest?  @relation(fields: [guestId], references: [id], onDelete: SetNull)
-  adults       Int     @default(1)
-  children     Int     @default(0)
+  guestId        String?
+  guestProfile   Guest?    @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  adults         Int       @default(1)
+  children       Int       @default(0)
   // Which of the unit type's identical apartments (1 to its count).
-  apt          Int     @default(1)
+  apt            Int       @default(1)
   // Direct bookings only: Confirmation pending (no expiry; confirmed by the
   // first recorded payment or by hand).
-  pending      Boolean @default(false)
+  pending        Boolean   @default(false)
   // Direct bookings: "whatsapp", "phone", "walkin", "repeat" or "other".
-  source       String  @default("")
-  currency     String  @default("EGP")
+  source         String    @default("")
+  currency       String    @default("EGP")
   // Price per night: [{ "d": "2026-10-22", "p": 7800 }].
-  nightly      Json    @default("[]")
-  cleaning     Decimal @default(0) @db.Decimal(12, 2)
-  tax          Decimal @default(0) @db.Decimal(12, 2)
-  total        Decimal @default(0) @db.Decimal(12, 2)
-  commission   Decimal @default(0) @db.Decimal(12, 2)
+  nightly        Json      @default("[]")
+  cleaning       Decimal   @default(0) @db.Decimal(12, 2)
+  tax            Decimal   @default(0) @db.Decimal(12, 2)
+  total          Decimal   @default(0) @db.Decimal(12, 2)
+  commission     Decimal   @default(0) @db.Decimal(12, 2)
   // "ota": the platform collects and pays out. "property": the guest pays
   // the broker, who records the payments here.
-  collect      String  @default("ota")
-  arrivalTime  String  @default("")
-  guestRequest String  @default("")
-  teamNote     String  @default("")
+  collect        String    @default("ota")
+  arrivalTime    String    @default("")
+  guestRequest   String    @default("")
+  teamNote       String    @default("")
   // Last change from the platform: the dates before it.
-  prevArrival   DateTime? @db.Date
-  prevDeparture DateTime? @db.Date
-  changedAt     DateTime?
-  cancelledAt   DateTime?
+  prevArrival    DateTime? @db.Date
+  prevDeparture  DateTime? @db.Date
+  changedAt      DateTime?
+  cancelledAt    DateTime?
   // "guest" (on the platform) or "broker" (a direct booking).
-  cancelledBy   String?
-  cancelFee     Decimal?  @db.Decimal(12, 2)
-  bookedAt      DateTime  @default(now())
+  cancelledBy    String?
+  cancelFee      Decimal?  @db.Decimal(12, 2)
+  bookedAt       DateTime  @default(now())
   // Design v88: a direct booking's own price per night (empty = the
   // calendar price), and a stay split across two identical apartments: from
   // splitAt the guest is in apartment splitApt. Platforms see one booking.
-  rate          Decimal?  @db.Decimal(12, 2)
-  splitAt       DateTime? @db.Date
-  splitApt      Int?
+  rate           Decimal?  @db.Decimal(12, 2)
+  splitAt        DateTime? @db.Date
+  splitApt       Int?
   // Design v89: when an invalid card was reported to Booking.com (the guest
   // then has 24 hours to update it before the booking can be cancelled).
   cardReportedAt DateTime?
@@ -952,29 +972,29 @@ model BookingEvent {
 // mobile number, then email). Repeat comes from the number of stays; VIP and
 // Don't rent are set by the broker's team. The guest never sees any of it.
 model Guest {
-  id          String    @id @default(cuid())
-  brokerId    String
-  broker      Broker    @relation(fields: [brokerId], references: [id], onDelete: Cascade)
-  name        String
-  phone       String    @default("")
+  id           String    @id @default(cuid())
+  brokerId     String
+  broker       Broker    @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  name         String
+  phone        String    @default("")
   // Digits only, for matching and duplicates.
-  phoneKey    String    @default("")
-  email       String    @default("")
+  phoneKey     String    @default("")
+  email        String    @default("")
   // "alias" (a Booking.com relay email) or "hidden" (the platform hid it).
-  emailKind   String    @default("")
+  emailKind    String    @default("")
   // ISO 3166 two-letter code.
-  country     String    @default("")
-  vip         Boolean   @default(false)
-  blocked     Boolean   @default(false)
-  blockReason String    @default("")
+  country      String    @default("")
+  vip          Boolean   @default(false)
+  blocked      Boolean   @default(false)
+  blockReason  String    @default("")
   // "nid" or "pass".
-  docType     String    @default("")
-  docNumber   String    @default("")
-  note        String    @default("")
+  docType      String    @default("")
+  docNumber    String    @default("")
+  note         String    @default("")
   // Set when merged into another profile; the profile is then hidden.
   mergedIntoId String?
   // Personal data deleted at the guest's request; bookings stay without a name.
-  deletedAt   DateTime?
+  deletedAt    DateTime?
 
   bookings ChannelBooking[]
 
@@ -989,31 +1009,31 @@ model Guest {
 // (24 hours). Accept, Pre-approve and Decline go back through the connection
 // partner.
 model BookingRequest {
-  id         String    @id @default(cuid())
+  id         String   @id @default(cuid())
   brokerId   String
-  broker     Broker    @relation(fields: [brokerId], references: [id], onDelete: Cascade)
-  channexId  String    @unique
+  broker     Broker   @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  channexId  String   @unique
   // "req" (request to book), "inq" (inquiry) or "alt" (change request).
   kind       String
-  platform   String    @default("abb")
+  platform   String   @default("abb")
   propertyId String?
   unitTypeId String?
-  guestName  String    @default("")
-  country    String    @default("")
-  arrival    DateTime  @db.Date
-  departure  DateTime  @db.Date
-  adults     Int       @default(1)
-  children   Int       @default(0)
-  total      Decimal   @default(0) @db.Decimal(12, 2)
-  payout     Decimal   @default(0) @db.Decimal(12, 2)
-  currency   String    @default("EGP")
-  message    String    @default("")
+  guestName  String   @default("")
+  country    String   @default("")
+  arrival    DateTime @db.Date
+  departure  DateTime @db.Date
+  adults     Int      @default(1)
+  children   Int      @default(0)
+  total      Decimal  @default(0) @db.Decimal(12, 2)
+  payout     Decimal  @default(0) @db.Decimal(12, 2)
+  currency   String   @default("EGP")
+  message    String   @default("")
   expiresAt  DateTime
   // Design v89: "alt" (a guest asks to change a booking) points at it.
   bookingId  String?
   // "open", "accepted", "preapproved", "offered", "declined" or "expired".
-  status     String    @default("open")
-  answeredBy String    @default("")
+  status     String   @default("open")
+  answeredBy String   @default("")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1052,4 +1072,57 @@ model ChannelNotice {
   createdAt DateTime  @default(now())
 
   @@index([brokerId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Owner self sign-up on the landing page (getomnirent.com/signup), design
+// "Landing page and sign-up v1".
+// ---------------------------------------------------------------------------
+
+// One row per code sent to a mobile number (WhatsApp or SMS). Only the hash
+// of the code is stored. Valid 10 minutes, 5 wrong tries. Once verified, the
+// browser gets a sign-up cookie whose hash is kept here, so only that browser
+// can finish the sign-up for this number (for 30 minutes).
+model PhoneCode {
+  id              String    @id @default(cuid())
+  phone           String // E.164
+  channel         String // "whatsapp" or "sms"
+  codeHash        String
+  expiresAt       DateTime
+  wrongTries      Int       @default(0)
+  // Set when the 5th wrong code is typed: the number can't get or check
+  // codes until then (15 minutes).
+  lockedUntil     DateTime?
+  verifiedAt      DateTime?
+  // Hash of the sign-up cookie given out when the code was verified.
+  signupTokenHash String?   @unique
+  // Set once the account is created, so the cookie can't make a second one.
+  usedAt          DateTime?
+  // The account this sign-up made (for the "send the link again" button).
+  brokerUserId    String?
+  ip              String?
+  createdAt       DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([ip, createdAt])
+}
+
+// "Talk to us" form on the landing page. Kept here until Ops has a screen
+// or a CRM to send them to.
+model Lead {
+  id        String   @id @default(cuid())
+  name      String
+  mobile    String // E.164
+  type      String
+  city      String
+  units     String
+  platforms String[] @default([])
+  message   String?
+  lang      String
+  source    String   @default("landing")
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([ip, createdAt])
 }

@@ -11,6 +11,25 @@ const nextConfig = {
   // - browsers don't guess file types;
   // - set-password and reset-password links carry a secret in the address,
   //   so other sites we link to (WhatsApp, Terms) only ever see our domain.
+  // The landing page (design "Landing page and sign-up v1") is a static
+  // site in public/site. On its own addresses (getomnirent.com, www. and
+  // staging.getomnirent.com) it is served from the root: "/" is the landing
+  // page and "/signup" the sign-up. On preview links it is at /site/index.html.
+  async rewrites() {
+    const landing = [{ type: "host", value: "^(www\\.|staging\\.)?getomnirent\\.com$" }];
+    return {
+      beforeFiles: [
+        { source: "/", has: landing, destination: "/site/index.html" },
+        { source: "/signup", has: landing, destination: "/site/signup.html" },
+        { source: "/:path((?!api/|_next/|site/).+)", has: landing, destination: "/site/:path" },
+      ],
+    };
+  },
+
+  async redirects() {
+    return [{ source: "/site", destination: "/site/index.html", permanent: false }];
+  },
+
   async headers() {
     return [
       {
