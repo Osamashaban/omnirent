@@ -104,8 +104,9 @@ export function companyInitials(name: string): string {
 }
 
 // Links in broker emails point at the broker site. From ops.getomnirent.com
-// (or its staging twin) that is the matching app.* address; on app.* it is
-// the same address; on a preview link it is the same address under /broker.
+// (or its staging twin) or the landing page that is the matching app.*
+// address; on app.* it is the same address; on a preview link it is the same
+// address under /broker.
 export function brokerLinkBase(origin: string): string {
   const url = new URL(origin);
   if (url.hostname.startsWith("ops.")) {
@@ -113,5 +114,12 @@ export function brokerLinkBase(origin: string): string {
     return url.origin;
   }
   if (url.hostname.startsWith("app.")) return url.origin;
+  // The landing page (getomnirent.com, www. and staging.getomnirent.com)
+  // sends new owners to the matching app.* address.
+  const host = url.hostname.replace(/^www\./, "");
+  if (host === "getomnirent.com" || host.endsWith(".getomnirent.com")) {
+    url.hostname = `app.${host}`;
+    return url.origin;
+  }
   return `${url.origin}/broker`;
 }

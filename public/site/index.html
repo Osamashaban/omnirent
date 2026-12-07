@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Omnirent</title>
+    <meta
+      name="description"
+      content="One calendar for Airbnb, Booking.com and every booking platform. For apartment and chalet owners in Egypt."
+    />
+    <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap">
+        <a class="logo" href="#top" aria-label="Omnirent"
+          ><img src="assets/logo-mark.svg" width="32" height="32" alt="" /><span
+            dir="ltr"
+            ><b>Omni</b><i>rent</i></span
+          ></a
+        >
+        <nav class="nav-links" aria-label="Main">
+          <a href="#features" data-t="nav_features"></a
+          ><a href="#how" data-t="nav_how"></a
+          ><a href="#pricing" data-t="nav_pricing"></a
+          ><a href="#faq" data-t="nav_faq"></a>
+        </nav>
+        <div class="nav-end">
+          <button
+            class="lang"
+            type="button"
+            data-lang-toggle
+            data-t="other"
+          ></button>
+          <a
+            class="btn btn-ghost btn-sm signin"
+            data-href="signInUrl"
+            data-t="nav_signin"
+          ></a>
+          <a
+            class="btn btn-pri btn-sm cta"
+            href="signup.html"
+            data-signup
+            data-t="nav_cta"
+          ></a>
+          <button
+            class="menu-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="mm"
+            data-menu
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16" /></svg
+            ><span class="sr" data-t="nav_menu" hidden></span>
+          </button>
+        </div>
+      </div>
+      <div class="mobile-menu" id="mm">
+        <a href="#features" data-t="nav_features"></a
+        ><a href="#how" data-t="nav_how"></a
+        ><a href="#pricing" data-t="nav_pricing"></a
+        ><a href="#faq" data-t="nav_faq"></a>
+        <a data-href="signInUrl" data-t="nav_signin"></a>
+        <a
+          class="btn btn-pri"
+          href="signup.html"
+          data-signup
+          data-t="nav_cta"
+        ></a>
+      </div>
+    </header>
+    <main id="top">
+      <section class="hero">
+        <div class="wrap">
+          <div>
+            <span class="eyebrow" data-t="hero_eyebrow"></span>
+            <h1>
+              <span data-t="hero_h1a" style="color: var(--ink)"></span
+              ><span data-t="hero_h1b"></span>
+            </h1>
+            <p class="sub" data-t="hero_sub"></p>
+            <div class="hero-cta">
+              <a class="btn btn-pri" href="signup.html" data-signup
+                ><span data-t="hero_cta"></span
+                ><svg
+                  class="flip"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" /></svg
+              ></a>
+              <button
+                class="btn btn-sec"
+                type="button"
+                data-lead
+                data-t="hero_cta2"
+              ></button>
+            </div>
+            <p class="hero-note">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              >
+                <path d="M20 6 9 17l-5-5" /></svg
+              ><span data-t="hero_note" data-cardkey="hero_note_card"></span>
+            </p>
+            <div class="proof">
+              <span
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
+                  <circle cx="12" cy="10" r="2.5" /></svg
+                ><span data-t="proof1"></span
+              ></span>
+              <span
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <circle cx="12" cy="12" r="2.5" /></svg
+                ><span data-t="proof2"></span
+              ></span>
+              <span
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"
+                  /></svg
+                ><span data-t="proof3"></span
+              ></span>
+            </div>
+          </div>
+          <div class="diagram" aria-hidden="true" id="diagram">
+            <svg
+              class="lines"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            ></svg>
+            <div class="prop">
+              <div class="ph"></div>
+              <div class="pb">
+                <b data-t="diag_prop"></b><span data-t="diag_meta"></span
+                ><span class="sync" data-t="diag_sync"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="strip">
+        <div class="wrap">
+          <p data-t="strip_title"></p>
+          <div class="chips" id="chips"></div>
+          <p class="see">
+            <button
+              type="button"
+              class="linkbtn"
+              id="seeAll"
+              data-plats
+            ></button>
+          </p>
+        </div>
+      </section>
+      <section class="sec" id="problem">
+        <div class="wrap">
+          <div class="sec-h">
+            <span class="kicker" data-t="prob_kicker"></span>
+            <h2 data-t="prob_h"></h2>
+            <p data-t="prob_sub"></p>
+          </div>
+          <div class="compare">
+            <div class="col-a">
+              <h3 data-t="before"></h3>
+              <ul id="before"></ul>
+            </div>
+            <div class="col-b">
+              <h3 class="after" data-t="after"></h3>
+              <ul id="after"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="sec" id="features" style="padding-top: 0">
+        <div class="wrap">
+          <div class="sec-h center">
+            <span class="kicker" data-t="feat_kicker"></span>
+            <h2 data-t="feat_h"></h2>
+          </div>
+          <div class="grid3" id="feats"></div>
+        </div>
+      </section>
+      <section
+        class="sec"
+        id="demo"
+        style="background: #fff; border-block: 1px solid var(--n200)"
+      >
+        <div class="wrap">
+          <div class="sec-h">
+            <span class="kicker" data-t="demo_kicker"></span>
+            <h2 data-t="demo_h"></h2>
+            <p data-t="demo_sub"></p>
+          </div>
+          <div class="demo">
+            <div class="cal" aria-hidden="true">
+              <div class="cal-head">
+                <span dir="ltr">Omnirent</span
+                ><span class="live" id="calLive"></span>
+              </div>
+              <table id="cal"></table>
+            </div>
+            <div class="feed" id="feed" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+      <section class="sec how" id="how">
+        <div class="wrap">
+          <div class="sec-h">
+            <span class="kicker" data-t="how_kicker"></span>
+            <h2 data-t="how_h"></h2>
+          </div>
+          <div class="steps" id="steps"></div>
+        </div>
+      </section>
+      <section class="sec who" id="who">
+        <div class="wrap">
+          <div class="sec-h">
+            <span class="kicker" data-t="who_kicker"></span>
+            <h2 data-t="who_h"></h2>
+          </div>
+          <div class="grid3" id="whoGrid"></div>
+        </div>
+      </section>
+      <section
+        class="sec"
+        id="pricing"
+        style="background: #fff; border-block: 1px solid var(--n200)"
+      >
+        <div class="wrap">
+          <div class="sec-h center">
+            <span class="kicker" data-t="price_kicker"></span>
+            <h2 data-t="price_h"></h2>
+          </div>
+          <div class="trialbar">
+            <div>
+              <b id="trialT"></b>
+              <p id="trialD"></p>
+            </div>
+            <label class="units"
+              ><span data-t="price_units"></span
+              ><input
+                type="range"
+                min="1"
+                max="40"
+                value="3"
+                id="unitRange"
+              /><output id="unitOut">3</output></label
+            >
+          </div>
+          <div class="plans" id="plans"></div>
+          <p class="pay" data-t="price_pay"></p>
+        </div>
+      </section>
+      <section class="sec" id="faq">
+        <div class="wrap">
+          <div class="sec-h center">
+            <span class="kicker" data-t="faq_kicker"></span>
+            <h2 data-t="faq_h"></h2>
+          </div>
+          <div class="faq" id="faqList"></div>
+        </div>
+      </section>
+      <section class="final">
+        <div class="wrap">
+          <h2>
+            <span data-t="final_h1" style="color: #fff"></span
+            ><span data-t="final_h2"></span>
+          </h2>
+          <p data-t="final_sub"></p>
+          <div class="row">
+            <a
+              class="btn btn-light"
+              href="signup.html"
+              data-signup
+              data-t="hero_cta"
+            ></a
+            ><button
+              class="btn btn-outline-light"
+              type="button"
+              data-lead
+              data-t="hero_cta2"
+            ></button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <div class="top">
+          <div>
+            <a class="logo" href="#top"
+              ><img
+                src="assets/logo-mark.svg"
+                width="28"
+                height="28"
+                alt=""
+              /><span dir="ltr"><b>Omni</b><i>rent</i></span></a
+            >
+            <p style="margin-top: 12px; max-width: 320px" data-t="foot_tag"></p>
+          </div>
+          <div>
+            <h4 data-t="foot_product"></h4>
+            <a href="#features" data-t="nav_features"></a
+            ><a href="#how" data-t="nav_how"></a
+            ><a href="#pricing" data-t="nav_pricing"></a
+            ><a href="#faq" data-t="nav_faq"></a>
+          </div>
+          <div>
+            <h4 data-t="foot_company"></h4>
+            <a href="#" data-lead data-t="foot_contact"></a
+            ><a href="#" data-t="foot_terms"></a
+            ><a href="#" data-t="foot_privacy"></a>
+          </div>
+        </div>
+        <div class="bottom" data-t="foot_rights"></div>
+      </div>
+    </footer>
+    <div
+      class="dlg"
+      id="leadDlg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="leadH"
+    >
+      <div class="dlg-box">
+        <div class="dlg-head">
+          <div>
+            <h2 id="leadH" data-t="lead_h"></h2>
+            <p data-t="lead_sub"></p>
+          </div>
+          <button class="x" type="button" data-close aria-label="Close">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <form class="f" id="leadForm" novalidate>
+          <div class="fld" data-f="name">
+            <label for="lName" data-t="l_name"></label
+            ><input id="lName" autocomplete="name" /><span
+              class="err"
+              data-t="e_name"
+            ></span>
+          </div>
+          <div class="fld" data-f="mobile">
+            <label for="lMobile" data-t="l_mobile"></label>
+            <div class="tel">
+              <select id="lCc" aria-label="Country code">
+                <option value="+20">🇪🇬 +20</option>
+                <option value="+966">🇸🇦 +966</option>
+                <option value="+971">🇦🇪 +971</option>
+                <option value="+965">🇰🇼 +965</option></select
+              ><input
+                id="lMobile"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel-national"
+                placeholder="010 1234 5678"
+              />
+            </div>
+            <span class="err" data-t="e_mobile"></span>
+          </div>
+          <div class="fld">
+            <label for="lType" data-t="l_type"></label
+            ><select id="lType"></select>
+          </div>
+          <div class="row2">
+            <div class="fld" data-f="city">
+              <label for="lCity" data-t="l_city"></label
+              ><select id="lCity"></select
+              ><span class="err" data-t="e_city"></span>
+            </div>
+            <div class="fld" data-f="units">
+              <label for="lUnits" data-t="l_units"></label
+              ><select id="lUnits"></select
+              ><span class="err" data-t="e_units"></span>
+            </div>
+          </div>
+          <div class="fld">
+            <span class="lbl" data-t="l_plat"></span>
+            <div class="pills" id="lPlats"></div>
+          </div>
+          <div class="fld">
+            <label for="lMsg" data-t="l_msg"></label
+            ><textarea id="lMsg"></textarea>
+          </div>
+          <div class="fld" data-f="consent">
+            <label class="check"
+              ><input type="checkbox" id="lConsent" /><span
+                data-t="l_consent"
+              ></span></label
+            ><span class="err" data-t="e_consent"></span>
+          </div>
+          <span class="err" id="lSendErr" data-t="e_send"></span>
+          <div style="display: flex; gap: 10px">
+            <button
+              class="btn btn-pri"
+              type="submit"
+              style="flex: 1"
+              data-t="l_send"
+            ></button
+            ><button
+              class="btn btn-sec"
+              type="button"
+              data-close
+              data-t="l_cancel"
+            ></button>
+          </div>
+        </form>
+        <div class="done" id="leadDone" hidden>
+          <span class="big"
+            ><svg
+              width="30"
+              height="30"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            >
+              <path d="M20 6 9 17l-5-5" /></svg
+          ></span>
+          <h2 data-t="l_done_h"></h2>
+          <p data-t="l_done"></p>
+          <a
+            class="btn btn-pri"
+            href="signup.html"
+            data-signup
+            data-t="l_done_cta"
+          ></a>
+        </div>
+      </div>
+    </div>
+    <div
+      class="dlg"
+      id="platDlg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="platH"
+    >
+      <div class="dlg-box" style="width: 720px">
+        <div class="dlg-head">
+          <div>
+            <h2 id="platH" data-t="plat_h"></h2>
+            <p data-t="plat_sub"></p>
+          </div>
+          <button class="x" type="button" data-pclose aria-label="Close">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="plat-body">
+          <div class="fld">
+            <label for="platQ" data-t="plat_search"></label
+            ><input id="platQ" type="search" autocomplete="off" />
+          </div>
+          <div id="platList"></div>
+          <p id="platNone" class="muted" data-t="plat_none" hidden></p>
+          <p class="pnote" data-t="plat_note"></p>
+        </div>
+      </div>
+    </div>
+    <script src="i18n.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

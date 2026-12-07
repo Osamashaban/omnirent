@@ -261,3 +261,11 @@ Guests, plus QA fixes"). Waiting on Ossama's "deploy" after the brief.
   booking arrives, changes or is cancelled on a property rented both ways).
   The platform filter lists the connected platforms.
 - Not built yet: guest messaging, reviews, card details.
+
+## Landing page and owner self sign-up (design "Landing page and sign-up v1")
+
+- Design: Claude Design session, preview page "Omnirent Landing Page" (marked ready 2026-12-07). The site is the design's own static files in `public/site`, served at getomnirent.com / www (production) and staging.getomnirent.com (staging); on preview links at `/site/index.html`. Settings (plans, trial, platforms) are in `lib/site-config.json` until Ops has back-office screens.
+- Sign-up API is under `/api/site/*`. An owner who signs up becomes a broker company (source "self sign-up") with one active user and no password; the "set your password" email (24 h link) opens the same set-password page as broker invites. "Open my dashboard" signs them in once through `/auth/welcome` (5 min token).
+- No WhatsApp or SMS provider yet: outside production the code is shown on screen (test mode). Production sign-up needs a provider before launch.
+- "Talk to us" leads are saved in the Lead table; no Ops screen or CRM for them yet.
+- Not built (not in the design): the app "Get started" checklist and trial banner, back-office settings screens, the card step's payment provider (card is off in the settings), Terms and Privacy pages.
