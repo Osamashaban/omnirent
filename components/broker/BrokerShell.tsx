@@ -1,5 +1,5 @@
 // The signed-in broker app frame (app.getomnirent.com): sidebar on desktop
-// with the company card, the Properties, Calendar, Channels, Bookings and
+// with the company card, the Home, Properties, Calendar, Channels, Bookings and
 // Guests links and the user card;
 // under 900px a top bar instead. As in Ops, the language button sits above
 // the user card.
@@ -17,7 +17,7 @@ import { Building, CalendarIcon, Plug } from "./property-icons";
 import { CalendarCheck, Users } from "./booking-icons";
 import { BrokerLangButton } from "./BrokerLangButton";
 
-export type BrokerSection = "properties" | "calendar" | "channels" | "bookings" | "guests";
+export type BrokerSection = "home" | "properties" | "calendar" | "channels" | "bookings" | "guests";
 
 // The frame is the layout of every Properties and Calendar page, so the
 // sidebar stays put while pages load. Each page draws its own phone top bar:
@@ -149,6 +149,10 @@ const navLinkClass =
 function SideNav({ p, section }: { p: PropertyDict; section: BrokerSection }) {
   return (
     <nav aria-label={p.mainMenu} className="flex flex-col gap-1">
+      <Link href="/broker" aria-current={section === "home" ? "page" : undefined} className={navLinkClass}>
+        <HomeIcon />
+        {p.home}
+      </Link>
       <Link href="/broker/properties" aria-current={section === "properties" ? "page" : undefined} className={navLinkClass}>
         <Building />
         {p.properties}
@@ -195,5 +199,15 @@ function UserCard({ current, p, lang }: { current: CurrentBroker; p: PropertyDic
         </form>
       </div>
     </div>
+  );
+}
+
+// Home (design App_Home, v94): the first item in the menu on every page.
+function HomeIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
   );
 }

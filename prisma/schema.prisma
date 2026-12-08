@@ -321,6 +321,15 @@ model Broker {
   trialEndsAt  DateTime?
   signupLang   String?
 
+  // Home and the set-up checklist (design App_Home, v94). liveAt is when the
+  // broker pressed Go live; brokers who turned syncing on from Channels
+  // before Home existed count as live too (see lib/home-data.ts).
+  liveAt              DateTime?
+  homeChecklistHidden Boolean   @default(false)
+  // Hostels: the broker confirmed they added the bookings Hostelworld can't
+  // import.
+  bookingsConfirmedAt DateTime?
+
   users           BrokerUser[]
   properties      Property[]
   calendarChanges CalendarChange[]
@@ -330,6 +339,7 @@ model Broker {
   bookingRequests BookingRequest[]
   channelIssues   ChannelIssue[]
   channelNotices  ChannelNotice[]
+  setupCalls      SetupCall[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1125,4 +1135,24 @@ model Lead {
 
   @@index([createdAt])
   @@index([ip, createdAt])
+}
+
+// A free set-up call the broker booked from Home (design App_Home, v94).
+// Times are Cairo time. Ops follows up; no reminder is sent yet (no WhatsApp
+// provider).
+model SetupCall {
+  id           String   @id @default(cuid())
+  brokerId     String
+  broker       Broker   @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  day          DateTime @db.Date
+  time         String // "10:00", "11:30", "14:00", "16:30" or "19:00"
+  lang         String // "ar" or "en"
+  bookedById   String?
+  bookedByName String   @default("")
+  status       String   @default("booked") // "booked" or "replaced"
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([brokerId, createdAt])
 }

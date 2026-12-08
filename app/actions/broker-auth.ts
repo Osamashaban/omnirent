@@ -198,7 +198,7 @@ export async function brokerAcceptInvite(_prev: BrokerPasswordState, form: FormD
     }),
   ]);
   await startBrokerSession(token.brokerUserId, true);
-  redirect("/broker/welcome?new=1");
+  redirect("/broker?new=1");
 }
 
 export async function brokerResetPassword(_prev: BrokerPasswordState, form: FormData): Promise<BrokerPasswordState> {
