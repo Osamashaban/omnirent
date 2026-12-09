@@ -12,6 +12,7 @@ import type { SyncField } from "./channex-payload.ts";
 
 const ar = {
   // Frame
+  home: "الرئيسية",
   properties: "العقارات",
   calendar: "التقويم",
   channels: "القنوات",
@@ -473,6 +474,7 @@ const ar = {
 export type PropertyDict = typeof ar;
 
 const en: PropertyDict = {
+  home: "Home",
   properties: "Properties",
   calendar: "Calendar",
   channels: "Channels",
