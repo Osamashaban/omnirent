@@ -211,7 +211,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
                 </div>
                 <ol className="m-0 flex flex-col gap-2.5 p-0">
                   {data.stages.map((st) => (
-                    <StageRow key={st.key} st={st} t={t} onCheck={() => setDlg("check")} onSoon={() => say(t.roomsSoon)} />
+                    <StageRow key={st.key} st={st} t={t} onCheck={() => setDlg("check")} />
                   ))}
                 </ol>
               </section>
@@ -396,7 +396,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
   );
 }
 
-function StageRow({ st, t, onCheck, onSoon }: { st: StageView; t: (typeof HOME_DICTS)["en"]; onCheck: () => void; onSoon: () => void }) {
+function StageRow({ st, t, onCheck }: { st: StageView; t: (typeof HOME_DICTS)["en"]; onCheck: () => void }) {
   const open = st.status === "current" || st.status === "waiting";
   const num =
     st.status === "done" ? "border-[#639922] bg-[#639922] text-white" : open ? "border-[#1D4ED8] bg-white text-[#1D4ED8]" : "border-[#D1D5DB] bg-white text-[#6B7280]";
@@ -435,7 +435,7 @@ function StageRow({ st, t, onCheck, onSoon }: { st: StageView; t: (typeof HOME_D
                     {st.act.label}
                   </Link>
                 ) : (
-                  <button type="button" onClick={st.act.go === "check" ? onCheck : onSoon} className={btnPrimary}>
+                  <button type="button" onClick={onCheck} className={btnPrimary}>
                     {st.act.label}
                   </button>
                 )}
