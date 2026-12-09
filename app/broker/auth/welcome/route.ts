@@ -33,7 +33,7 @@ export async function GET(request: Request) {
       const claimed = await prisma.brokerToken.updateMany({ where: { id: token.id, usedAt: null }, data: { usedAt: now } });
       if (claimed.count === 1) {
         await startBrokerSession(token.brokerUserId, true);
-        return NextResponse.redirect(`${base}/welcome`, 303);
+        return NextResponse.redirect(`${base}/?new=1`, 303);
       }
     }
   }
