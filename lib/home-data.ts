@@ -223,7 +223,8 @@ async function gather(brokerId: string, today: string) {
   const liveSince = broker.liveAt ?? liveLinks[0]?.updatedAt ?? null;
   const live = !!liveSince;
   const liveDay = liveSince ? daysBetween(calendarToday(liveSince), today) + 1 : 0;
-  const first = properties[0];
+  // Step 1 follows the company's most complete property.
+  const first = [...properties].sort((a, b) => b.stepsDone - a.stepsDone)[0];
 
   const facts: SetupFacts = {
     hostel,
@@ -245,7 +246,7 @@ async function gather(brokerId: string, today: string) {
     liveDay,
   };
 
-  return { broker, properties, types, links, facts, unpriced, imported, upcoming, liveSince, plat };
+  return { broker, properties, first, types, links, facts, unpriced, imported, upcoming, liveSince, plat };
 }
 
 // ---------------------------------------------------------------------------
@@ -270,7 +271,7 @@ export async function loadHome(brokerId: string, userName: string, lang: HomeLan
     {
       facts: g.facts,
       broker: g.broker,
-      firstPropertyId: g.properties[0]?.id ?? null,
+      firstPropertyId: g.first?.id ?? null,
       unpriced: g.unpriced,
       imported: g.imported.map((b) => b.platform),
       goLive: [...new Set(g.links.filter((l) => !l.syncOn && g.plat.get(l.platform)?.state === "connected").map((l) => l.platform))],
