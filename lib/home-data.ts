@@ -62,7 +62,7 @@ export type StageView = {
   status: "done" | "current" | "waiting" | "todo";
   items: { t: string; ok: boolean }[];
   prog: number | null;
-  act: { label: string; href?: string; go?: "check" | "soon" } | null;
+  act: { label: string; href?: string; go?: "check" } | null;
   act2: { label: string; href: string } | null;
 };
 export type CheckView = { key: "matched" | "priced" | "bookings"; t: string; sub: string; ok: boolean; fix: boolean; conf: boolean };
@@ -321,7 +321,7 @@ export function setupView(s: SetupInput, userName: string, lang: HomeLang, now: 
   const meta: Record<string, Pick<StageView, "title" | "desc" | "act" | "act2">> = {
     property: { title: t.s1, desc: t.s1d, act: { label: t.s1act, href: propHref }, act2: null },
     units: hostel
-      ? { title: t.s2h, desc: t.s2hd, act: { label: t.s2hact, go: "soon" }, act2: null }
+      ? { title: t.s2h, desc: t.s2hd, act: { label: t.s2hact, href: s.firstPropertyId ? `/broker/properties/${s.firstPropertyId}/rooms` : "/broker/properties/new" }, act2: null }
       : { title: t.s2, desc: t.s2d, act: { label: t.s2act, href: "/broker/channels" }, act2: { label: t.s2act2, href: "/broker/properties/new" } },
     prices: { title: hostel ? t.s3h : t.s3, desc: hostel ? t.s3hd : t.s3d, act: { label: t.s3act, href: "/broker/calendar" }, act2: null },
     platforms: { title: t.s4, desc: t.s4d, act: { label: t.s4act, href: "/broker/channels" }, act2: null },

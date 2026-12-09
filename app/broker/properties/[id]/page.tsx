@@ -6,7 +6,8 @@ import { getLang } from "@/lib/lang";
 import { prisma } from "@/lib/db";
 import { PROPERTY_DICTS } from "@/lib/property-i18n";
 import { loadPropertyInclude } from "@/lib/property-data";
-import { derivedPrice, formatMoney, fromPrice, listStatus, unitTotal } from "@/lib/property-rules";
+import { derivedPrice, formatMoney, fromPrice, isHostelKind, listStatus, unitTotal } from "@/lib/property-rules";
+import { ROOMS_DICTS } from "@/lib/rooms-i18n";
 import { BrokerCloseBar, BrokerMain } from "@/components/broker/BrokerShell";
 import { Pencil } from "@/components/ops/icons";
 import { CornerArrow } from "@/components/broker/property-icons";
@@ -203,7 +204,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                     <tr key={u.id}>
                       <td className={`${td} font-semibold`}>{u.name}</td>
                       <td className={td}>
-                        <TypeChip>{u.kind === "ROOM" ? p.kindRoom : p.kindWhole}</TypeChip>
+                        <TypeChip>{u.kind === "DORM" ? ROOMS_DICTS[lang].dorm : u.kind === "PRIVATE" ? ROOMS_DICTS[lang].priv : u.kind === "ROOM" ? p.kindRoom : p.kindWhole}</TypeChip>
                       </td>
                       <td className={`${td} tabular-nums`}>{u.count}</td>
                       <td className={td}>{p.capacity(u.adults, u.children, u.infants)}</td>
@@ -214,7 +215,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                       <td className={`${td} text-end`}>
                         {status !== "archived" && (
                           <Link
-                            href={`/broker/properties/${property.id}/edit?step=3`}
+                            href={isHostelKind(u.kind) ? `/broker/properties/${property.id}/rooms` : `/broker/properties/${property.id}/edit?step=3`}
                             aria-label={p.editUnit(u.name)}
                             className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4B5563] hover:bg-[#F3F4F6]"
                           >

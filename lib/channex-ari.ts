@@ -4,6 +4,8 @@
 // "slow down" answer (429) is waited out and tried again.
 
 import { channex, ChannexError } from "@/lib/channex";
+import { heldChannexIds } from "@/lib/rooms-hold";
+import { withoutHeld } from "@/lib/rooms-rules";
 
 export type RestrictionValue = {
   property_id: string;
@@ -49,12 +51,18 @@ async function post(path: string, values: unknown[]): Promise<void> {
   }
 }
 
-export function pushRestrictions(values: RestrictionValue[]): Promise<void> {
-  return post("/restrictions", values);
+// Hostel rooms held back (bed count differs from Hostelworld) only get
+// closing values; see lib/rooms-rules.ts `withoutHeld`.
+export async function pushRestrictions(values: RestrictionValue[]): Promise<void> {
+  if (!values.length) return;
+  const held = await heldChannexIds([], [...new Set(values.map((v) => v.rate_plan_id))]);
+  return post("/restrictions", withoutHeld(values, held));
 }
 
-export function pushAvailability(values: AvailabilityValue[]): Promise<void> {
-  return post("/availability", values);
+export async function pushAvailability(values: AvailabilityValue[]): Promise<void> {
+  if (!values.length) return;
+  const held = await heldChannexIds([...new Set(values.map((v) => v.room_type_id))], []);
+  return post("/availability", withoutHeld(values, held));
 }
 
 // Both kinds for one property (its Channex id), availability first.

@@ -76,6 +76,8 @@ async function loadSource(propertyId: string) {
       adults: u.adults,
       children: u.children,
       infants: u.infants,
+      kind: u.kind,
+      capacity: u.capacity,
       rates: u.rates.map((r) => ({
         id: r.id,
         channexId: r.channexId,

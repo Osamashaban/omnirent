@@ -16,6 +16,7 @@ import { getCurrentBroker } from "@/lib/broker-auth";
 import { isRowId } from "@/lib/action-args";
 import { defaultNames, loadPropertyInclude, stepContext } from "@/lib/property-data";
 import {
+  isHostelKind,
   STEP_COUNT,
   blankForm,
   checkStep,
@@ -76,7 +77,10 @@ export async function saveProperty(input: { id: string | null; step: number; mod
 
   // A unit type with upcoming bookings from a platform can't be removed.
   const keptIds = new Set(clean.units.map((u) => u.id));
-  for (const u of existing?.unitTypes ?? []) {
+  // Hostel dorms and private rooms belong to the Rooms and beds page; the
+  // wizard leaves them as they are.
+  const wizardUnits = (existing?.unitTypes ?? []).filter((u) => !isHostelKind(u.kind));
+  for (const u of wizardUnits) {
     if (!keptIds.has(u.id) && (await unitHasUpcomingBookings(u.id))) return { ok: false, error: "unitBooked" };
   }
 
@@ -90,9 +94,9 @@ export async function saveProperty(input: { id: string | null; step: number; mod
       // Units, rates and taxes: rows that are still in the form are updated
       // by id, new ones created, and ones the broker removed are deleted
       // (nothing is published yet, so nothing else refers to them).
-      const ownUnits = new Map((existing?.unitTypes ?? []).map((u) => [u.id, u]));
+      const ownUnits = new Map(wizardUnits.map((u) => [u.id, u]));
       const keptUnitIds = clean.units.map((u) => u.id).filter((id) => ownUnits.has(id));
-      await tx.unitType.deleteMany({ where: { propertyId: property.id, id: { notIn: keptUnitIds } } });
+      await tx.unitType.deleteMany({ where: { propertyId: property.id, id: { notIn: keptUnitIds }, kind: { notIn: ["DORM", "PRIVATE"] } } });
       for (const u of clean.units) {
         const { rate, id: unitId, ...unitData } = u;
         const unit = ownUnits.has(unitId)

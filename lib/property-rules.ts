@@ -708,7 +708,7 @@ export type StoredRate = {
 
 export type StoredUnit = {
   id: string;
-  kind: "UNIT" | "ROOM" | "WHOLE";
+  kind: "UNIT" | "ROOM" | "WHOLE" | "DORM" | "PRIVATE";
   name: string;
   count: number;
   adults: number;
@@ -822,7 +822,8 @@ const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 export function formFromStored(p: StoredProperty, names: DefaultNames): PropertyForm {
   const sorted = [...p.unitTypes].sort((a, b) => a.sortOrder - b.sortOrder);
   const whole = sorted.find((u) => u.kind === "WHOLE");
-  const units = sorted.filter((u) => u.kind !== "WHOLE").map((u) => unitToForm(u, names));
+  // Hostel dorms and private rooms are edited on the Rooms and beds page.
+  const units = sorted.filter((u) => u.kind !== "WHOLE" && !isHostelKind(u.kind)).map((u) => unitToForm(u, names));
   const blank = blankForm(names, null);
   return {
     typeId: p.propertyTypeId ?? "",
@@ -885,10 +886,16 @@ export function formFromStored(p: StoredProperty, names: DefaultNames): Property
 
 type CountedUnit = { kind: string; count: number };
 
+// Hostel rooms (Rooms and beds page): dorms count their beds, private rooms
+// their identical rooms.
+export function isHostelKind(kind: string): boolean {
+  return kind === "DORM" || kind === "PRIVATE";
+}
+
 // How many units are sold: identical units add up in whole-unit mode; each
 // room is one; in "Both" mode the whole apartment counts as one more.
 export function unitTotal(units: readonly CountedUnit[]): number {
-  return units.reduce((sum, u) => sum + (u.kind === "UNIT" ? Math.max(u.count, 1) : 1), 0);
+  return units.reduce((sum, u) => sum + (u.kind === "UNIT" || isHostelKind(u.kind) ? Math.max(u.count, 1) : 1), 0);
 }
 
 type PricedRate = { parentId: string | null; price: Num };

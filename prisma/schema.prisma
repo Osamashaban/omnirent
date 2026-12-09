@@ -544,6 +544,8 @@ enum UnitKind {
   UNIT // "Whole unit" mode: a type of identical apartments, sold as one
   ROOM // "Rooms separately" and "Both" modes: one room
   WHOLE // "Both" mode: the whole apartment, whose calendar is linked to its rooms
+  DORM // Hostels (Rooms and beds page): a dorm, sold by the bed
+  PRIVATE // Hostels (Rooms and beds page): a private room, sold as a whole room
 }
 
 // A unit type (Whole unit mode) or a room (Rooms / Both modes). Becomes a
@@ -564,6 +566,10 @@ model UnitType {
   bathrooms  Int?
   // Rooms only: "private" or "shared".
   bathroom   String?
+  // Dorms only: beds in each dorm (Channex capacity). For a dorm, `count` is
+  // the beds sold each night (beds x dorms), so the calendar and bookings
+  // count beds.
+  capacity   Int?
   sortOrder  Int      @default(0)
   // Channex room type, set on the first publish.
   channexId  String?
