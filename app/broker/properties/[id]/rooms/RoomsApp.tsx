@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Toast } from "@/components/ops/Overlay";
 import { ROOMS_DICTS } from "@/lib/rooms-i18n";
-import { fill, formTexts, num, MAX_ROOM_TYPES, type RoomErrors, type RoomForm, type RoomRow } from "@/lib/rooms-rules";
+import { checkRoom, fill, formTexts, num, MAX_ROOM_TYPES, type RoomErrors, type RoomForm, type RoomRow } from "@/lib/rooms-rules";
 import type { RoomsData } from "@/lib/rooms-data";
 import { deleteHostelRoom, reloadRooms, saveHostelRoom } from "@/app/actions/rooms";
 
@@ -429,6 +429,10 @@ function FormDialog({
   };
 
   async function save() {
+    // The same checks run here first, so mistakes show at once; the server
+    // checks again.
+    const local = checkRoom(f, data.rows.filter((x) => x.id !== row?.id).map((x) => x.name), t).errors;
+    if (Object.keys(local).length) return setE(local);
     setBusy(true);
     setFailed(false);
     const r = await saveHostelRoom(data.property.id, row?.id ?? null, f).catch(() => null);
