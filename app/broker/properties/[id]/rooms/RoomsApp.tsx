@@ -123,7 +123,7 @@ export function RoomsApp({ initial }: { initial: RoomsData }) {
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3.5 p-4 min-[900px]:gap-[18px] min-[900px]:px-9 min-[900px]:pt-6 min-[900px]:pb-9">
       <div className="flex flex-col gap-2.5">
-        <Link href={`/broker/properties/${data.property.id}`} className="inline-flex w-fit items-center gap-1 text-[14px] font-semibold text-[#3B6D11] no-underline">
+        <Link href={`/broker/properties/${data.property.id}`} className="inline-flex w-fit items-center gap-1 text-[14px] font-semibold text-[#111827] no-underline">
           <Chevron />
           {data.property.name}
         </Link>
@@ -452,7 +452,7 @@ function FormDialog({
   ];
   return (
     <Modal label={row ? t.editTitle : t.addTitle} closeLabel={t.close} onClose={onClose} width={560}>
-      <div className="flex flex-col gap-4 p-5">
+      <div className="flex flex-col gap-4 p-5 leading-[normal]">
         {row ? (
           <div className="flex flex-col gap-1">
             <span className="text-[14px] font-semibold">{t.type}</span>
@@ -546,7 +546,7 @@ function DeleteDialog({
   }
   return (
     <Modal label={t.delTitle} closeLabel={t.close} onClose={onClose} width={460}>
-      <div className="flex flex-col gap-4 p-5">
+      <div className="flex flex-col gap-4 p-5 leading-[normal]">
         <p className="m-0 text-[15px] leading-[1.6]">
           <strong>
             <bdi>{row.name}</bdi>
