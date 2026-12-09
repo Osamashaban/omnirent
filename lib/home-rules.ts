@@ -182,7 +182,8 @@ export function stages(f: SetupFacts): Stage[] {
     [
       { key: "a", ok: f.unitTypes > 0 },
       { key: "b", ok: f.unitTypes > 0 },
-      { key: "c", ok: f.unitTypes > 0 && f.unitsDetailed },
+      // Hostels: "Base price per bed and per room".
+      { key: "c", ok: f.unitTypes > 0 && (f.hostel ? f.basePrice : f.unitsDetailed) },
     ],
     [
       { key: "s3a", ok: f.basePrice },
