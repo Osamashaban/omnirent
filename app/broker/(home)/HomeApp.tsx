@@ -15,7 +15,7 @@ import { bookSetupCall, confirmBookings, endTestBooking, finishLive, goLive, hid
 
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const btn =
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-[15px] font-semibold no-underline disabled:cursor-not-allowed";
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 font-semibold no-underline disabled:cursor-not-allowed";
 const btnPrimary = `${btn} h-10 border-0 bg-[#639922] text-[14px] text-white`;
 const btnSecondary = `${btn} h-10 border border-[#D1D5DB] bg-white text-[14px] text-[#111827]`;
 const btnSmall = `${btn} h-9 border border-[#D1D5DB] bg-white px-3 text-[13px] text-[#111827]`;
@@ -313,11 +313,11 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
               type="button"
               onClick={startLive}
               aria-disabled={!data.canGoLive || busy}
-              className={`${btn} h-11 flex-1 border-0 ${data.canGoLive ? "bg-[#639922] text-white" : "cursor-not-allowed bg-[#E5E7EB] text-[#6B7280]"}`}
+              className={`${btn} h-11 text-[15px] flex-1 border-0 ${data.canGoLive ? "bg-[#639922] text-white" : "cursor-not-allowed bg-[#E5E7EB] text-[#6B7280]"}`}
             >
               {t.goLive}
             </button>
-            <button type="button" onClick={() => setDlg(null)} className={`${btn} h-11 border border-[#D1D5DB] bg-white text-[#111827]`}>
+            <button type="button" onClick={() => setDlg(null)} className={`${btn} h-11 text-[15px] border border-[#D1D5DB] bg-white text-[#111827]`}>
               {t.notNow}
             </button>
           </div>
@@ -375,7 +375,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
           </div>
           <div className="flex flex-wrap gap-2.5 border-t border-[#E5E7EB] px-5 py-4">
             {syncDone ? (
-              <button type="button" onClick={liveDone} className={`${btn} h-11 flex-1 border-0 bg-[#639922] text-white`}>
+              <button type="button" onClick={liveDone} className={`${btn} h-11 text-[15px] flex-1 border-0 bg-[#639922] text-white`}>
                 {t.liveDone}
               </button>
             ) : (
@@ -539,10 +539,10 @@ function CallDialog({ data, t, onClose, onBooked }: { data: HomeData; t: (typeof
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2.5 border-t border-[#E5E7EB] px-5 py-4">
-        <button type="button" onClick={go} disabled={busy} className={`${btn} h-11 flex-1 border-0 bg-[#639922] text-white`}>
+        <button type="button" onClick={go} disabled={busy} className={`${btn} h-11 text-[15px] flex-1 border-0 bg-[#639922] text-white`}>
           {t.bookCall}
         </button>
-        <button type="button" onClick={onClose} className={`${btn} h-11 border border-[#D1D5DB] bg-white text-[#111827]`}>
+        <button type="button" onClick={onClose} className={`${btn} h-11 text-[15px] border border-[#D1D5DB] bg-white text-[#111827]`}>
           {t.cancel}
         </button>
       </div>
