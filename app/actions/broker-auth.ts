@@ -24,6 +24,7 @@ import { baseUrl, requestDetails } from "@/lib/request-info";
 import { sendEmail } from "@/lib/email";
 import { brokerResetEmail } from "@/lib/broker-emails";
 import { getLang } from "@/lib/lang";
+import { sendNewPasswordLink } from "@/lib/password-link";
 
 // Used when the email has no account, so a wrong email takes as long as a
 // wrong password and the timing does not reveal who has an account.
@@ -222,4 +223,10 @@ export async function brokerResetPassword(_prev: BrokerPasswordState, form: Form
   // Saving a new password signs the broker out on every other device.
   await signOutBrokerUserEverywhere(token.brokerUserId);
   redirect("/broker/reset-password/done");
+}
+
+// "Send a new link" on an expired set-password link (design v96).
+export async function brokerSendNewLink(token: unknown): Promise<"sent" | "limit" | "used" | "invalid"> {
+  if (typeof token !== "string") return "invalid";
+  return sendNewPasswordLink(token, await getLang(), await baseUrl());
 }

@@ -76,7 +76,9 @@ model User {
   invitedBy   User?     @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
   invited     User[]    @relation("InvitedBy")
 
-  brokersInvited Broker[] @relation("BrokerInvitedBy")
+  brokersInvited     Broker[] @relation("BrokerInvitedBy")
+  // Ops › Onboarding: accounts this person looks after.
+  onboardingAccounts Broker[] @relation("BrokerOpsOwner")
 
   sessions Session[]
   tokens   PasswordResetToken[]
@@ -330,6 +332,21 @@ model Broker {
   // import.
   bookingsConfirmedAt DateTime?
 
+  // Ops › Onboarding (design Ops_Onboarding, v96). Customers pay offline for
+  // now: Ops records each payment, and paidUntil is the last day it covers.
+  paidUntil      DateTime? @db.Date
+  // The Ops team member looking after this account.
+  opsOwnerId     String?
+  opsOwner       User?     @relation("BrokerOpsOwner", fields: [opsOwnerId], references: [id], onDelete: SetNull)
+  // Day 2 and day 9 check-ins after going live: "done" or "missed".
+  checkinDay2    String?
+  checkinDay9    String?
+  // The set-up step (0 to 5, as on Home) the account was on when last
+  // looked at, and since when. Ops uses it to spot accounts stuck for days.
+  setupStep      Int?
+  setupStepSince DateTime?
+  setupWaiting   Boolean   @default(false)
+
   users           BrokerUser[]
   properties      Property[]
   calendarChanges CalendarChange[]
@@ -340,6 +357,8 @@ model Broker {
   channelIssues   ChannelIssue[]
   channelNotices  ChannelNotice[]
   setupCalls      SetupCall[]
+  onboardingNotes OnboardingNote[]
+  payments        BrokerPayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1159,6 +1178,47 @@ model SetupCall {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([brokerId, createdAt])
+}
+
+// The timeline in Ops › Onboarding: check-ins, payments, trial extensions
+// and call-back requests. data holds the facts; the page words them in the
+// reader's language (lib/onboarding-rules.ts).
+model OnboardingNote {
+  id       String  @id @default(cuid())
+  brokerId String
+  broker   Broker  @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  kind     String // "checkin", "payment", "trial" or "callback"
+  data     Json
+  byId     String? // the Ops user, or empty when the owner asked from Home
+  byName   String  @default("")
+
+  createdAt DateTime @default(now())
+
+  @@index([brokerId, createdAt])
+}
+
+// An offline payment Ops recorded (bank transfer, InstaPay, Vodafone Cash or
+// cash). Amounts are in whole piastres so nothing is lost to rounding.
+model BrokerPayment {
+  id           String   @id @default(cuid())
+  brokerId     String
+  broker       Broker   @relation(fields: [brokerId], references: [id], onDelete: Restrict)
+  planId       String
+  units        Int
+  months       Int
+  amountCents  Int
+  currency     String   @default("EGP")
+  paidOn       DateTime @db.Date
+  method       String // "bank", "instapay", "vcash" or "cash"
+  reference    String   @default("")
+  activeFrom   DateTime @db.Date
+  activeUntil  DateTime @db.Date
+  recordedById String?
+  recordedBy   String   @default("")
+
+  createdAt DateTime @default(now())
 
   @@index([brokerId, createdAt])
 }
