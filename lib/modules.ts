@@ -15,6 +15,7 @@ export const MODULES = [
   { key: "property_types", name: "Property types" },
   { key: "countries_cities", name: "Countries and cities" },
   { key: "brokers", name: "Brokers" },
+  { key: "onboarding", name: "Onboarding" },
 ] as const;
 
 export type ModuleKey = (typeof MODULES)[number]["key"];

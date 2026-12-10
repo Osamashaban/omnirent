@@ -1,0 +1,286 @@
+// The rules behind Ops › Onboarding (Claude Design Ops_Onboarding, v96):
+// who shows on the page, what each account needs today, the day 2 and day 9
+// check-ins, the trial and paid periods, and the checks on the check-in,
+// payment and trial forms. Pure functions only, so they can be tested
+// without a database. Dates are calendar days in Cairo, as "YYYY-MM-DD".
+
+import { ONBOARDING_DICTS, type OnboardingDict, type OnboardingLang } from "./onboarding-i18n.ts";
+
+export function fill(s: string, o: Record<string, string | number>): string {
+  return s.replace(/\{(\w+)\}/g, (m, k: string) => (o[k] != null ? String(o[k]) : m));
+}
+
+export function num(n: number): string {
+  return new Intl.NumberFormat("en-US").format(n);
+}
+
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// a to b, in days (b later = positive).
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+// Same day n months later; the 31st becomes the last day of a shorter month.
+export function addMonths(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d, last));
+  return first.toISOString().slice(0, 10);
+}
+
+export function isIsoDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MON_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+// "Dec 9, 2026" / "9 ديسمبر 2026"
+export function dateText(iso: string, lang: OnboardingLang): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return lang === "ar" ? `${d} ${MON_AR[m - 1]} ${y}` : `${MON_EN[m - 1]} ${d}, ${y}`;
+}
+
+// "EGP 3,000" / "3,000 ج.م"
+export function egp(amount: number, lang: OnboardingLang): string {
+  const v = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount);
+  return lang === "ar" ? `${v} ج.م` : `EGP ${v}`;
+}
+
+// ---------------------------------------------------------------------------
+// One account, as the page sees it
+
+export type Checkin = "done" | "missed";
+
+export type Account = {
+  id: string;
+  name: string;
+  owner: string; // the owner's name
+  mobile: string; // as shown, e.g. "0100 123 4567"
+  hostel: boolean;
+  city: string;
+  units: number;
+  signed: string; // sign-up date
+  step: number; // 0 to 4 while setting up (the six Home steps)
+  stepSince: string;
+  waiting: string | null; // platform name while waiting for it, e.g. "Booking.com"
+  trialEnd: string | null;
+  live: string | null; // the day they went live (day 1)
+  paidUntil: string | null;
+  c2: Checkin | null;
+  c9: Checkin | null;
+  ownerId: string | null;
+};
+
+export type CheckinState = Checkin | "today" | "overdue" | "later" | "na";
+export type Tab = "action" | "setup" | "first10" | "trial" | "all";
+export const TABS: Tab[] = ["action", "setup", "first10", "trial", "all"];
+
+export type Info = {
+  trialLeft: number | null; // days until the trial's last day (negative once ended)
+  paid: boolean;
+  paused: boolean;
+  trialEnding: boolean;
+  liveDay: number | null;
+  c2: CheckinState;
+  c9: CheckinState;
+  acts: string[];
+  needs: boolean;
+};
+
+// The go-live day is day 1, so day 2 is the day after.
+function checkinState(a: Account, saved: Checkin | null, day: number, today: string): CheckinState {
+  if (saved) return saved;
+  if (!a.live) return "na";
+  const d = daysBetween(addDays(a.live, day - 1), today);
+  return d < 0 ? "later" : d === 0 ? "today" : "overdue";
+}
+
+export function info(a: Account, today: string, t: OnboardingDict): Info {
+  const trialLeft = a.trialEnd ? daysBetween(today, a.trialEnd) : null;
+  const paid = !!a.paidUntil && a.paidUntil >= today;
+  const paused = !paid && trialLeft !== null && trialLeft < 0;
+  const trialEnding = !paid && trialLeft !== null && trialLeft <= 3;
+  const liveDay = a.live ? daysBetween(a.live, today) + 1 : null;
+  const c2 = checkinState(a, a.c2, 2, today);
+  const c9 = checkinState(a, a.c9, 9, today);
+  const acts: string[] = [];
+  if (c2 === "today") acts.push(t.actD2Today);
+  if (c2 === "overdue") acts.push(t.actD2Overdue);
+  if (c9 === "today") acts.push(t.actD9Today);
+  if (c9 === "overdue") acts.push(fill(t.actD9Overdue, { n: num(daysBetween(addDays(a.live!, 8), today)) }));
+  if (paused) acts.push(t.actPaused);
+  else if (trialEnding) acts.push(fill(t.actTrialEnds, { n: num(trialLeft!) }));
+  const stepDays = daysBetween(a.stepSince, today);
+  if (!a.live && a.waiting && stepDays >= 3) acts.push(fill(t.actWaiting, { p: a.waiting, n: num(stepDays) }));
+  else if (!a.live && stepDays >= 3) acts.push(fill(t.actStuck, { s: t.steps[a.step], n: num(stepDays) }));
+  return { trialLeft, paid, paused, trialEnding, liveDay, c2, c9, acts, needs: acts.length > 0 };
+}
+
+// Who is on the page: every account from sign-up until 10 days after going
+// live, plus any whose trial ends in 3 days or less or has ended unpaid.
+export function onPage(a: Account, i: Info): boolean {
+  return !a.live || (i.liveDay ?? 0) <= 10 || i.trialEnding || i.paused;
+}
+
+export function inTab(tab: Tab, a: Account, i: Info): boolean {
+  if (tab === "all") return true;
+  if (tab === "action") return i.needs;
+  if (tab === "setup") return !a.live;
+  if (tab === "first10") return !!a.live && (i.liveDay ?? 99) <= 10;
+  return i.trialEnding || i.paused;
+}
+
+// Account, owner or mobile; spaces in a number don't matter.
+export function matches(a: Account, q: string): boolean {
+  const needle = q.trim().toLowerCase().replace(/\s/g, "");
+  if (!needle) return true;
+  return `${a.name} ${a.owner} ${a.mobile}`.toLowerCase().replace(/\s/g, "").includes(needle);
+}
+
+export function counts(list: { a: Account; i: Info }[], today: string) {
+  return {
+    act: list.filter((x) => x.i.needs).length,
+    fresh: list.filter((x) => daysBetween(x.a.signed, today) <= 7).length,
+    live: list.filter((x) => x.a.live).length,
+    paid: list.filter((x) => x.i.paid).length,
+    tabs: Object.fromEntries(TABS.map((k) => [k, list.filter((x) => inTab(k, x.a, x.i)).length])) as Record<Tab, number>,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Texts for one account
+
+export function trialText(a: Account, i: Info, lang: OnboardingLang): string {
+  const t = ONBOARDING_DICTS[lang];
+  if (i.paid) return fill(t.paidUntil, { d: dateText(a.paidUntil!, lang) });
+  if (i.paused) return fill(t.trialEnded, { d: dateText(a.trialEnd!, lang) });
+  return fill(t.trialLeft, { n: num(i.trialLeft ?? 0) });
+}
+
+export type Tone = "paid" | "paused" | "ending" | "plain";
+export function trialTone(i: Info): Tone {
+  return i.paid ? "paid" : i.paused ? "paused" : i.trialEnding ? "ending" : "plain";
+}
+
+export function stepText(a: Account, i: Info, lang: OnboardingLang): string {
+  const t = ONBOARDING_DICTS[lang];
+  if (a.live) return fill(t.liveDay, { n: num(i.liveDay ?? 1) });
+  return fill(t.stepOf, { n: num(a.step + 1), s: a.waiting ? fill(t.stepWaiting, { p: a.waiting }) : t.steps[a.step] });
+}
+
+export function stepWidth(a: Account): number {
+  return Math.round(((a.live ? 6 : a.step) / 6) * 100);
+}
+
+export function metaText(a: Account, lang: OnboardingLang): string {
+  const t = ONBOARDING_DICTS[lang];
+  const parts = [a.hostel ? t.metaHostel : t.metaApt, fill(a.hostel ? t.metaBeds : t.metaUnits, { n: num(a.units) })];
+  if (a.city) parts.unshift(a.city);
+  return parts.join(" · ");
+}
+
+export function checkinLabel(s: CheckinState, t: OnboardingDict): string {
+  return { done: t.ciDone, missed: t.ciMissed, today: t.ciToday, overdue: t.ciOverdue, later: t.ciLater, na: t.ciNa }[s];
+}
+
+// The check-in the dialog starts on: whichever is due.
+export function defaultKind(i: Info): "d2" | "d9" | "" {
+  if (i.c2 === "today" || i.c2 === "overdue") return "d2";
+  if (i.c9 === "today" || i.c9 === "overdue") return "d9";
+  return "";
+}
+
+// ---------------------------------------------------------------------------
+// The three forms
+
+export const KINDS = ["d2", "d9", "other"] as const;
+export const OUTCOMES = ["ok", "help", "noans"] as const;
+export const PERIODS = [1, 3, 6, 12] as const;
+export const METHODS = ["bank", "instapay", "vcash", "cash"] as const;
+export const EXTENSIONS = [3, 7, 14] as const;
+
+export type CheckinInput = { kind: string; out: string; note: string };
+export type CheckinErrors = Partial<Record<"kind" | "out" | "note", string>>;
+
+export function checkCheckin(f: CheckinInput, t: OnboardingDict): CheckinErrors {
+  const e: CheckinErrors = {};
+  if (!(KINDS as readonly string[]).includes(f.kind)) e.kind = t.errKind;
+  if (!(OUTCOMES as readonly string[]).includes(f.out)) e.out = t.errOut;
+  if (f.out === "help" && !f.note.trim()) e.note = t.errNote;
+  return e;
+}
+
+export type PaymentInput = { plan: string; units: string; months: string; amount: string; paidOn: string; method: string; ref: string };
+export type PaymentErrors = Partial<Record<"plan" | "units" | "months" | "amount" | "paidOn" | "method" | "ref", string>>;
+
+export function checkPayment(f: PaymentInput, planIds: string[], today: string, t: OnboardingDict): PaymentErrors {
+  const e: PaymentErrors = {};
+  if (!planIds.includes(f.plan)) e.plan = t.errPlan;
+  if (!/^\d{1,6}$/.test(f.units.trim()) || Number(f.units) < 1) e.units = t.errUnits;
+  if (!(PERIODS as readonly number[]).includes(Number(f.months)) || !/^\d+$/.test(f.months)) e.months = t.errMonths;
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(f.amount.trim()) || Number(f.amount) <= 0) e.amount = t.errAmount;
+  if (!(METHODS as readonly string[]).includes(f.method)) e.method = t.errMethod;
+  if (!f.paidOn) e.paidOn = t.errPaidOn;
+  else if (!isIsoDate(f.paidOn)) e.paidOn = t.errPaidOn;
+  else if (f.paidOn > today) e.paidOn = t.errFuture;
+  if (f.method !== "cash" && !f.ref.trim()) e.ref = t.errRef;
+  return e;
+}
+
+// The paid period starts the day after the current paid period or the
+// trial ends, or today if both are over. It runs for whole months and ends
+// the day before the same date (Dec 13 for 6 months = Dec 13 to Jun 12).
+export function paidPeriod(a: Pick<Account, "trialEnd" | "paidUntil">, months: number, today: string): { from: string; until: string } {
+  const from =
+    a.paidUntil && a.paidUntil >= today ? addDays(a.paidUntil, 1) : a.trialEnd && a.trialEnd >= today ? addDays(a.trialEnd, 1) : today;
+  return { from, until: addDays(addMonths(from, months), -1) };
+}
+
+// Extra trial days count from the trial's end, or from today once it ended.
+export function extendedTrialEnd(trialEnd: string | null, days: number, today: string): string {
+  return addDays(trialEnd && trialEnd >= today ? trialEnd : today, days);
+}
+
+// Amount typed by Ops, in whole piastres: "1500.5" -> 150050.
+export function toCents(amount: string): number {
+  const [whole, frac = ""] = amount.trim().split(".");
+  return Number(whole) * 100 + Number((frac + "00").slice(0, 2));
+}
+
+// ---------------------------------------------------------------------------
+// The timeline
+
+export type NoteData =
+  | { kind: "checkin"; check: string; out: string; note: string }
+  | { kind: "payment"; amountCents: number; method: string; plan: string; months: number; until: string }
+  | { kind: "trial"; until: string }
+  | { kind: "callback" };
+
+export function noteText(n: NoteData, lang: OnboardingLang, planName: (id: string) => string): string {
+  const t = ONBOARDING_DICTS[lang];
+  if (n.kind === "checkin") {
+    const label = ({ d2: t.nD2, d9: t.nD9, other: t.nCall } as Record<string, string>)[n.check] ?? t.nCall;
+    const out = ({ ok: t.nOk, help: t.nHelp, noans: t.nNoans } as Record<string, string>)[n.out] ?? "";
+    return `${label}: ${out}${n.note.trim() ? `. ${n.note.trim()}` : ""}`;
+  }
+  if (n.kind === "payment") {
+    return fill(t.nPaid, { a: egp(n.amountCents / 100, lang), m: t.methods[n.method] ?? n.method, p: planName(n.plan), n: num(n.months), d: dateText(n.until, lang) });
+  }
+  if (n.kind === "trial") return fill(t.nTrial, { d: dateText(n.until, lang) });
+  return t.nCallback;
+}
+
+// "+201001234567" -> "0100 123 4567" (Egyptian numbers); others unchanged.
+export function localMobile(e164: string): string {
+  const m = /^\+20(1\d)(\d)(\d{3})(\d{4})$/.exec(e164);
+  return m ? `0${m[1]}${m[2]} ${m[3]} ${m[4]}` : e164;
+}
