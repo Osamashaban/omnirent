@@ -186,6 +186,10 @@ test("offline payment: every field is checked, reference needed except for cash"
   for (const months of ["2", "", "6.0", "24"]) assert.ok(checkPayment({ ...ok, months }, plans, TODAY, en).months, months);
   for (const amount of ["0", "-5", "1.234", "", "abc", "1e3"]) assert.ok(checkPayment({ ...ok, amount }, plans, TODAY, en).amount, amount);
   assert.deepEqual(checkPayment({ ...ok, amount: "1500.50" }, plans, TODAY, en), {});
+  // Stored in piastres in a 32-bit column: 8+ digit amounts would overflow it.
+  assert.ok(checkPayment({ ...ok, amount: "12345678" }, plans, TODAY, en).amount, "8 digits refused");
+  assert.deepEqual(checkPayment({ ...ok, amount: "9999999.99" }, plans, TODAY, en), {});
+  assert.ok(toCents("9999999.99") < 2 ** 31, "largest amount fits the column");
   assert.ok(checkPayment({ ...ok, method: "card" }, plans, TODAY, en).method);
   assert.equal(toCents("1500.5"), 150050);
   assert.equal(toCents("1500.05"), 150005);

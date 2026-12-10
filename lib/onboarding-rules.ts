@@ -227,7 +227,7 @@ export function checkPayment(f: PaymentInput, planIds: string[], today: string, 
   if (!planIds.includes(f.plan)) e.plan = t.errPlan;
   if (!/^\d{1,6}$/.test(f.units.trim()) || Number(f.units) < 1) e.units = t.errUnits;
   if (!(PERIODS as readonly number[]).includes(Number(f.months)) || !/^\d+$/.test(f.months)) e.months = t.errMonths;
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(f.amount.trim()) || Number(f.amount) <= 0) e.amount = t.errAmount;
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(f.amount.trim()) || Number(f.amount) <= 0) e.amount = t.errAmount;
   if (!(METHODS as readonly string[]).includes(f.method)) e.method = t.errMethod;
   if (!f.paidOn) e.paidOn = t.errPaidOn;
   else if (!isIsoDate(f.paidOn)) e.paidOn = t.errPaidOn;
