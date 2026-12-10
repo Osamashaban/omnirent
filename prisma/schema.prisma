@@ -1222,3 +1222,33 @@ model BrokerPayment {
 
   @@index([brokerId, createdAt])
 }
+
+// Ops › Settings › Trial and plans (design v97): the settings the landing
+// page, sign-up and the broker Home read. One row, id "site", holding the
+// same JSON shape as lib/site-config.json, which stays the starting values
+// until Ops first saves the page. `version` goes up on every save, so two
+// people saving at once can't overwrite each other.
+model SiteSettings {
+  id        String   @id
+  data      Json
+  version   Int      @default(1)
+  byId      String?
+  byName    String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
+// One line of the page's change history: what changed, in both languages,
+// who changed it and when. Public = it showed on the landing page, sign-up or
+// Home; reminder days and read-only days are internal.
+model SiteSettingChange {
+  id       String  @id @default(cuid())
+  textEn   String
+  textAr   String
+  isPublic Boolean @default(true)
+  byId     String?
+  byName   String  @default("")
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

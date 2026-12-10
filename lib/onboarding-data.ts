@@ -4,7 +4,7 @@
 // owner changes. Customers pay offline for now; nothing here charges anyone.
 
 import { prisma } from "./db";
-import siteConfig from "./site-config.json";
+import { getSiteSettings } from "./site-settings";
 import { calendarToday } from "./calendar-data";
 import { setupSnapshot, type SetupSnapshot } from "./home-data";
 import { ONBOARDING_DICTS, type OnboardingLang } from "./onboarding-i18n";
@@ -23,11 +23,10 @@ import {
   type PaymentInput,
 } from "./onboarding-rules";
 
-type Plan = { id: string; en: string; ar: string };
-export const PLANS = (siteConfig as { plans: Plan[] }).plans;
-
-export function planName(id: string, lang: OnboardingLang): string {
-  return PLANS.find((p) => p.id === id)?.[lang] ?? id;
+// Every plan, hidden ones too (customers already on a hidden plan stay on
+// it), as Ops set them in Settings › Trial and plans.
+export async function onboardingPlans() {
+  return (await getSiteSettings()).plans;
 }
 
 const iso = (d: Date) => calendarToday(d);
@@ -43,6 +42,9 @@ export type NoteView = { d: string; t: string };
 export type AccountView = Account & { plan: string; notes: NoteView[]; noteCount: number };
 
 export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
+  const site = await getSiteSettings();
+  const PLANS = site.plans;
+  const planName = (id: string) => PLANS.find((p) => p.id === id)?.[lang] ?? id;
   const today = calendarToday(now);
   const t = ONBOARDING_DICTS[lang];
   const brokers = await prisma.broker.findMany({
@@ -90,8 +92,8 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
       c2: checkin(b.checkinDay2),
       c9: checkin(b.checkinDay9),
       ownerId: b.opsOwnerId,
-      plan: b.planId && PLANS.some((p) => p.id === b.planId) ? b.planId : hostel ? "hostel" : "growth",
-      notes: b.onboardingNotes.map((n) => ({ d: iso(n.createdAt), t: noteText(n.data as NoteData, lang, (id) => planName(id, lang)) })),
+      plan: b.planId && PLANS.some((p) => p.id === b.planId) ? b.planId : hostel ? site.hostelTrialPlan : site.trialPlan,
+      notes: b.onboardingNotes.map((n) => ({ d: iso(n.createdAt), t: noteText(n.data as NoteData, lang, planName) })),
       noteCount: b.onboardingNotes.length,
     };
     if (onPage(a, info(a, today, t))) accounts.push(a);

@@ -2,7 +2,7 @@
 // slide-out menu under 900px. The sidebar shows only the modules the signed-in
 // user's role has: Onboarding (with how many accounts need action) and
 // Brokers at the top level, then the Settings group (Users,
-// Property types and Countries & cities), each shown only when the role has
+// Property types, Countries & cities and Trial and plans), each shown only when the role has
 // its module.
 
 import Link from "next/link";
@@ -18,7 +18,7 @@ import { Briefcase, Chevron, Flag, LogOut, Settings } from "./icons";
 import { Initials } from "./ui";
 import { needsActionCount } from "@/lib/onboarding-data";
 
-export type NavKey = "onboarding" | "brokers" | "users" | "property_types" | "countries";
+export type NavKey = "onboarding" | "brokers" | "users" | "property_types" | "countries" | "trial_plans";
 
 type Props = { user: CurrentUser; lang: Lang; t: Dict; active: NavKey; back: string; title: string; children: React.ReactNode };
 
@@ -65,6 +65,7 @@ function SideNav({ user, t, active, badge }: { user: CurrentUser; t: Dict; activ
     { key: "users", module: "users_roles", href: "/settings/users", label: t.usersNav },
     { key: "property_types", module: "property_types", href: "/settings/property-types", label: t.propertyTypesNav },
     { key: "countries", module: "countries_cities", href: "/settings/countries", label: t.countriesNav },
+    { key: "trial_plans", module: "trial_plans", href: "/settings/trial-plans", label: t.trialPlansNav },
   ];
   const allowed = links.filter((l) => canAccess(user.moduleKeys, l.module));
   const showBrokers = canAccess(user.moduleKeys, "brokers");
