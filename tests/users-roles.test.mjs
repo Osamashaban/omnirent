@@ -198,3 +198,9 @@ test("link secrets are random and only their hash is stored", () => {
   assert.equal(hashSecret(secret), hashSecret(secret));
   assert.ok(!hashSecret(secret).includes(secret));
 });
+
+// Design v100/v101: the Ops sidebar link reads "Users & roles" in both languages.
+test("Ops sidebar names the users page Users & roles (v101)", () => {
+  assert.equal(DICTS.en.usersNav, "Users & roles");
+  assert.equal(DICTS.ar.usersNav, "المستخدمون والأدوار");
+});

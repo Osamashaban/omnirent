@@ -210,12 +210,12 @@ test("a held room gets no prices or open availability, but can still be closed",
   assert.match(ari, /withoutHeld\(values, held\)[\s\S]*withoutHeld\(values, held\)/, "both kinds of values are filtered");
 });
 
-test("a dorm is sent as a dorm room type with its beds, a private room as a room", () => {
+test("a dorm is sent as a dorm room type with its rooms and beds per room, a private room as a room", () => {
   const dorm = { id: "u1", channexId: null, name: " 8-bed dorm ", count: 16, adults: 1, children: 0, infants: 0, kind: "DORM", capacity: 8, rates: [] };
   assert.deepEqual(roomTypePayload(dorm, "chx"), {
     property_id: "chx",
     title: "8-bed dorm",
-    count_of_rooms: 16,
+    count_of_rooms: 2, // v101: dorm rooms (16 beds, 8 in each room), not beds
     occ_adults: 1,
     occ_children: 0,
     occ_infants: 0,

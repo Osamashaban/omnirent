@@ -219,8 +219,8 @@ function build(lang: Lang): Built {
           "Open Account › Connectivity provider and press Search.",
         ),
         T(
-          "اكتب اسم شريك الربط كاملاً كما في الصورة (جزء من الاسم لا يُظهره)، واختره ثم اضغط التالي.",
-          "Type our connection partner’s full name exactly as in the picture (part of the name won’t find it), pick it, then press Next.",
+          "اكتب «Channex» كاملة (جزء من الكلمة لا يُظهره)، واختر Channex.io، شريك الربط الخاص بنا، ثم اضغط التالي.",
+          "Type “Channex” (the whole word, part of it won’t find it), pick Channex.io, our connection partner, then press Next.",
         ),
         T(
           "ضع علامة على اتفاقية الخدمة واضغط «نعم، أوافق».",
@@ -257,8 +257,8 @@ function build(lang: Lang): Built {
           "Open Rooms and Rates › Connectivity Settings.",
         ),
         T(
-          "تحت «مزوّد النظام» اختر شريك الربط الخاص بنا، وضع علامة على «الأسعار والإتاحة» و«استلام الحجوزات»، ثم اضغط إرسال.",
-          "Under System Provider, pick our connection partner, tick Availability & Rates and Booking retrieval, then press Submit.",
+          "تحت «مزوّد النظام» اختر Channex.io (شريك الربط الخاص بنا)، وضع علامة على «الأسعار والإتاحة» و«استلام الحجوزات»، ثم اضغط إرسال.",
+          "Under System Provider, pick Channex.io (our connection partner), tick Availability & Rates and Booking retrieval, then press Submit.",
         ),
       ],
       fields: [PID("Expedia")],
@@ -278,12 +278,12 @@ function build(lang: Lang): Built {
           "In Agoda YCS, open Settings › Property Settings › Optional Settings.",
         ),
         T(
-          "فعّل «وضع مدير القنوات» واختر شريك الربط الخاص بنا من القائمة، ثم احفظ.",
-          "Turn on “channel manager mode”, pick our connection partner from the list, then Save.",
+          "فعّل «وضع مدير القنوات» واختر Channex.io (شريك الربط الخاص بنا) من القائمة، ثم احفظ.",
+          "Turn on “channel manager mode”, pick Channex.io (our connection partner) from the list, then Save.",
         ),
         T(
-          "أو راسل دعم Agoda من البوابة واطلب ربط العقار بشريك الربط الخاص بنا.",
-          "Or message Agoda support from the extranet and ask them to connect the property to our connection partner.",
+          "أو راسل دعم Agoda من البوابة واطلب ربط العقار بـ Channex.io (شريك الربط الخاص بنا).",
+          "Or message Agoda support from the extranet and ask them to connect the property to Channex.io (our connection partner).",
         ),
       ],
       fields: [F("pid", "رقم الفندق على Agoda", "Agoda Hotel ID", "123456")],
@@ -306,8 +306,8 @@ function build(lang: Lang): Built {
           "Open Rates & Availability › Connectivity Settings.",
         ),
         T(
-          "ابحث عن شريك الربط الخاص بنا، اضغط متابعة ثم ربط.",
-          "Search for our connection partner, press Continue, then Connect.",
+          "ابحث عن Channex (شريك الربط الخاص بنا)، اضغط متابعة ثم ربط.",
+          "Search for Channex (our connection partner), press Continue, then Connect.",
         ),
       ],
       fields: [
@@ -412,8 +412,8 @@ function build(lang: Lang): Built {
           "Remove any old channel manager connections.",
         ),
         T(
-          "اضغط «إضافة مدير قنوات»، واختر شريك الربط الخاص بنا ووافق على الشروط.",
-          "Press “Add channel manager / PMS”, pick our connection partner and accept the terms.",
+          "اضغط «إضافة مدير قنوات»، واختر Channex.io (شريك الربط الخاص بنا) ووافق على الشروط.",
+          "Press “Add channel manager / PMS”, pick Channex.io (our connection partner) and accept the terms.",
         ),
         T(
           "انسخ اسم المستخدم ورقم العقار وكلمة مرور الربط. كلمة المرور تظهر مرة واحدة فقط.",
@@ -434,8 +434,8 @@ function build(lang: Lang): Built {
       t: "ext",
       steps: [
         T(
-          "في بوابة MG افتح قسم مدير القنوات واختر شريك الربط الخاص بنا.",
-          "In the MG extranet, open the channel manager section and pick our connection partner.",
+          "في بوابة MG افتح قسم مدير القنوات واختر Channex.io (شريك الربط الخاص بنا).",
+          "In the MG extranet, open the channel manager section and pick Channex.io (our connection partner).",
         ),
         T(
           "إذا لم تجده، راسل دعم MG واطلب تفعيل الربط.",
@@ -450,8 +450,8 @@ function build(lang: Lang): Built {
       t: "ext",
       steps: [
         T(
-          "في بوابة Traveloka افتح قسم مدير القنوات واختر شريك الربط الخاص بنا.",
-          "In the Traveloka extranet, open the channel manager section and pick our connection partner.",
+          "في بوابة Traveloka افتح قسم مدير القنوات واختر Channex.io (شريك الربط الخاص بنا).",
+          "In the Traveloka extranet, open the channel manager section and pick Channex.io (our connection partner).",
         ),
         T(
           "انسخ رقم عقارك على Traveloka. قد يختلف عن رقمك المعتاد ويحتوي حروفاً.",
@@ -475,8 +475,8 @@ function build(lang: Lang): Built {
       ],
       steps: [
         T(
-          "في بوابة Hotelbeds اختر شريك الربط الخاص بنا من قائمة مديري القنوات.",
-          "In the Hotelbeds extranet, pick our connection partner from the channel manager list.",
+          "في بوابة Hotelbeds اختر Channex.io (شريك الربط الخاص بنا) من قائمة مديري القنوات.",
+          "In the Hotelbeds extranet, pick Channex.io (our connection partner) from the channel manager list.",
         ),
         T(
           "إذا لم يظهر، افتح طلب دعم واطلب من Hotelbeds تفعيل الربط لعقارك.",
@@ -518,8 +518,8 @@ function build(lang: Lang): Built {
           "Open the Hopper Homes email, press Join Hopper Hosting and set a password.",
         ),
         T(
-          "عند سؤالك هل تستخدم نظام إدارة عقارات اختر «نعم»، ثم اختر شريك الربط الخاص بنا.",
-          "When asked if you’re integrating with a property management system, choose Yes, then pick our connection partner.",
+          "عند سؤالك هل تستخدم نظام إدارة عقارات اختر «نعم»، ثم اختر Channex.io (شريك الربط الخاص بنا).",
+          "When asked if you’re integrating with a property management system, choose Yes, then pick Channex.io (our connection partner).",
         ),
       ],
       fields: [
