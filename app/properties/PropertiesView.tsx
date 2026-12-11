@@ -134,7 +134,7 @@ export function PropertiesView({ lang, initial, canOnboarding }: { lang: OpsProp
       {shown.length ? (
         <ul className="m-0 flex flex-col gap-2.5 p-0">
           {shown.map((p) => (
-            <li key={p.id} className={`${card} grid list-none gap-x-4 gap-y-2 p-3.5 min-[900px]:grid-cols-[minmax(0,1fr)_auto_auto]`}>
+            <li key={p.id} className={`${card} grid list-none gap-x-4 gap-y-2 p-3.5 min-[900px]:grid-cols-[minmax(240px,1fr)_minmax(0,auto)_auto]`}>
               <div className="flex min-w-0 flex-col gap-0.5">
                 <button type="button" onClick={() => setOpen(p.id)} aria-label={fill(t.open, { n: p.name })} className="cursor-pointer self-start border-0 bg-transparent p-0 text-start text-[15px] font-bold text-[#3B6D11] underline">
                   {p.name}
@@ -144,7 +144,7 @@ export function PropertiesView({ lang, initial, canOnboarding }: { lang: OpsProp
                 </span>
                 <span className="text-[12px] text-[#6B7280]">{[p.city, p.hostel ? t.hostel : t.apartments, p.size].filter(Boolean).join(" · ")}</span>
               </div>
-              <div className="flex flex-col gap-1.5 min-[900px]:items-end">
+              <div className="flex min-w-0 flex-col gap-1.5 min-[900px]:items-end">
                 <div className="flex flex-wrap gap-1.5 min-[900px]:justify-end">
                   {p.platforms.map((x) => (
                     <PlatformChip key={x.name} p={x} t={t} />
