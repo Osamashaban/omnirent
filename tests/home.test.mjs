@@ -288,7 +288,8 @@ test("Go live re-reads the checks on the server, and the test booking can only c
 test("Home is the first item in the side menu and where sign-in and sign-up land", () => {
   const shell = read("components/broker/BrokerShell.tsx");
   const nav = shell.slice(shell.indexOf("function SideNav"));
-  assert.ok(nav.indexOf('href="/broker"') > -1 && nav.indexOf('href="/broker"') < nav.indexOf('href="/broker/properties"'));
+  // The menu is a list since Account settings (v103) hides areas a role lacks.
+  assert.ok(nav.indexOf('href: "/broker",') > -1 && nav.indexOf('href: "/broker",') < nav.indexOf('href: "/broker/properties"'));
   assert.match(read("app/actions/broker-auth.ts"), /redirect\("\/broker\?new=1"\)/);
   assert.match(read("app/broker/auth/welcome/route.ts"), /\/\?new=1/);
 });

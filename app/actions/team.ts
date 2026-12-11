@@ -7,7 +7,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { BROKER_SESSION_COOKIE, endBrokerSession, getCurrentBroker, type CurrentBroker } from "@/lib/broker-auth";
+import { BROKER_SESSION_COOKIE, getCurrentBroker, type CurrentBroker } from "@/lib/broker-auth";
 import { getLang } from "@/lib/lang";
 import { hashSecret } from "@/lib/tokens";
 import { requestCallback } from "@/lib/onboarding-data";
@@ -161,9 +161,10 @@ export async function closeTeamAccount(typed: unknown): Promise<TeamResult | Fai
   const current = await getCurrentBroker();
   if (!current) return signedOut;
   if (current.access.kind !== "owner") return { ok: false, error: "notAllowed" };
-  const result = await closeAccount(actorOf(current), typed, await getLang());
-  if (result.ok) await endBrokerSession();
-  return result;
+  // closeAccount deletes every session of the company in the database, so the
+  // cookie is already dead. Clearing it here would make Next.js re-render this
+  // page at once and jump to sign-in before the "account closed" panel shows.
+  return closeAccount(actorOf(current), typed, await getLang());
 }
 
 export async function askBillingCall(): Promise<{ ok: true; toast: string } | Fail> {

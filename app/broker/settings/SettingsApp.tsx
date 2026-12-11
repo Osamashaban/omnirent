@@ -887,20 +887,22 @@ function TeamTab({
         <Note tone="grey">{fill(t.ownerNote, { n: data.ownerName })}</Note>
       )}
 
-      <section aria-labelledby="hlog" className={card}>
-        <h2 id="hlog" className="m-0 text-[18px] font-bold">
-          {t.recent}
-        </h2>
-        <ol className="m-0 p-0">
-          {data.log.map((l, i) => (
-            <li key={i} className="flex list-none flex-wrap gap-x-4 gap-y-1 border-t border-[#F3F4F6] py-2.5">
-              <span className="flex-[0_0_110px] text-[13px] text-[#6B7280]">{l.when}</span>
-              <span className="flex-[0_0_120px] text-[14px] font-semibold">{l.who}</span>
-              <span className="flex-[1_1_240px] text-[14px] leading-[1.5]">{l.text}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {data.log.length > 0 && (
+        <section aria-labelledby="hlog" className={card}>
+          <h2 id="hlog" className="m-0 text-[18px] font-bold">
+            {t.recent}
+          </h2>
+          <ol className="m-0 p-0">
+            {data.log.map((l, i) => (
+              <li key={i} className="flex list-none flex-wrap gap-x-4 gap-y-1 border-t border-[#F3F4F6] py-2.5">
+                <span className="flex-[0_0_110px] text-[13px] text-[#6B7280]">{l.when}</span>
+                <span className="flex-[0_0_120px] text-[14px] font-semibold">{l.who}</span>
+                <span className="flex-[1_1_240px] text-[14px] leading-[1.5]">{l.text}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </>
   );
 }
