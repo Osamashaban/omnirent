@@ -6,7 +6,7 @@
 import { prisma } from "./db";
 import siteConfig from "./site-config.json";
 import { calendarToday } from "./calendar-data";
-import { setupSnapshot } from "./home-data";
+import { setupSnapshot, type SetupSnapshot } from "./home-data";
 import { ONBOARDING_DICTS, type OnboardingLang } from "./onboarding-i18n";
 import {
   addDays,
@@ -55,12 +55,21 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
     },
   });
 
+  // Live for more than 10 days and paid well ahead: not on the page, so
+  // skip the set-up facts.
+  const shown = brokers.filter(
+    (b) => !(b.liveAt && iso(b.liveAt) < addDays(today, -11) && b.paidUntil && day(b.paidUntil)! > addDays(today, 3)),
+  );
+  // Each account's set-up facts take a few queries; read 5 accounts at a
+  // time instead of one after another, so the page stays quick as it grows.
+  const snaps: SetupSnapshot[] = [];
+  for (let i = 0; i < shown.length; i += 5) {
+    snaps.push(...(await Promise.all(shown.slice(i, i + 5).map((b) => setupSnapshot(b.id, now)))));
+  }
+
   const accounts: AccountView[] = [];
-  for (const b of brokers) {
-    // Live for more than 10 days and paid well ahead: not on the page, so
-    // skip the set-up facts.
-    if (b.liveAt && iso(b.liveAt) < addDays(today, -11) && b.paidUntil && day(b.paidUntil)! > addDays(today, 3)) continue;
-    const snap = await setupSnapshot(b.id, now);
+  for (const [k, b] of shown.entries()) {
+    const snap = snaps[k];
     const user = b.users[0];
     const hostel = b.propertyKind === "hostel";
     const a: AccountView = {
