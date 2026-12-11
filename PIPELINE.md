@@ -35,8 +35,25 @@ code. Talk to them in plain words, never in file names, commands or jargon.
 Each feature is one conversation (one thread). Keep a checklist of these
 steps visible in it and update it as each step finishes.
 
-1. **Read the design.** Read the design the requester linked, and any chat
-   that came with it.
+1. **Read the design.** Start from the design handoff and the decision log,
+   not from the whole design chat.
+   - **The handoff.** When a design version is ready, the requester sends it
+     from the canvas with Export > **Handoff to Claude Code** (or pastes the
+     canvas link in the project with "The [feature] design is ready"). The
+     handoff carries the screens and what they are meant to do. Read it and
+     the canvas. Read the design chat only to answer a question the handoff
+     and the decision log leave open.
+   - **The decision log.** Read `docs/DECISIONS.md` before building. If the
+     handoff contains product decisions (prices, rules, what is in or out of
+     scope, how something maps to a channel), add each one to
+     `docs/DECISIONS.md` in this feature's pull request, with its date and
+     the design version. If a decision in the handoff contradicts one already
+     in the log, stop and ask the requester which one stands.
+   - **The design system.** Designs should be made with the Omnirent design
+     system that `/design-sync` publishes to Claude from this repository's
+     real components. Build those screens with the same components, not
+     look-alike copies. Re-run `/design-sync` after a release that adds or
+     changes shared components, so the next designs use them.
    - **Designs come only from Claude Design.** Any feature that adds or
      changes something a user sees must arrive with a Claude Design canvas
      link (a claude.ai design artifact) showing it. Do not design screens
@@ -82,16 +99,21 @@ steps visible in it and update it as each step finishes.
    role escalation, open endpoints, leaked secrets, insecure headers). Post
    GREEN or RED with findings. RED gets fixed before going further.
 9. **Design match check.** Screenshot every staging screen (desktop and
-   phone, English and Arabic) and compare it side by side with the design
-   (layout, spacing, colors, fonts, text, icons, states). Post MATCH, or the
-   list of differences with side-by-side images. Fix differences before the
-   requester's review.
+   phone, English and Arabic) and compare it side by side with the design.
+   Where the design was made with the synced design system and the screen
+   uses the same components, colors, fonts and spacing come from those
+   components, so check layout, text, icons and every state (empty, loading,
+   error, full), and spot-check the rest. Where a screen uses anything not
+   in the design system, check everything (layout, spacing, colors, fonts,
+   text, icons, states). Post MATCH, or the list of differences with
+   side-by-side images. Fix differences before the requester's review.
 10. **Requester checks staging** (including Arabic and phone) **and says
     "looks good".**
-11. **Add the design to Figma.** Add the design as approved on staging to the
-    Figma file "Omnirent Feature Designs", one page per feature, and share the
-    Figma link in the thread. Then ask for production approval: see
-    "Second approval for production" below.
+11. **Ask for production approval** (and Figma only if asked). The Claude
+    Design canvas is the record of approved designs. Add the design to the
+    Figma file "Omnirent Feature Designs" only when the requester asks for
+    it. Then ask for production approval: see "Second approval for
+    production" below.
 12. **Wait for the other partner's approval, take the production lock, then
     back up production.** Nothing touches production (no backup, no live
     database update, no merge) until the other partner has approved the pull
@@ -134,6 +156,25 @@ In this order, in plain words:
 End with: Reply "deploy" to ship.
 
 ---
+
+## The decision log
+
+`docs/DECISIONS.md` is the one list of product decisions, for both partners
+and both sides of the work: the design chat that decides, and the Claude
+that builds. A decision that lives only in a chat is lost to every other
+session.
+
+- **Design side.** Each design handoff ends with a short "Decisions" list:
+  anything decided in the design chat since the last handoff, in plain
+  words, with the date.
+- **Build side.** At step 1, copy those decisions into `docs/DECISIONS.md`
+  in the feature's pull request, newest first. Never change or remove an
+  existing entry without the requester saying so; when a decision changes,
+  add a new entry that says what it replaces.
+- **Fresh design chats.** Start a new design chat for each release cycle,
+  and give it `docs/DECISIONS.md` and the latest handoff as its starting
+  context, so a long chat never becomes the only place something is
+  written down.
 
 ## Working in parallel
 
