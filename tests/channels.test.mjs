@@ -373,3 +373,16 @@ test("properties: a unit type with upcoming platform bookings can't be removed",
   assert.match(src, /unitHasUpcomingBookings\(u\.id\)\)\) return \{ ok: false, error: "unitBooked" \}/);
   assert.ok(src.indexOf("unitHasUpcomingBookings(u.id)") < src.indexOf("tx.unitType.deleteMany"));
 });
+
+// Design v101: the connection guides name Channex.io where the owner has to
+// pick it on the platform; the VRBO login note keeps it unnamed.
+test("v101: Booking.com guide tells the owner to type Channex and pick Channex.io", async () => {
+  const src = await (await import("node:fs/promises")).readFile(new URL("../lib/channel-catalog.ts", import.meta.url), "utf8");
+  assert.match(src, /Type “Channex” \(the whole word, part of it won’t find it\), pick Channex\.io, our connection partner, then press Next\./);
+  assert.match(src, /اكتب «Channex» كاملة \(جزء من الكلمة لا يُظهره\)، واختر Channex\.io، شريك الربط الخاص بنا، ثم اضغط التالي\./);
+  for (const p of ["Hotelbeds", "MG", "Traveloka"]) assert.match(src, new RegExp(`In the ${p} extranet[^"]*pick Channex\\.io \\(our connection partner\\)`));
+  assert.doesNotMatch(src, /pick our connection partner/, "no guide step leaves the partner unnamed");
+  assert.doesNotMatch(src, /اختر شريك الربط الخاص بنا/);
+  const i18n = await (await import("node:fs/promises")).readFile(new URL("../lib/channel-i18n.ts", import.meta.url), "utf8");
+  assert.match(i18n, /through our secure connection partner/, "VRBO note stays unnamed");
+});
