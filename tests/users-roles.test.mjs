@@ -225,3 +225,9 @@ test("counts in messages use the right singular", () => {
   assert.match(DICTS.en.fieldsNeedChanges(1), /^1 field needs/);
   assert.match(DICTS.en.fieldsNeedChanges(2), /^2 fields need/);
 });
+
+// Design v100/v101: the Ops sidebar link reads "Users & roles" in both languages.
+test("Ops sidebar names the users page Users & roles (v101)", () => {
+  assert.equal(DICTS.en.usersNav, "Users & roles");
+  assert.equal(DICTS.ar.usersNav, "المستخدمون والأدوار");
+});

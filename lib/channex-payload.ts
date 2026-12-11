@@ -135,18 +135,23 @@ export function contentPayload(p: SourceProperty, policyId: string) {
 }
 
 // A dorm is a Channex room type of kind "dorm" with `capacity` beds in each
-// dorm. Omnirent sells dorms by the bed, so availability is in beds.
-// OPEN QUESTION (asked to Channex support): whether a dorm's count_of_rooms
-// means beds or rooms. Until they answer we send beds, which matches the
-// availability we send; if they say rooms, send dorms here instead
-// (count / capacity).
+// dorm. Omnirent stores a dorm's `count` as all its beds (beds x rooms) and
+// sells them by the bed, so availability stays in beds.
+// Decided in design v101 (11 Dec 2026): count_of_rooms is the number of dorm
+// ROOMS of this kind, and capacity the beds in each room. To be confirmed once
+// on the Channex test account with Hostelworld before release.
+export function dormRooms(count: number, capacity: number | null | undefined): number {
+  const beds = Math.max(1, capacity ?? 1);
+  return Math.max(1, Math.round(count / beds));
+}
+
 export function roomTypePayload(u: SourceUnit, propertyId: string) {
   if (u.kind === "DORM") {
     const capacity = Math.max(1, u.capacity ?? 1);
     return {
       property_id: propertyId,
       title: u.name.trim(),
-      count_of_rooms: u.count,
+      count_of_rooms: dormRooms(u.count, capacity),
       occ_adults: 1,
       occ_children: 0,
       occ_infants: 0,

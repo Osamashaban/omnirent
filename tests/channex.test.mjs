@@ -12,6 +12,7 @@ import {
   propertyPayload,
   readSyncError,
   roomTypePayload,
+  dormRooms,
   sellWindow,
   stageStates,
   standardRatePayload,
@@ -248,4 +249,29 @@ test("sync lines: done before the current part, waiting after it", () => {
   assert.deepEqual(stageStates("SYNC_FAILED", "property"), { property: "failed", units: "waiting", rates: "waiting", policy: "waiting", content: "waiting" });
   assert.deepEqual(stageStates("SYNCED", null), { property: "done", units: "done", rates: "done", policy: "done", content: "done" });
   assert.deepEqual(stageStates("DRAFT", null), { property: "notSynced", units: "notSynced", rates: "notSynced", policy: "notSynced", content: "notSynced" });
+});
+
+// Design v101: a dorm's count_of_rooms is the number of dorm rooms of that
+// kind, and capacity the beds in each one. Omnirent stores all its beds.
+test("dorm -> room type sends dorm ROOMS as count_of_rooms and beds per room as capacity (v101)", () => {
+  const dorm = { kind: "DORM", name: " 8-bed mixed dorm ", capacity: 8, count: 16, adults: 1, children: 0, infants: 0, rates: [] };
+  assert.deepEqual(roomTypePayload(dorm, "chx-prop"), {
+    property_id: "chx-prop",
+    title: "8-bed mixed dorm",
+    count_of_rooms: 2,
+    occ_adults: 1,
+    occ_children: 0,
+    occ_infants: 0,
+    default_occupancy: 1,
+    room_kind: "dorm",
+    capacity: 8,
+  });
+});
+
+test("dormRooms: beds / beds per room, never below one room", () => {
+  assert.equal(dormRooms(16, 8), 2);
+  assert.equal(dormRooms(6, 6), 1);
+  assert.equal(dormRooms(50 * 18, 18), 50);
+  assert.equal(dormRooms(4, null), 4, "no capacity: one bed per room");
+  assert.equal(dormRooms(0, 8), 1);
 });
