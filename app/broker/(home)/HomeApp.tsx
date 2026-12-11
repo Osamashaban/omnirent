@@ -11,7 +11,7 @@ import { Toast } from "@/components/ops/Overlay";
 import { HOME_DICTS } from "@/lib/home-i18n";
 import { fill } from "@/lib/home-rules";
 import type { HomeData, Row, StageView, Tile } from "@/lib/home-data";
-import { bookSetupCall, confirmBookings, endTestBooking, finishLive, goLive, hideChecklist, runTestBooking, sendPlatform } from "@/app/actions/home";
+import { askCallBack, bookSetupCall, confirmBookings, endTestBooking, finishLive, goLive, hideChecklist, runTestBooking, sendPlatform } from "@/app/actions/home";
 
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const btn =
@@ -82,7 +82,7 @@ const PILL: Record<StageView["status"], { k: "pillDone" | "pillNext" | "pillWait
   todo: { k: "pillTodo", cls: "bg-[#F3F4F6] text-[#4B5563]" },
 };
 
-type Dialog = null | "check" | "live" | "call";
+type Dialog = null | "check" | "live" | "call" | "plan";
 type SyncRow = { id: string; name: string; st: "sending" | "ok" | "fail" };
 type TestState = "none" | "s1" | "s2" | "s3" | "done" | "failed";
 
@@ -170,7 +170,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
             <Gift />
           </span>
           <span className="flex-[1_1_240px] leading-normal">{data.trial}</span>
-          <button type="button" onClick={() => say(data.planSoon)} className={`${btn} h-9 border border-[#97C459] bg-white px-3 text-[13px] text-[#27500A]`}>
+          <button type="button" onClick={() => setDlg("plan")} className={`${btn} h-9 border border-[#97C459] bg-white px-3 text-[13px] text-[#27500A]`}>
             {t.choosePlan}
           </button>
         </div>
@@ -385,6 +385,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
         </Modal>
       ) : null}
 
+      {dlg === "plan" ? <PlanDialog data={data} t={t} onClose={() => setDlg(null)} onDone={(m) => (setDlg(null), say(m))} /> : null}
       {dlg === "call" ? <CallDialog data={data} t={t} onClose={() => setDlg(null)} onBooked={(m) => (setDlg(null), say(m))} /> : null}
 
       {toast ? (
@@ -455,7 +456,7 @@ function StageRow({ st, t, onCheck }: { st: StageView; t: (typeof HOME_DICTS)["e
   );
 }
 
-function Modal({ label, closeLabel, onClose, children }: { label: string; closeLabel: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ label, closeLabel, onClose, children, width = "w-[520px]" }: { label: string; closeLabel: string; onClose: () => void; children: React.ReactNode; width?: string }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", k);
@@ -463,7 +464,7 @@ function Modal({ label, closeLabel, onClose, children }: { label: string; closeL
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[rgba(17,24,39,0.45)] pt-6 pb-6 min-[900px]:pt-[110px]">
-      <section role="dialog" aria-modal="true" aria-label={label} className="box-border w-[520px] max-w-[calc(100%-24px)] overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(0,0,0,0.3)]">
+      <section role="dialog" aria-modal="true" aria-label={label} className={`box-border ${width} max-w-[calc(100%-24px)] overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(0,0,0,0.3)]`}>
         <div className="flex items-start gap-3 border-b border-[#E5E7EB] px-5 py-[18px]">
           <h2 className="m-0 flex-1 text-[18px] font-bold leading-[1.4]">{label}</h2>
           <button type="button" onClick={onClose} aria-label={closeLabel} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-[#4B5563]">
@@ -473,6 +474,57 @@ function Modal({ label, closeLabel, onClose, children }: { label: string; closeL
         {children}
       </section>
     </div>
+  );
+}
+
+// "Choose your plan" (v96): customers pay offline during launch, so the
+// dialog sends them to WhatsApp or asks the team to call them back.
+function PlanDialog({ data, t, onClose, onDone }: { data: HomeData; t: (typeof HOME_DICTS)["en"]; onClose: () => void; onDone: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [before, after] = t.planTrial.replace("{end}", data.planEnd).split("{p}");
+  const wa = data.whatsapp.replace(/\D/g, "").replace(/^0/, "20");
+  async function call() {
+    setBusy(true);
+    const r = await askCallBack();
+    setBusy(false);
+    if (!r.ok) return setErr(t.failed);
+    onDone(t.planCalled);
+  }
+  return (
+    <Modal label={t.planTitle} closeLabel={t.close} onClose={onClose} width="w-[480px]">
+      <div className="flex flex-col gap-3.5 p-5">
+        <p className="m-0 text-[15px] leading-[1.6]">
+          {before}
+          <strong>{data.planName}</strong>
+          {after}
+        </p>
+        <p className="m-0 text-[14px] leading-[1.6] text-[#4B5563]">{t.planPay}</p>
+        {data.whatsapp ? (
+          <div className="flex items-center gap-2.5 rounded-[10px] bg-[#EAF3DE] px-3.5 py-3 text-[#27500A]">
+            <Chat size={20} />
+            <span dir="ltr" className="text-[18px] font-bold">
+              {data.whatsapp}
+            </span>
+          </div>
+        ) : null}
+        {err ? (
+          <span role="alert" className="text-[13px] text-[#B91C1C]">
+            {err}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-2.5 border-t border-[#E5E7EB] px-5 py-4">
+        {data.whatsapp ? (
+          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 flex-1 border-0 bg-[#639922] text-[15px] text-white`}>
+            {t.planWhatsapp}
+          </a>
+        ) : null}
+        <button type="button" onClick={call} disabled={busy} className={`${btn} h-11 border border-[#D1D5DB] bg-white text-[15px] text-[#111827] ${data.whatsapp ? "" : "flex-1"}`}>
+          {t.planCall}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

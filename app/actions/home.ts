@@ -24,6 +24,7 @@ import {
   startGoLive,
   type HomeData,
 } from "@/lib/home-data";
+import { requestCallback } from "@/lib/onboarding-data";
 
 type Fail = { ok: false; error: "signedOut" | "failed" };
 const signedOut: Fail = { ok: false, error: "signedOut" };
@@ -47,6 +48,14 @@ export async function confirmBookings(): Promise<{ ok: true; data: HomeData } | 
   if (!current) return signedOut;
   await confirmHostelBookings(current.broker.id);
   return { ok: true, data: await fresh(current.broker.id, current.user.name) };
+}
+
+// "Call me back" on Choose your plan (v96): a note for Ops › Onboarding.
+export async function askCallBack(): Promise<{ ok: true } | Fail> {
+  const current = await getCurrentBroker();
+  if (!current) return signedOut;
+  await requestCallback(current.broker.id, { id: current.user.id, name: current.user.name });
+  return { ok: true };
 }
 
 export async function bookSetupCall(input: { day: unknown; time: unknown; lang: unknown }): Promise<{ ok: true } | Fail> {

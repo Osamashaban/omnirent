@@ -74,7 +74,9 @@ export type HomeData = {
   greet: string;
   today: string;
   trial: string | null;
-  planSoon: string;
+  // Choose your plan dialog (v96): the trial's plan and last day.
+  planName: string;
+  planEnd: string;
   live: boolean;
   hidden: boolean;
   stages: StageView[];
@@ -267,6 +269,7 @@ export type SetupInput = {
 export async function loadHome(brokerId: string, userName: string, lang: HomeLang, now = new Date()): Promise<HomeData> {
   const today = calendarToday(now);
   const g = await gather(brokerId, today);
+  await rememberStep(g, now);
   const base = setupView(
     {
       facts: g.facts,
@@ -282,6 +285,36 @@ export async function loadHome(brokerId: string, userName: string, lang: HomeLan
   );
   if (!g.facts.live) return base;
   return { ...base, ...(await dashboard(brokerId, g, today, lang, now)) };
+}
+
+// ---------------------------------------------------------------------------
+// Ops › Onboarding (v96): which of the six steps the account is on, and
+// since when. The step is stored whenever Home or the Onboarding page looks
+// at the account, so Ops can see accounts stuck on one step for days.
+
+export type SetupSnapshot = { step: number; waiting: string | null; liveSince: Date | null; stepSince: Date; units: number };
+
+function stepOf(facts: SetupFacts): { step: number; waiting: string | null } {
+  const list = stages(facts);
+  const i = list.findIndex((st) => st.status !== "done");
+  const step = Math.max(0, Math.min(4, i === -1 ? 4 : i));
+  const waiting = list[step]?.status === "waiting" ? (facts.platforms.find((p) => p.state === "waiting")?.name ?? null) : null;
+  return { step, waiting };
+}
+
+async function rememberStep(g: Awaited<ReturnType<typeof gather>>, now: Date): Promise<SetupSnapshot> {
+  const { step, waiting } = stepOf(g.facts);
+  let since = g.broker.setupStepSince ?? g.broker.createdAt;
+  if (g.broker.setupStep !== step || g.broker.setupWaiting !== !!waiting || !g.broker.setupStepSince) {
+    since = g.broker.setupStep === null ? g.broker.createdAt : now;
+    await prisma.broker.update({ where: { id: g.broker.id }, data: { setupStep: step, setupWaiting: !!waiting, setupStepSince: since } });
+  }
+  const units = g.types.reduce((sum, t) => sum + (t.count ?? 0), 0);
+  return { step, waiting, liveSince: g.liveSince, stepSince: since, units };
+}
+
+export async function setupSnapshot(brokerId: string, now = new Date()): Promise<SetupSnapshot> {
+  return rememberStep(await gather(brokerId, calendarToday(now)), now);
 }
 
 // Everything Home shows before going live, from the facts. No database here.
@@ -394,7 +427,8 @@ export function setupView(s: SetupInput, userName: string, lang: HomeLang, now: 
     greet: fill(isMorning(cairoHour(now)) ? t.greetMorning : t.greetEvening, { n: userName.trim().split(/\s+/)[0] ?? "" }),
     today: `${longDate(today, lang)} · ${broker.companyName}`,
     trial,
-    planSoon: fill(t.planSoon, { end }),
+    planName: plan ? plan[lang] : "",
+    planEnd: end,
     live: facts.live,
     hidden: broker.homeChecklistHidden,
     stages: stageViews,

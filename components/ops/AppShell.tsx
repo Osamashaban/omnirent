@@ -1,6 +1,7 @@
 // The signed-in Ops dashboard frame: sidebar on desktop, a top bar with a
 // slide-out menu under 900px. The sidebar shows only the modules the signed-in
-// user's role has: Brokers at the top level, then the Settings group (Users,
+// user's role has: Onboarding (with how many accounts need action) and
+// Brokers at the top level, then the Settings group (Users,
 // Property types and Countries & cities), each shown only when the role has
 // its module.
 
@@ -13,15 +14,17 @@ import type { Dict, Lang } from "@/lib/i18n";
 import { LogoMark, Wordmark } from "./Logo";
 import { LangButton } from "./LangButton";
 import { MobileMenu } from "./MobileMenu";
-import { Briefcase, Chevron, LogOut, Settings } from "./icons";
+import { Briefcase, Chevron, Flag, LogOut, Settings } from "./icons";
 import { Initials } from "./ui";
+import { needsActionCount } from "@/lib/onboarding-data";
 
-export type NavKey = "brokers" | "users" | "property_types" | "countries";
+export type NavKey = "onboarding" | "brokers" | "users" | "property_types" | "countries";
 
 type Props = { user: CurrentUser; lang: Lang; t: Dict; active: NavKey; back: string; title: string; children: React.ReactNode };
 
-export function AppShell({ user, lang, t, active, back, title, children }: Props) {
-  const nav = <SideNav user={user} t={t} active={active} />;
+export async function AppShell({ user, lang, t, active, back, title, children }: Props) {
+  const badge = canAccess(user.moduleKeys, "onboarding") ? await needsActionCount().catch(() => null) : null;
+  const nav = <SideNav user={user} t={t} active={active} badge={badge} />;
   const footer = <UserCard user={user} t={t} lang={lang} back={back} />;
   return (
     <div
@@ -57,7 +60,7 @@ function Brand({ t }: { t: Dict }) {
   );
 }
 
-function SideNav({ user, t, active }: { user: CurrentUser; t: Dict; active: NavKey }) {
+function SideNav({ user, t, active, badge }: { user: CurrentUser; t: Dict; active: NavKey; badge: number | null }) {
   const links: { key: NavKey; module: ModuleKey; href: string; label: string }[] = [
     { key: "users", module: "users_roles", href: "/settings/users", label: t.usersNav },
     { key: "property_types", module: "property_types", href: "/settings/property-types", label: t.propertyTypesNav },
@@ -65,9 +68,21 @@ function SideNav({ user, t, active }: { user: CurrentUser; t: Dict; active: NavK
   ];
   const allowed = links.filter((l) => canAccess(user.moduleKeys, l.module));
   const showBrokers = canAccess(user.moduleKeys, "brokers");
-  if (allowed.length === 0 && !showBrokers) return <nav aria-label={t.mainMenu} />;
+  const showOnboarding = canAccess(user.moduleKeys, "onboarding");
+  if (allowed.length === 0 && !showBrokers && !showOnboarding) return <nav aria-label={t.mainMenu} />;
   return (
     <nav aria-label={t.mainMenu} className="flex flex-col gap-1">
+      {showOnboarding && (
+        <Link
+          href="/onboarding"
+          aria-current={active === "onboarding" ? "page" : undefined}
+          className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:bg-[#EAF3DE] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A] hover:bg-[#F3F4F6]"
+        >
+          <Flag />
+          <span className="flex-1">{t.onboardingNav}</span>
+          {badge ? <span className="rounded-full bg-[#FEF3C7] px-2 py-px text-[12px] font-bold text-[#92400E]">{badge}</span> : null}
+        </Link>
+      )}
       {showBrokers && (
         <Link
           href="/brokers"

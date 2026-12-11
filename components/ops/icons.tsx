@@ -199,6 +199,12 @@ export const MoreHorizontal = ({ size = 18, className }: P) => (
   </svg>
 );
 
+export const Flag = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}>
+    <path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528" />
+  </svg>
+);
+
 export const Briefcase = ({ size = 18, className }: P) => (
   <svg {...base(size)} className={className}>
     <path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
