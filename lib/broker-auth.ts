@@ -11,6 +11,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Broker, BrokerUser } from "@prisma/client";
 import { prisma } from "./db";
+import { accessOf, ensureTeam } from "./team-data";
+import type { TeamAccess } from "./team-rules";
 import { hashSecret, newSecret } from "./tokens";
 import { BROKER_LONG_SESSION_MS, BROKER_SHORT_SESSION_MS } from "./broker-rules";
 
@@ -47,19 +49,28 @@ export async function signOutBrokerEverywhere(brokerId: string) {
   await prisma.brokerSession.deleteMany({ where: { brokerUser: { brokerId } } });
 }
 
-export type CurrentBroker = { user: BrokerUser; broker: Broker };
+// access: what this person's role lets them see and change (design v103).
+export type CurrentBroker = { user: BrokerUser; broker: Broker; access: TeamAccess };
 
 export async function getCurrentBroker(): Promise<CurrentBroker | null> {
   const secret = (await cookies()).get(BROKER_SESSION_COOKIE)?.value;
   if (!secret) return null;
   const session = await prisma.brokerSession.findUnique({
     where: { tokenHash: hashSecret(secret) },
-    include: { brokerUser: { include: { broker: true } } },
+    include: { brokerUser: { include: { broker: true, role: true } } },
   });
   if (!session || session.expiresAt.getTime() <= Date.now()) return null;
-  const { broker, ...user } = session.brokerUser;
+  const { broker, role, ...user } = session.brokerUser;
   if (user.status !== "ACTIVE" || broker.status !== "ACTIVE") return null;
-  return { user, broker };
+  if (!role) {
+    // Someone from before roles existed, or the first person Ops added:
+    // give the company its roles once, then read again.
+    await ensureTeam(broker.id);
+    const again = await prisma.brokerUser.findUnique({ where: { id: user.id }, include: { role: true } });
+    if (!again?.role) return null;
+    return { user, broker, access: accessOf(again, again.role) };
+  }
+  return { user, broker, access: accessOf(user, role) };
 }
 
 // For broker pages: signed-out visitors go to the broker sign-in.

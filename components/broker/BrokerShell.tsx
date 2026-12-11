@@ -1,6 +1,7 @@
 // The signed-in broker app frame (app.getomnirent.com): sidebar on desktop
 // with the company card, the Home, Properties, Calendar, Channels, Bookings and
-// Guests links and the user card;
+// Guests links, Settings under a divider (design v103) and the user card.
+// Links to areas the person's role can't open are left out;
 // under 900px a top bar instead. As in Ops, the language button sits above
 // the user card.
 
@@ -16,8 +17,10 @@ import { Initials } from "@/components/ops/ui";
 import { Building, CalendarIcon, Plug } from "./property-icons";
 import { CalendarCheck, Users } from "./booking-icons";
 import { BrokerLangButton } from "./BrokerLangButton";
+import { TEAM_DICTS } from "@/lib/team-i18n";
+import { SECTION_AREA, roleName, type AccessMap } from "@/lib/team-rules";
 
-export type BrokerSection = "home" | "properties" | "calendar" | "channels" | "bookings" | "guests";
+export type BrokerSection = "home" | "properties" | "calendar" | "channels" | "bookings" | "guests" | "settings";
 
 // The frame is the layout of every Properties and Calendar page, so the
 // sidebar stays put while pages load. Each page draws its own phone top bar:
@@ -45,7 +48,7 @@ export function BrokerFrame({
       <aside className="sticky top-0 hidden h-screen w-[248px] flex-none flex-col gap-5 border-e border-[#E5E7EB] bg-white px-3.5 py-5 min-[900px]:flex">
         <Brand />
         <CompanyCard current={current} p={p} />
-        <SideNav p={p} section={section} />
+        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} />
         <div className="mt-auto">
           <UserCard current={current} p={p} lang={lang} />
         </div>
@@ -87,7 +90,7 @@ export function BrokerMenuBar({
     <header className={phoneBarClass}>
       <MobileMenu openLabel={p.openMenu} closeLabel={p.closeMenu} brand={<Brand />} footer={<UserCard current={current} p={p} lang={lang} />}>
         <CompanyCard current={current} p={p} />
-        <SideNav p={p} section={section} />
+        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} />
       </MobileMenu>
       <span className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</span>
       {action ?? (
@@ -146,32 +149,29 @@ function CompanyCard({ current, p }: { current: CurrentBroker; p: PropertyDict }
 const navLinkClass =
   "flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:bg-[#EAF3DE] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A] hover:bg-[#F3F4F6]";
 
-function SideNav({ p, section }: { p: PropertyDict; section: BrokerSection }) {
+function SideNav({ p, section, areas, settings }: { p: PropertyDict; section: BrokerSection; areas: AccessMap; settings: string }) {
+  const links: { key: BrokerSection; href: string; label: string; icon: React.ReactNode }[] = [
+    { key: "home", href: "/broker", label: p.home, icon: <HomeIcon /> },
+    { key: "properties", href: "/broker/properties", label: p.properties, icon: <Building /> },
+    { key: "calendar", href: "/broker/calendar", label: p.calendar, icon: <CalendarIcon /> },
+    { key: "channels", href: "/broker/channels", label: p.channels, icon: <Plug /> },
+    { key: "bookings", href: "/broker/bookings", label: p.bookings, icon: <CalendarCheck /> },
+    { key: "guests", href: "/broker/guests", label: p.guests, icon: <Users /> },
+  ];
   return (
     <nav aria-label={p.mainMenu} className="flex flex-col gap-1">
-      <Link href="/broker" aria-current={section === "home" ? "page" : undefined} className={navLinkClass}>
-        <HomeIcon />
-        {p.home}
-      </Link>
-      <Link href="/broker/properties" aria-current={section === "properties" ? "page" : undefined} className={navLinkClass}>
-        <Building />
-        {p.properties}
-      </Link>
-      <Link href="/broker/calendar" aria-current={section === "calendar" ? "page" : undefined} className={navLinkClass}>
-        <CalendarIcon />
-        {p.calendar}
-      </Link>
-      <Link href="/broker/channels" aria-current={section === "channels" ? "page" : undefined} className={navLinkClass}>
-        <Plug />
-        {p.channels}
-      </Link>
-      <Link href="/broker/bookings" aria-current={section === "bookings" ? "page" : undefined} className={navLinkClass}>
-        <CalendarCheck />
-        {p.bookings}
-      </Link>
-      <Link href="/broker/guests" aria-current={section === "guests" ? "page" : undefined} className={navLinkClass}>
-        <Users />
-        {p.guests}
+      {links
+        .filter((l) => areas[SECTION_AREA[l.key]] !== "none")
+        .map((l) => (
+          <Link key={l.key} href={l.href} aria-current={section === l.key ? "page" : undefined} className={navLinkClass}>
+            {l.icon}
+            {l.label}
+          </Link>
+        ))}
+      <div aria-hidden="true" className="my-2 h-px bg-[#E5E7EB]" />
+      <Link href="/broker/settings" aria-current={section === "settings" ? "page" : undefined} className={navLinkClass}>
+        <GearIcon />
+        {settings}
       </Link>
     </nav>
   );
@@ -185,7 +185,7 @@ function UserCard({ current, p, lang }: { current: CurrentBroker; p: PropertyDic
         <Initials name={current.user.name} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[14px] font-semibold">{current.user.name}</span>
-          <span className="truncate text-[12px] text-[#6B7280]">{p.accountAdmin}</span>
+          <span className="truncate text-[12px] text-[#6B7280]">{roleName(current.access.roleName, TEAM_DICTS[lang])}</span>
         </div>
         <form action={brokerSignOut}>
           <button
@@ -208,6 +208,16 @@ function HomeIcon() {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
       <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
       <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+
+// Settings (design v103): last in the menu, under a divider.
+function GearIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   );
 }
