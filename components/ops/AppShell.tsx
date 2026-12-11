@@ -1,9 +1,9 @@
 // The signed-in Ops dashboard frame: sidebar on desktop, a top bar with a
 // slide-out menu under 900px. The sidebar shows only the modules the signed-in
-// user's role has: Onboarding (with how many accounts need action) and
-// Brokers at the top level, then the Settings group (Users,
-// Property types, Countries & cities and Trial and plans), each shown only when the role has
-// its module.
+// user's role has. Order from design v98: Onboarding (with how many accounts
+// need action), Leads (with how many are new), Properties and Brokers at the
+// top level, then the Settings group (Users, Property types, Countries &
+// cities and Trial and plans), each shown only when the role has its module.
 
 import Link from "next/link";
 import { signOut } from "@/app/actions/auth";
@@ -14,17 +14,19 @@ import type { Dict, Lang } from "@/lib/i18n";
 import { LogoMark, Wordmark } from "./Logo";
 import { LangButton } from "./LangButton";
 import { MobileMenu } from "./MobileMenu";
-import { Briefcase, Chevron, Flag, LogOut, Settings } from "./icons";
+import { Briefcase, Building, Chevron, Flag, Inbox, LogOut, Settings } from "./icons";
 import { Initials } from "./ui";
 import { needsActionCount } from "@/lib/onboarding-data";
+import { newLeadsCount } from "@/lib/leads-data";
 
-export type NavKey = "onboarding" | "brokers" | "users" | "property_types" | "countries" | "trial_plans";
+export type NavKey = "onboarding" | "leads" | "properties" | "brokers" | "users" | "property_types" | "countries" | "trial_plans";
 
 type Props = { user: CurrentUser; lang: Lang; t: Dict; active: NavKey; back: string; title: string; children: React.ReactNode };
 
 export async function AppShell({ user, lang, t, active, back, title, children }: Props) {
   const badge = canAccess(user.moduleKeys, "onboarding") ? await needsActionCount().catch(() => null) : null;
-  const nav = <SideNav user={user} t={t} active={active} badge={badge} />;
+  const leadsBadge = canAccess(user.moduleKeys, "leads") ? await newLeadsCount().catch(() => null) : null;
+  const nav = <SideNav user={user} t={t} active={active} badges={{ onboarding: badge, leads: leadsBadge }} />;
   const footer = <UserCard user={user} t={t} lang={lang} back={back} />;
   return (
     <div
@@ -60,40 +62,46 @@ function Brand({ t }: { t: Dict }) {
   );
 }
 
-function SideNav({ user, t, active, badge }: { user: CurrentUser; t: Dict; active: NavKey; badge: number | null }) {
+type TopLink = { key: NavKey; module: ModuleKey; href: string; label: string; icon: React.ReactNode; badge?: number | null };
+
+const topClass =
+  "flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:bg-[#EAF3DE] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A] hover:bg-[#F3F4F6]";
+
+function SideNav({
+  user,
+  t,
+  active,
+  badges,
+}: {
+  user: CurrentUser;
+  t: Dict;
+  active: NavKey;
+  badges: { onboarding: number | null; leads: number | null };
+}) {
   const links: { key: NavKey; module: ModuleKey; href: string; label: string }[] = [
     { key: "users", module: "users_roles", href: "/settings/users", label: t.usersNav },
     { key: "property_types", module: "property_types", href: "/settings/property-types", label: t.propertyTypesNav },
     { key: "countries", module: "countries_cities", href: "/settings/countries", label: t.countriesNav },
     { key: "trial_plans", module: "trial_plans", href: "/settings/trial-plans", label: t.trialPlansNav },
   ];
+  const top: TopLink[] = [
+    { key: "onboarding", module: "onboarding", href: "/onboarding", label: t.onboardingNav, icon: <Flag />, badge: badges.onboarding },
+    { key: "leads", module: "leads", href: "/leads", label: t.leadsNav, icon: <Inbox />, badge: badges.leads },
+    { key: "properties", module: "properties_view", href: "/properties", label: t.propertiesNav, icon: <Building /> },
+    { key: "brokers", module: "brokers", href: "/brokers", label: t.brokersNav, icon: <Briefcase /> },
+  ];
   const allowed = links.filter((l) => canAccess(user.moduleKeys, l.module));
-  const showBrokers = canAccess(user.moduleKeys, "brokers");
-  const showOnboarding = canAccess(user.moduleKeys, "onboarding");
-  if (allowed.length === 0 && !showBrokers && !showOnboarding) return <nav aria-label={t.mainMenu} />;
+  const shownTop = top.filter((l) => canAccess(user.moduleKeys, l.module));
+  if (allowed.length === 0 && shownTop.length === 0) return <nav aria-label={t.mainMenu} />;
   return (
     <nav aria-label={t.mainMenu} className="flex flex-col gap-1">
-      {showOnboarding && (
-        <Link
-          href="/onboarding"
-          aria-current={active === "onboarding" ? "page" : undefined}
-          className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:bg-[#EAF3DE] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A] hover:bg-[#F3F4F6]"
-        >
-          <Flag />
-          <span className="flex-1">{t.onboardingNav}</span>
-          {badge ? <span className="rounded-full bg-[#FEF3C7] px-2 py-px text-[12px] font-bold text-[#92400E]">{badge}</span> : null}
+      {shownTop.map((l) => (
+        <Link key={l.key} href={l.href} aria-current={active === l.key ? "page" : undefined} className={topClass}>
+          {l.icon}
+          <span className="flex-1">{l.label}</span>
+          {l.badge ? <span className="rounded-full bg-[#FEF3C7] px-2 py-px text-[12px] font-bold text-[#92400E]">{l.badge}</span> : null}
         </Link>
-      )}
-      {showBrokers && (
-        <Link
-          href="/brokers"
-          aria-current={active === "brokers" ? "page" : undefined}
-          className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:bg-[#EAF3DE] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A] hover:bg-[#F3F4F6]"
-        >
-          <Briefcase />
-          {t.brokersNav}
-        </Link>
-      )}
+      ))}
       {allowed.length > 0 && (
       /* The arrow opens and closes the group; it starts open on every page. */
       <details open className="group">

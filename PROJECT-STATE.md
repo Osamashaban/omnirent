@@ -269,3 +269,12 @@ Guests, plus QA fixes"). Waiting on Ossama's "deploy" after the brief.
 - No WhatsApp or SMS provider yet: outside production the code is shown on screen (test mode). Production sign-up needs a provider before launch.
 - "Talk to us" leads are saved in the Lead table; no Ops screen or CRM for them yet.
 - Not built (not in the design): the app "Get started" checklist and trial banner, back-office settings screens, the card step's payment provider (card is off in the settings), Terms and Privacy pages.
+
+## Ops Leads, Ops Properties and legal pages (design v98)
+
+- Design: Claude Design canvas version 1796993718-9d6b (v98, ready 2026-12-11). Built on top of the `trial-plans` branch.
+- New modules `leads` and `properties_view` (migration 20261211140000_leads_properties). Super Admin gets every module; roles named "Ops manager" / "CS manager" get Onboarding, Leads and Properties when they exist (none exist yet).
+- Ops sidebar order: Onboarding, Leads, Properties, Brokers, Settings. "Listing cost" from the design is not built (no such module).
+- Leads: "Talk to us" leads plus unfinished sign-ups (mobile verified, not finished within 1 hour; only the mobile is known). A lead turns "Signed up" automatically when the same mobile signs up. Leads older than 12 months are deleted. This housekeeping runs when the Leads page opens; there is no background job.
+- Ops Properties is view only: no server actions.
+- Landing: Terms and Privacy pages (AR/EN) in `public/site`, linked from the footer and the sign-up checkbox. Wording still needs a lawyer's review and the real WhatsApp support number before going public.

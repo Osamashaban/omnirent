@@ -10,6 +10,7 @@ import { json, readBody, verifiedSignup } from "@/lib/site-api";
 import { parseSignup, signupPhone } from "@/lib/signup-rules";
 import { getSiteSettings } from "@/lib/site-settings";
 import { signupPlans } from "@/lib/trial-plans-rules";
+import { convertLeads } from "@/lib/leads-data";
 
 export async function POST(request: Request) {
   const body = await readBody(request);
@@ -27,5 +28,13 @@ export async function POST(request: Request) {
   const result = await createOwnerAccount({ phone, phoneCodeId: session.id, input: parsed.value, origin: await baseUrl() });
   if (result === "email_taken") return json({ error: "email_taken" });
   if (result === "exists") return json({ exists: true });
+  // Ops › Leads: a lead with this mobile moves to Signed up. Never blocks
+  // the sign-up itself.
+  try {
+    const user = await prisma.brokerUser.findUnique({ where: { id: result.brokerUserId }, select: { broker: { select: { id: true, companyName: true } } } });
+    if (user) await convertLeads(phone, user.broker);
+  } catch (err) {
+    console.error("leads: couldn't mark the lead as signed up", err);
+  }
   return json({ ok: true, trialEndsAt: result.trialEndsAt.toISOString(), welcomeToken: result.welcomeToken });
 }

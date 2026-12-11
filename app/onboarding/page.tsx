@@ -12,7 +12,8 @@ import { OnboardingView } from "./OnboardingView";
 export const metadata: Metadata = { title: "Omnirent Ops · Onboarding" };
 
 // Ops › Onboarding (Claude Design Ops_Onboarding, v96).
-export default async function OnboardingPage() {
+// ?account=<id> opens that account's drawer (links from Leads and Properties).
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ account?: string | string[] }> }) {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
   const { lang, t } = await getDict();
@@ -25,9 +26,11 @@ export default async function OnboardingPage() {
     );
   }
   const data = await loadOnboarding(lang);
+  const account = (await searchParams).account;
+  const openId = typeof account === "string" && data.accounts.some((a) => a.id === account) ? account : null;
   return (
     <AppShell {...shell}>
-      <OnboardingView lang={lang} initial={data} />
+      <OnboardingView lang={lang} initial={data} openId={openId} />
     </AppShell>
   );
 }
