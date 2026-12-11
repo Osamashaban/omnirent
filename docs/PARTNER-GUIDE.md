@@ -181,9 +181,11 @@ next to a canvas of screens.
    prototype") and click through it.
 6. **Name the page** when happy: "save this feature as Ops_Feature_Name"
    (like Ops_Dashboard_Login).
-7. **Hand it over:** copy the canvas link and, in the Omnirent project, type
+7. **Hand it over:** ask the design chat to end with a short list of the
+   decisions made since the last handoff. Then use Export > **Handoff to
+   Claude Code**, or copy the canvas link and, in the Omnirent project, type
    "The [feature] design is ready" with the link. The building Claude reads
-   the canvas directly; nothing else is passed by hand.
+   the handoff and the canvas, and adds the decisions to the decision log.
 
 **Every screen comes from Claude Design.** The building Claude will not
 design screens itself, and will not build from a description, a screenshot
@@ -201,7 +203,7 @@ good"**. Every step, and who does what:
 
 | # | Step | What Claude does | What he does |
 | --- | --- | --- | --- |
-| 1 | Read the design | Checks all access, reads the canvas and design chat, checks Ossama isn't building the same thing | Type "The [feature] design is ready" + link |
+| 1 | Read the design | Checks all access, reads the handoff, the canvas and the decision log, checks Ossama isn't building the same thing | Type "The [feature] design is ready" + link |
 | 2 | Build it | Builds the feature | Nothing |
 | 3 | Test it | Tests every case: normal use, mistakes, permissions, Arabic, phone | Nothing |
 | 4 | Brief | Sends a 5-minute brief: what it does, database and API changes, risks, undo plan, what was tested | Read it |
@@ -211,7 +213,7 @@ good"**. Every step, and who does what:
 | 8 | Security check | Checks for security holes; posts GREEN or RED, fixes RED first | Nothing |
 | 9 | Design check | Compares every screen with the design, phone and desktop, Arabic and English; posts MATCH or the differences and fixes them | Nothing |
 | 10 | His review | Waits | Click through staging (Arabic and phone too), then type **"looks good"** |
-| 11 | Figma | Saves the approved design to the Figma file and shares the link | Nothing |
+| 11 | Approval request | Asks for Ossama's approval (Figma copy only if you ask for one) | Nothing |
 | 12 | Ossama's approval, then backup | Adds the release to the approvals page and sends him the link for Ossama. Touches nothing live until Ossama has tapped **Approve** on GitHub. Then waits if Ossama's feature is going live, and backs up the live database | Send Ossama the link |
 | 13 | Database update | Updates the live database, if the feature needs it | Nothing |
 | 14 | Go live | Puts it live, sends the live link, and marks it live on the approvals page | Nothing |
@@ -239,7 +241,8 @@ Never add passwords, keys or connection strings here.
 | Design system | https://claude.ai/artifact/K4f96mUX1D9v9yx4MVwxpR (colors, fonts, logos; product font Outfit, marketing font DM Sans) |
 | Ossama's design canvas | https://claude.ai/code/artifact/9074ddb5-3a2c-442a-8150-bdfe21fd749d (shared with the partner by Ossama) |
 | Release approvals | "Omnirent Release Approvals": https://claude.ai/artifact/2Zy4AxAAaRweABu4oM8xQQ, pinned in both partners' sidebars. Lists every release waiting for each partner's approval. |
-| Approved designs | Figma file "Omnirent Feature Designs": https://www.figma.com/design/XLdraTeNnugIZkweeXS9gE (one page per feature) |
+| Approved designs | The Claude Design canvas. Older approved designs are also in the Figma file "Omnirent Feature Designs": https://www.figma.com/design/XLdraTeNnugIZkweeXS9gE |
+| Product decisions | `docs/DECISIONS.md` (the decision log) |
 | Domain | getomnirent.com |
 | Channel connections | Through Channex (decided 2026-10-03) |
 | Built so far | Ops sign-in, password reset, invites, users and roles (roles get access module by module) |
