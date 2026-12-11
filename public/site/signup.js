@@ -501,7 +501,15 @@
           (r.terms ? " checked" : "") +
           ' aria-describedby="termsErr"><span>' +
           d(c("m_terms")) +
-          '</span></label><span class="err" id="termsErr">' +
+          '</span></label><p style="margin:6px 0 0;font-size:13px"><a href="terms.html?lang=' +
+          i +
+          '" target="_blank" rel="noopener">' +
+          ("ar" === i ? "اقرأ الشروط" : "Read the Terms") +
+          '</a> · <a href="privacy.html?lang=' +
+          i +
+          '" target="_blank" rel="noopener">' +
+          ("ar" === i ? "سياسة الخصوصية" : "Privacy policy") +
+          '</a></p><span class="err" id="termsErr">' +
           d(r.err.terms || "") +
           "</span></div>" +
           (r.msg ? '<p class="warn">' + d(r.msg) + "</p>" : "") +
