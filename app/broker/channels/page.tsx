@@ -4,6 +4,8 @@ import { getLang } from "@/lib/lang";
 import { PROPERTY_DICTS } from "@/lib/property-i18n";
 import { CHANNEL_DICTS } from "@/lib/channel-i18n";
 import { loadChannels, pullFeed, recheckWaiting } from "@/lib/channel-data";
+import { scopeChannels } from "@/lib/team-scope";
+import { NoAccessPage } from "@/components/broker/NoAccess";
 import { BrokerMenuBar } from "@/components/broker/BrokerShell";
 import { ChannelsApp, PhoneBell, type Start } from "./ChannelsApp";
 
@@ -16,8 +18,9 @@ export default async function BrokerChannelsPage({ searchParams }: { searchParam
   const current = await requireBroker();
   const lang = await getLang();
   const brokerId = current.broker.id;
+  if (current.access.areas.chan === "none") return <NoAccessPage current={current} lang={lang} title={CHANNEL_DICTS[lang].channels} section="channels" />;
   await Promise.all([recheckWaiting(brokerId).catch(() => undefined), pullFeed(brokerId).catch(() => undefined)]);
-  const data = await loadChannels(brokerId, current.user.name, current.broker.companyName);
+  const data = scopeChannels(await loadChannels(brokerId, current.user.name, current.broker.companyName), current.access);
   const t = CHANNEL_DICTS[lang];
   const q = await searchParams;
   const start: Start = {

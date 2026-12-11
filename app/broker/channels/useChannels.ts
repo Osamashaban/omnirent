@@ -4,6 +4,7 @@
 // on a property page): the data, the open dialog, the toast, and the helpers
 // that run server actions and start or stop syncing.
 
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { platformById } from "@/lib/channel-catalog";
 import { suggestions } from "@/lib/channel-rules";
@@ -32,8 +33,9 @@ export function useChannels(lang: Lang, initial: ChannelsData, setTab: (t: Tab) 
       try {
         const r = await fn();
         if (!r.ok) {
-          if ((r as { error?: string }).error === "signedOut") window.location.reload();
-          else setToast(t.failed);
+          const error = (r as { error?: string }).error;
+          if (error === "signedOut") window.location.reload();
+          else setToast(error === "noRole" ? TEAM_DICTS[lang].notAllowed : t.failed);
           return null;
         }
         const d = (r as { data?: ChannelsData }).data;
@@ -46,7 +48,7 @@ export function useChannels(lang: Lang, initial: ChannelsData, setTab: (t: Tab) 
         setBusy(false);
       }
     },
-    [t],
+    [t, lang],
   );
 
   const sync = useCallback(

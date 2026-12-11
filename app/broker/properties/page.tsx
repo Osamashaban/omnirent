@@ -1,3 +1,5 @@
+import { NoAccessPage } from "@/components/broker/NoAccess";
+import { propertyVisible } from "@/lib/team-rules";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireBroker } from "@/lib/broker-auth";
@@ -28,7 +30,9 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
   const current = await requireBroker();
   const [lang, params] = await Promise.all([getLang(), searchParams]);
   const p = PROPERTY_DICTS[lang];
-  const [all, connected] = await Promise.all([listProperties(current.broker.id, lang), connectedCounts(current.broker.id)]);
+  if (current.access.areas.props === "none") return <NoAccessPage current={current} lang={lang} title={p.properties} section="properties" />;
+  const [everything, connected] = await Promise.all([listProperties(current.broker.id, lang), connectedCounts(current.broker.id)]);
+  const all = everything.filter((r) => propertyVisible(current.access, r.id));
   const ct = CHANNEL_DICTS[lang];
 
   const q = (params.q ?? "").slice(0, 100);

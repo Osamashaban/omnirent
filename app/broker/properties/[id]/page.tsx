@@ -1,3 +1,5 @@
+import { NoAccessPage } from "@/components/broker/NoAccess";
+import { propertyVisible } from "@/lib/team-rules";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -40,12 +42,13 @@ export default async function PropertyPage({ params, searchParams }: Props) {
     where: { id, brokerId: current.broker.id },
     include: { ...loadPropertyInclude, propertyType: true, city: true, country: true },
   });
-  if (!property) notFound();
+  if (!property || !propertyVisible(current.access, property.id)) notFound();
   const p = PROPERTY_DICTS[lang];
+  if (current.access.areas.props === "none") return <NoAccessPage current={current} lang={lang} title={p.properties} section="properties" />;
   const tab: Tab = TABS.find((t) => t === query.tab) ?? "overview";
   const status = listStatus(property);
   const name = (x: { nameAr: string; nameEn: string } | null) => (x ? (lang === "ar" ? x.nameAr : x.nameEn) : "");
-  const money = (n: number) => formatMoney(n, property.currency, lang);
+  const money = (n: number) => formatMoney(current.access.seesMoney ? n : NaN, property.currency, lang);
 
   const units = property.unitTypes;
   const rates = units.flatMap((u) => u.rates.map((r) => ({ ...r, unit: u })));

@@ -93,9 +93,11 @@ export function accessOf(user: Pick<BrokerUser, "allProperties" | "propertyIds">
 
 // A property someone just added shows for everyone on "Chosen properties"
 // with "Add new properties automatically" on.
-export async function addNewPropertyToTeam(brokerId: string, propertyId: string): Promise<void> {
+export async function addNewPropertyToTeam(brokerId: string, propertyId: string, creatorId?: string): Promise<void> {
+  // People limited to chosen properties get it when "Add new properties
+  // automatically" is on; whoever added it always keeps seeing it.
   const users = await prisma.brokerUser.findMany({
-    where: { brokerId, allProperties: false, autoAddProperties: true },
+    where: { brokerId, allProperties: false, OR: [{ autoAddProperties: true }, ...(creatorId ? [{ id: creatorId }] : [])] },
     select: { id: true, propertyIds: true },
   });
   for (const u of users) {
@@ -300,7 +302,7 @@ export async function loadSettings(current: { user: BrokerUser; broker: { id: st
     me: {
       id: me.id,
       name: me.name,
-      mobile: me.mobile,
+      mobile: me.mobile ? formatMobile(me.mobile) : "",
       mobileLocal: localMobile(me.mobile),
       email: me.email,
       role: roleName(current.access.roleName, t),

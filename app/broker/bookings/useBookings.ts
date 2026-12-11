@@ -3,6 +3,7 @@
 // The state the Bookings and Guests pages share: the data, the toast, and a
 // helper that runs a server action and takes the fresh data it returns.
 
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BOOKING_DICTS } from "@/lib/booking-i18n";
 import type { BookingsData, RequestView } from "@/lib/booking-data";
@@ -50,6 +51,7 @@ export function useBookings(lang: Lang, initial: BookingsData) {
             return null;
           }
           if (error === "failed") setToast(t.err.generic);
+          if (error === "noRole") setToast(TEAM_DICTS[lang].notAllowed);
           return { ...(r as Extract<R, { ok: false }>), failed: true } as RunResult<R>;
         }
         const d = (r as { data?: BookingsData }).data;
@@ -62,7 +64,7 @@ export function useBookings(lang: Lang, initial: BookingsData) {
         setBusy(false);
       }
     },
-    [t],
+    [t, lang],
   );
 
   return { t, lang, data, over, stats, busy, run, toast, say: setToast, closeToast };

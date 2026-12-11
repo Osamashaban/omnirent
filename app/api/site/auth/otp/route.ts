@@ -26,11 +26,11 @@ export async function POST(request: Request) {
 
   const [recent, locked, perIp] = await Promise.all([
     prisma.phoneCode.findMany({
-      where: { phone, createdAt: { gte: new Date(now.getTime() - CODE_SEND_WINDOW_MS) } },
+      where: { phone, purpose: "signup", createdAt: { gte: new Date(now.getTime() - CODE_SEND_WINDOW_MS) } },
       select: { createdAt: true },
     }),
     prisma.phoneCode.findFirst({
-      where: { phone, lockedUntil: { gt: now } },
+      where: { phone, purpose: "signup", lockedUntil: { gt: now } },
       orderBy: { lockedUntil: "desc" },
       select: { lockedUntil: true },
     }),
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
   const code = newCode(() => randomInt(0, 1_000_000) / 1_000_000);
   // A new code replaces the old ones: only the latest works.
-  await prisma.phoneCode.updateMany({ where: { phone, verifiedAt: null, expiresAt: { gt: now } }, data: { expiresAt: now } });
+  await prisma.phoneCode.updateMany({ where: { phone, purpose: "signup", verifiedAt: null, expiresAt: { gt: now } }, data: { expiresAt: now } });
   await prisma.phoneCode.create({
     data: { phone, channel, codeHash: hashSecret(`${phone}:${code}`), expiresAt: new Date(now.getTime() + CODE_TTL_MS), ip },
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -107,7 +108,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
         } else if (result.error === "signedOut") {
           router.push("/broker/login");
         } else {
-          setNotice(result.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : p.saveFailed);
+          setNotice(result.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : result.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
         }
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -154,7 +155,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
       if (!saved.ok) {
         if ("errors" in saved) setErrors(saved.errors);
         else if (saved.error === "signedOut") return router.push("/broker/login");
-        else setNotice(saved.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : p.saveFailed);
+        else setNotice(saved.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : saved.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }

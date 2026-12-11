@@ -1,5 +1,6 @@
 "use client";
 
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { publishProperty, syncState, type SyncState } from "@/app/actions/properties";
 import type { Lang } from "@/lib/i18n";
@@ -96,13 +97,13 @@ export function RetryPublish({ lang, propertyId, counts, full = false }: { lang:
       if (res.ok) setOpen(true);
       else if (res.error === "signedOut") window.location.assign("/broker/login");
       else if (res.error === "incomplete") window.location.assign(`/broker/properties/${propertyId}/edit`);
-      else setNote(res.error === "busy" ? p.publishBusy : p.saveFailed);
+      else setNote(res.error === "busy" ? p.publishBusy : res.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
     } catch {
       setNote(p.saveFailed);
     } finally {
       setBusy(false);
     }
-  }, [propertyId, p]);
+  }, [propertyId, p, lang]);
   return (
     <>
       <button type="button" onClick={retry} disabled={busy} className={`${secondaryButtonClass} flex-none disabled:opacity-60 ${full ? "w-full" : ""}`}>
