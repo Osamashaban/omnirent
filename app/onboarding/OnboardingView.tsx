@@ -99,13 +99,13 @@ const XIcon = () => (
 
 type Dlg = null | { k: "log"; id: string } | { k: "pay"; id: string } | { k: "ext"; id: string };
 
-export function OnboardingView({ lang, initial }: { lang: OnboardingLang; initial: OnboardingPage }) {
+export function OnboardingView({ lang, initial, openId = null }: { lang: OnboardingLang; initial: OnboardingPage; openId?: string | null }) {
   const t = ONBOARDING_DICTS[lang];
   const [data, setData] = useState(initial);
   useEffect(() => setData(initial), [initial]);
-  const [tab, setTab] = useState<Tab>("action");
+  const [tab, setTab] = useState<Tab>(openId ? "all" : "action");
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(openId);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [toast, setToast] = useState("");
   const closeToast = useCallback(() => setToast(""), []);

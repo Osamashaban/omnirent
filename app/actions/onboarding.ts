@@ -14,7 +14,7 @@ import { getLang } from "@/lib/lang";
 import { calendarToday } from "@/lib/calendar-data";
 import { ONBOARDING_DICTS } from "@/lib/onboarding-i18n";
 import { EXTENSIONS, checkCheckin, checkPayment, type CheckinErrors, type PaymentErrors } from "@/lib/onboarding-rules";
-import { PLANS, loadOnboarding, saveCheckin, saveExtension, saveOwner, savePayment } from "@/lib/onboarding-data";
+import { onboardingPlans, loadOnboarding, saveCheckin, saveExtension, saveOwner, savePayment } from "@/lib/onboarding-data";
 
 export type OnboardingPage = Awaited<ReturnType<typeof loadOnboarding>>;
 type Fail = { ok: false; error: "signedOut" | "failed" };
@@ -71,7 +71,7 @@ export async function recordPayment(input: {
     method: text(input.method, 10),
     ref: text(input.ref, 100),
   };
-  const errors = checkPayment(f, PLANS.map((p) => p.id), calendarToday(), ONBOARDING_DICTS[await getLang()]);
+  const errors = checkPayment(f, (await onboardingPlans()).map((p) => p.id), calendarToday(), ONBOARDING_DICTS[await getLang()]);
   if (Object.keys(errors).length) return { ok: false, errors };
   const saved = await savePayment(input.brokerId, { id: me.id, name: me.name }, f);
   if (!saved) return failed;

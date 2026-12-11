@@ -7,7 +7,7 @@ import { sendEmail } from "./email";
 import { ownerSetupEmail } from "./broker-emails";
 import { brokerLinkBase } from "./broker-rules";
 import { SETUP_LINK_TTL_MS, WELCOME_TTL_MS, trialEndsAt, type SignupInput } from "./signup-rules";
-import siteConfig from "./site-config.json";
+import { getSiteSettings } from "./site-settings";
 
 // The sign-up's city list is wider than Ops' Countries & cities. When the
 // owner's pick matches one of Ops' visible cities it becomes the main city;
@@ -42,7 +42,8 @@ export async function createOwnerAccount(opts: {
 }): Promise<CreatedOwner | "email_taken" | "exists"> {
   const { phone, phoneCodeId, input, origin } = opts;
   const now = new Date();
-  const ends = trialEndsAt(now, siteConfig.trialDays);
+  // The trial length Ops set in Settings › Trial and plans, at this moment.
+  const ends = trialEndsAt(now, (await getSiteSettings()).trialDays);
   const mainCityId = await matchCity(input.city);
   const setupSecret = newSecret();
   const welcomeSecret = newSecret();

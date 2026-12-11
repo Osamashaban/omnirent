@@ -5,7 +5,8 @@
 // broker company.
 
 import { prisma } from "./db";
-import siteConfig from "./site-config.json";
+import { getSiteSettings, DEFAULT_SETTINGS } from "./site-settings";
+import { whatsappDisplay, type SiteSettings } from "./trial-plans-rules";
 import { channexConfigured } from "./channex";
 import { isPropertyLevel, platformById, initials } from "./channel-catalog";
 import { calendarToday, calendarAri } from "./calendar-data";
@@ -264,6 +265,8 @@ export type SetupInput = {
   imported: string[];
   // Connected platforms with matched units not syncing yet.
   goLive: string[];
+  // Plans, trial plans and WhatsApp number from Settings › Trial and plans.
+  site?: Pick<SiteSettings, "plans" | "trialPlan" | "hostelTrialPlan" | "whatsappCountry" | "whatsappNumber">;
 };
 
 export async function loadHome(brokerId: string, userName: string, lang: HomeLang, now = new Date()): Promise<HomeData> {
@@ -278,6 +281,7 @@ export async function loadHome(brokerId: string, userName: string, lang: HomeLan
       unpriced: g.unpriced,
       imported: g.imported.map((b) => b.platform),
       goLive: [...new Set(g.links.filter((l) => !l.syncOn && g.plat.get(l.platform)?.state === "connected").map((l) => l.platform))],
+      site: await getSiteSettings(),
     },
     userName,
     lang,
@@ -325,8 +329,9 @@ export function setupView(s: SetupInput, userName: string, lang: HomeLang, now: 
   const hostel = facts.hostel;
 
   // Trial banner (owners who signed up themselves).
-  const plans = (siteConfig as { plans: Plan[] }).plans;
-  const plan = plans.find((p) => p.id === broker.planId) ?? plans.find((p) => p.id === (hostel ? "hostel" : "growth"));
+  const site = s.site ?? DEFAULT_SETTINGS;
+  const plans: Plan[] = site.plans;
+  const plan = plans.find((p) => p.id === broker.planId) ?? plans.find((p) => p.id === (hostel ? site.hostelTrialPlan : site.trialPlan));
   const left = trialDaysLeft(broker.trialEndsAt, now);
   const end = broker.trialEndsAt ? shortDate(calendarToday(broker.trialEndsAt), lang) : "";
   const trial = left !== null && plan ? fill(t.trial, { d: num(left), end, p: plan[lang] }) : null;
@@ -436,7 +441,7 @@ export function setupView(s: SetupInput, userName: string, lang: HomeLang, now: 
     checks: checkViews,
     canGoLive: canGoLive(facts),
     goLivePlatforms,
-    whatsapp: String((siteConfig as { whatsappNumber?: string }).whatsappNumber ?? "").trim(),
+    whatsapp: whatsappDisplay(site),
     callDays: callDays(today).map((d) => ({ iso: d, label: dayChip(d, lang) })),
     first10: null as string | null,
     tiles: [] as HomeData["tiles"],

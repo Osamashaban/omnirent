@@ -1,11 +1,12 @@
 // The landing page's settings (config.json in the design). The page and the
-// sign-up read it on load. Plans, trial and platform lists come from
-// lib/site-config.json until Ops has back-office screens for them; the
-// addresses depend on where the page is open, so staging links go to the
+// sign-up read it on load. Trial, plans, features and the WhatsApp number
+// are what Ops saved in Settings › Trial and plans (lib/site-settings.ts;
+// hidden plans are left out); the depend on where the page is open, so staging links go to the
 // staging app and preview links to the preview's own broker pages.
 
 import { NextResponse } from "next/server";
-import siteConfig from "@/lib/site-config.json";
+import { getSiteSettings } from "@/lib/site-settings";
+import { publicSettings } from "@/lib/trial-plans-rules";
 import { brokerLinkBase } from "@/lib/broker-rules";
 import { codeTestMode } from "@/lib/signup-codes";
 
@@ -16,8 +17,7 @@ export async function GET(request: Request) {
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? url.host;
   const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
   const appUrl = brokerLinkBase(`${proto}://${host}`);
-  const { _note: _ignored, ...settings } = siteConfig;
-  void _ignored;
+  const settings = publicSettings(await getSiteSettings());
   return NextResponse.json(
     {
       ...settings,

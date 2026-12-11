@@ -47,6 +47,7 @@ async function OpsHome() {
   if (canAccess(user.moduleKeys, "users_roles")) redirect("/settings/users");
   if (canAccess(user.moduleKeys, "property_types")) redirect("/settings/property-types");
   if (canAccess(user.moduleKeys, "countries_cities")) redirect("/settings/countries");
+  if (canAccess(user.moduleKeys, "trial_plans")) redirect("/settings/trial-plans");
   const { lang, t } = await getDict();
   const [title, body] =
     user.moduleKeys.length === 0 ? [t.noModulesTitle, t.noModulesBody] : [t.comingSoonTitle, t.comingSoonBody];
