@@ -8,7 +8,8 @@ import { baseUrl } from "@/lib/request-info";
 import { createOwnerAccount } from "@/lib/owner-signup";
 import { json, readBody, verifiedSignup } from "@/lib/site-api";
 import { parseSignup, signupPhone } from "@/lib/signup-rules";
-import siteConfig from "@/lib/site-config.json";
+import { getSiteSettings } from "@/lib/site-settings";
+import { signupPlans } from "@/lib/trial-plans-rules";
 
 export async function POST(request: Request) {
   const body = await readBody(request);
@@ -18,7 +19,8 @@ export async function POST(request: Request) {
   if (!session) return json({ error: "not_verified" }, 401);
   if (session.usedAt) return json({ exists: true });
 
-  const parsed = parseSignup(body, siteConfig);
+  const site = await getSiteSettings();
+  const parsed = parseSignup(body, { plans: signupPlans(site), trialPlan: site.trialPlan, hostelTrialPlan: site.hostelTrialPlan });
   if (!parsed.ok) return json({ error: "invalid", field: parsed.field }, 400);
   if (await prisma.brokerUser.findFirst({ where: { mobile: phone }, select: { id: true } })) return json({ exists: true });
 

@@ -3,7 +3,8 @@ import { getBrokerDict } from "@/lib/broker-lang";
 import { findUsableBrokerToken } from "@/lib/broker-tokens";
 import { passwordLinkState } from "@/lib/password-link";
 import { supportWhatsapp, whatsappLink } from "@/lib/support";
-import siteConfig from "@/lib/site-config.json";
+import { getSiteSettings } from "@/lib/site-settings";
+import { whatsappDisplay } from "@/lib/trial-plans-rules";
 import { BrokerAuthShell } from "@/components/broker/BrokerAuthShell";
 import { InviteExpired } from "@/components/broker/InviteExpired";
 import { PasswordLinkState } from "@/components/broker/PasswordLinkState";
@@ -27,7 +28,7 @@ export default async function BrokerSetPasswordPage({ searchParams }: Props) {
   if (!found) {
     const link = await passwordLinkState(secret);
     if (link.state !== "inviteExpired" && link.state !== "form") {
-      const whatsapp = String((siteConfig as { whatsappNumber?: string }).whatsappNumber ?? "").trim() || supportWhatsapp() || "";
+      const whatsapp = whatsappDisplay(await getSiteSettings()) || supportWhatsapp() || "";
       return <PasswordLinkState lang={lang} initial={link.state} token={secret} email={link.email} whatsapp={whatsapp} />;
     }
   }
