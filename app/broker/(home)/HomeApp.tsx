@@ -88,7 +88,10 @@ type Dialog = null | "check" | "live" | "call" | "plan";
 type SyncRow = { id: string; name: string; st: "sending" | "ok" | "fail" };
 type TestState = "none" | "s1" | "s2" | "s3" | "done" | "failed";
 
-export function HomeApp({ data: initial, att = null }: { data: HomeData; att?: HomeAttention | null }) {
+// Home Reviews card (design v105), worded on the server.
+export type HomeReviewsCard = { title: string; all: string; cards: { plat: string; ini: string; color: string; avg: string }[]; line: string };
+
+export function HomeApp({ data: initial, att = null, revs = null }: { data: HomeData; att?: HomeAttention | null; revs?: HomeReviewsCard | null }) {
   const [data, setData] = useState(initial);
   const t = HOME_DICTS[data.lang];
   const [dlg, setDlg] = useState<Dialog>(null);
@@ -265,7 +268,7 @@ export function HomeApp({ data: initial, att = null }: { data: HomeData; att?: H
           </aside>
         </div>
       ) : (
-        <Dashboard data={data} t={t} att={att} />
+        <Dashboard data={data} t={t} att={att} revs={revs} />
       )}
 
       {dlg === "check" ? (
@@ -648,7 +651,7 @@ function People({ title, list, t }: { title: string; list: Row[]; t: (typeof HOM
   );
 }
 
-function Dashboard({ data, t, att }: { data: HomeData; t: (typeof HOME_DICTS)["en"]; att: HomeAttention | null }) {
+function Dashboard({ data, t, att, revs }: { data: HomeData; t: (typeof HOME_DICTS)["en"]; att: HomeAttention | null; revs: HomeReviewsCard | null }) {
   const title = data.hostel ? t.outlookHostel : t.outlook;
   return (
     <>
@@ -737,7 +740,42 @@ function Dashboard({ data, t, att }: { data: HomeData; t: (typeof HOME_DICTS)["e
           })}
         </div>
       </section>
+      {revs && <ReviewsCard revs={revs} />}
     </>
+  );
+}
+
+// Reviews (design v105): each platform's average, and a link to what's
+// waiting for a reply or a guest review.
+function ReviewsCard({ revs }: { revs: HomeReviewsCard }) {
+  return (
+    <section className={`${card} flex flex-col gap-2.5 p-[18px]`}>
+      <div className="flex items-center gap-2.5">
+        <h2 className={`${h2} flex-1`}>{revs.title}</h2>
+        <Link href="/broker/reviews" className="text-[14px] font-semibold text-[#3B6D11] no-underline">
+          {revs.all}
+        </Link>
+      </div>
+      <div className="flex flex-wrap gap-2.5">
+        {revs.cards.map((c) => (
+          <div key={c.plat} className="flex items-center gap-2 rounded-[10px] border border-[#E5E7EB] px-3.5 py-2.5">
+            <span aria-hidden="true" className="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[12px] font-bold text-white" style={{ background: c.color }}>
+              {c.ini}
+            </span>
+            <span className="text-[14px] font-semibold">{c.plat}</span>
+            <span dir="ltr" className="text-[15px] font-extrabold">
+              {c.avg}
+            </span>
+          </div>
+        ))}
+      </div>
+      {revs.line && (
+        <Link href="/broker/reviews" className="flex items-center gap-2 rounded-lg bg-[#FFFBEB] px-3 py-2.5 text-[14px] font-semibold text-[#92400E] no-underline">
+          <WarnIcon size={16} />
+          {revs.line}
+        </Link>
+      )}
+    </section>
   );
 }
 

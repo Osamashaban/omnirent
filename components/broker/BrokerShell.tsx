@@ -19,11 +19,12 @@ import { Building, CalendarIcon, Plug } from "./property-icons";
 import { CalendarCheck, Users } from "./booking-icons";
 import { BrokerLangButton } from "./BrokerLangButton";
 import { TEAM_DICTS } from "@/lib/team-i18n";
+import { REVIEW_DICTS } from "@/lib/review-i18n";
 import { SECTION_AREA, roleName, type AccessMap } from "@/lib/team-rules";
 import { alertsBadge } from "@/lib/alert-data";
 import { ALERT_DICTS } from "@/lib/alert-i18n";
 
-export type BrokerSection = "home" | "alerts" | "properties" | "calendar" | "channels" | "bookings" | "guests" | "settings";
+export type BrokerSection = "home" | "alerts" | "properties" | "calendar" | "channels" | "bookings" | "guests" | "reviews" | "settings";
 
 // The frame is the layout of every Properties and Calendar page, so the
 // sidebar stays put while pages load. Each page draws its own phone top bar:
@@ -156,6 +157,8 @@ function SideNav({ p, section, areas, settings, alerts, lang }: { p: PropertyDic
     { key: "channels", href: "/broker/channels", label: p.channels, icon: <Plug /> },
     { key: "bookings", href: "/broker/bookings", label: p.bookings, icon: <CalendarCheck /> },
     { key: "guests", href: "/broker/guests", label: p.guests, icon: <Users /> },
+    // Reviews (design v105): after Guests, opened by the same role area.
+    { key: "reviews", href: "/broker/reviews", label: REVIEW_DICTS[lang].title, icon: <StarIcon /> },
   ];
   const a = ALERT_DICTS[lang];
   const shown = links.filter((l) => areas[SECTION_AREA[l.key]] !== "none");
@@ -211,6 +214,15 @@ function UserCard({ current, p, lang }: { current: CurrentBroker; p: PropertyDic
         </form>
       </div>
     </div>
+  );
+}
+
+// Reviews (design App_Reviews, v105).
+function StarIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" />
+    </svg>
   );
 }
 

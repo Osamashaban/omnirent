@@ -93,11 +93,20 @@ test("partner events map to the design's alert levels", () => {
   assert.equal(ruleFor("booking_cancellation")?.kind, "cancel");
 });
 
-test("guest messages and reviews make no alert", () => {
+// Design v105: raw review events still make no alert by themselves; Reviews
+// raises its own (review_new, review_low, guest_review_due) after checking
+// the account's plan.
+test("guest messages and raw review events make no alert", () => {
   for (const e of IGNORED_EVENTS) assert.equal(ruleFor(e), null);
-  assert.deepEqual(IGNORED_EVENTS.sort(), ["message", "review"]);
+  assert.deepEqual(IGNORED_EVENTS.sort(), ["message", "review", "updated_review"]);
   assert.equal(ruleFor("something_new"), null);
   assert.ok(!("message" in EVENT_RULES));
+});
+
+test("Reviews alerts: a new review is Info, a low score and a guest still to review are Important", () => {
+  assert.deepEqual(ruleFor("review_new"), { level: "info", kind: "review" });
+  assert.deepEqual(ruleFor("review_low"), { level: "important", kind: "review" });
+  assert.deepEqual(ruleFor("guest_review_due"), { level: "important", kind: "guestrev" });
 });
 
 test("a booking event is split by the booking's status", () => {

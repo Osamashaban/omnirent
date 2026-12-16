@@ -29,17 +29,21 @@ import {
   type FeatureForm,
   type FormErrors,
   type PlanErrors,
+  type ExtraForm,
   type PlanForm,
   type TrialPlansForm,
 } from "@/lib/trial-plans-rules";
+import { MODULES, addDaysIso, cairoDay, extraActive, extraBlock, planCost, usd, type ExtraModule } from "@/lib/plan-modules";
+import { formModules } from "@/lib/trial-plans-rules";
 import { saveTrialPlansAction, type TrialPlansPage } from "@/app/actions/trial-plans";
 
-type Tab = "trial" | "plans" | "features" | "contact" | "history";
+type Tab = "trial" | "plans" | "modules" | "extras" | "features" | "contact" | "history";
 type DialogState =
   | null
   | { kind: "plan"; f: PlanForm; isNew: boolean; before: PlanForm | null; e: PlanErrors }
   | { kind: "feat"; f: FeatureForm; isNew: boolean; e: FeatureErrors }
   | { kind: "delfeat"; id: string; name: string; n: number }
+  | { kind: "extra"; acc: string; mod: ExtraModule; until: "30" | "90" | "none"; note: string; e: { acc?: string; note?: string } }
   | { kind: "confirm" };
 
 const font = "[font-family:inherit]";
@@ -61,7 +65,17 @@ const chip = `h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
-export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansLang; initial: TrialPlansPage | null; loadError: boolean }) {
+export function TrialPlansView({
+  lang,
+  initial,
+  loadError,
+  meName,
+}: {
+  lang: TrialPlansLang;
+  initial: TrialPlansPage | null;
+  loadError: boolean;
+  meName: string;
+}) {
   const t = TRIAL_PLANS_DICTS[lang];
   const router = useRouter();
   const [page, setPage] = useState<TrialPlansPage | null>(initial);
@@ -120,7 +134,12 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
 
   const saved = page.form;
   const d = draft;
-  const ch = changes(saved, d, lang);
+  // Accounts on each plan and their names, for the change list and extras.
+  const onPlan: Record<string, number> = {};
+  for (const a of page.accounts) onPlan[a.plan] = (onPlan[a.plan] ?? 0) + 1;
+  const accById = new Map(page.accounts.map((a) => [a.id, a]));
+  const ctx = { onPlan, accounts: Object.fromEntries(page.accounts.map((a) => [a.id, { name: a.name }])) };
+  const ch = changes(saved, d, lang, ctx);
   const dirty = ch.length > 0;
   const pub = ch.some((c) => c.pub);
   const name = (p: { ar: string; en: string }) => (lang === "ar" ? p.ar : p.en);
@@ -178,6 +197,8 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
   const TABS: [Tab, string][] = [
     ["trial", t.tabTrial],
     ["plans", t.tabPlans],
+    ["modules", t.tabModules],
+    ["extras", t.tabExtras],
     ["features", t.tabFeatures],
     ["contact", t.tabContact],
     ["history", t.tabHistory],
@@ -375,8 +396,17 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
       isNew: true,
       before: null,
       e: {},
-      f: { id: "", ar: "", en: "", unit: "apt", price: "", status: "soon", hidden: false, inc: [] },
+      f: { id: "", ar: "", en: "", unit: "apt", price: "", status: "soon", hidden: false, inc: [], mods: { waAlerts: true, team: "1", reviews: false } },
     });
+
+  // "Core · WhatsApp alerts · Team: 3 members · Reviews"
+  const modSum = (p: PlanForm) => {
+    const out = [t.sumCore];
+    if (p.mods.waAlerts) out.push(t.modName.waAlerts);
+    out.push(fill(t.sumTeam, { t: t.team[p.mods.team] ?? p.mods.team }));
+    if (p.mods.reviews) out.push(t.modName.reviews);
+    return out.join(" · ");
+  };
 
   const plansTab = (
     <section className={card}>
@@ -445,7 +475,10 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
                       {p.hidden && <span className={`${pill} bg-[#F3F4F6] text-[#374151]`}>{t.hidden}</span>}
                       {usedAsTrial(p.id) && <span className={`${pill} bg-[#DBEAFE] text-[#1D4ED8]`}>{t.trialPlan}</span>}
                     </div>
-                    <span className="text-[13px] text-[#4B5563]">{fill(t.nFeatures, { n: num(p.inc.length) })}</span>
+                    <span className="text-[13px] text-[#4B5563]">{modSum(p)}</span>
+                    <span className="text-[12px] text-[#6B7280]">
+                      {fill(t.planCost, { c: usd(planCost(formModules(p.mods))) })} · {fill(t.accN, { n: num(onPlan[p.id] ?? 0) })}
+                    </span>
                   </div>
                   <div className="flex flex-[0_1_200px] flex-col">
                     <span className={`text-[15px] ${p.price ? "font-bold" : "text-[#6B7280]"}`}>{p.price ? egp(Number(p.price), lang) : t.priceSoon}</span>
@@ -481,6 +514,117 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
           </ul>
           <p className="m-0 text-[13px] leading-[1.6] text-[#6B7280]">{t.hiddenNote}</p>
         </>
+      )}
+    </section>
+  );
+
+  const modulesTab = (
+    <section className={card}>
+      <div className="flex flex-col gap-1">
+        <h2 className={h2}>{t.modules}</h2>
+        <p className="m-0 text-[14px] leading-[1.6] text-[#4B5563]">{t.modulesLead}</p>
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+        {MODULES.map((m) => {
+          const inPlans = m.core
+            ? t.allPlans
+            : m.status === "soon"
+              ? ""
+              : d.plans
+                  .filter((p) => (m.kind === "limit" ? true : p.mods[m.id as "waAlerts" | "reviews"]))
+                  .map((p) => name(p) + (m.kind === "limit" ? ` (${t.team[p.mods.team] ?? p.mods.team})` : ""))
+                  .join(t.listSep) || t.noPlanYet;
+          return (
+            <li key={m.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-[10px] border border-[#E5E7EB] p-3.5">
+              <div className="flex flex-[1_1_320px] flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[15px] font-bold">{t.modName[m.id]}</span>
+                  <span
+                    className={`${pill} ${m.core ? "bg-[#EAF3DE] text-[#27500A]" : m.status === "soon" ? "bg-[#F3F4F6] text-[#4B5563]" : "bg-[#DBEAFE] text-[#1D4ED8]"}`}
+                  >
+                    {m.core ? t.modCore : m.status === "soon" ? t.modSoon : t.modOptional}
+                  </span>
+                </div>
+                <span className="text-[13px] leading-[1.5] text-[#4B5563]">{t.modDesc[m.id]}</span>
+              </div>
+              <div className="flex flex-[0_1_260px] flex-col gap-0.5">
+                <span className={`text-[13px] ${m.cost ? "font-semibold text-[#92400E]" : "text-[#6B7280]"}`}>
+                  {m.cost ? fill(t.modCost, { c: usd(m.cost) }) : t.modNoCost}
+                </span>
+                {inPlans && <span className="text-[13px] text-[#374151]">{inPlans}</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
+  const today = cairoDay(new Date());
+  const shortDate = (iso: string) =>
+    new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-US", { timeZone: "UTC", year: "numeric", month: lang === "ar" ? "long" : "short", day: "numeric", numberingSystem: "latn" }).format(
+      new Date(iso + "T00:00:00Z"),
+    );
+  const accPlanName = (accId: string) => {
+    const a = accById.get(accId);
+    const p = a ? d.plans.find((x) => x.id === a.plan) : undefined;
+    return p ? name(p) : "";
+  };
+  const extrasTab = (
+    <section className={card}>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-[1_1_300px] flex-col gap-1">
+          <h2 className={h2}>{t.extras}</h2>
+          <span className="text-[14px] leading-[1.5] text-[#4B5563]">{t.extrasLead}</span>
+        </div>
+        <button type="button" onClick={() => setDlg({ kind: "extra", acc: "", mod: "reviews", until: "90", note: "", e: {} })} className={smallPrimary}>
+          <PlusIcon size={16} />
+          {t.addExtra}
+        </button>
+      </div>
+      {d.extras.length === 0 && (
+        <div className="rounded-[10px] border border-dashed border-[#D1D5DB] px-4 py-7 text-center text-[14px] text-[#4B5563]">{t.noExtras}</div>
+      )}
+      {d.extras.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {d.extras.map((x) => {
+            const a = accById.get(x.acc);
+            const mod = MODULES.find((m) => m.id === x.mod);
+            const ended = !extraActive(x, today);
+            return (
+              <li key={x.id} className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border border-[#E5E7EB] p-3.5 ${ended ? "opacity-60" : ""}`}>
+                <div className="flex flex-[1_1_300px] flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[15px] font-bold">{a?.name ?? x.acc}</span>
+                    {accPlanName(x.acc) && <span className="text-[13px] text-[#6B7280]">· {accPlanName(x.acc)}</span>}
+                    <span className={`${pill} bg-[#EDE9FE] text-[#5B21B6]`}>{fill(t.extraTag, { m: t.modName[x.mod] })}</span>
+                  </div>
+                  <span className="text-[13px] text-[#374151]">
+                    {x.until ? fill(ended ? t.extraEnded : t.extraUntil, { d: shortDate(x.until) }) : t.noEnd}
+                    {x.by ? ` · ${x.by}` : ""}
+                  </span>
+                  {x.note && <span className="text-[13px] text-[#6B7280]">{x.note}</span>}
+                  {!!mod?.cost && a && (
+                    <span className="text-[13px] font-semibold text-[#92400E]">{fill(t.extraCost, { c: usd(mod.cost * a.units), u: num(a.units) })}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label={fill(t.removeExtra, { a: a?.name ?? x.acc })}
+                  onClick={() =>
+                    edit((z) => {
+                      z.extras = z.extras.filter((y) => y.id !== x.id);
+                    })
+                  }
+                  className={`${btn} h-9 border border-[#FECACA] bg-white px-3 text-[13px] text-[#B91C1C]`}
+                >
+                  <TrashIcon size={14} />
+                  {t.removeBtn}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
@@ -677,6 +821,43 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
             error={dlg.e.status}
             onPick={(v) => setF({ status: v as PlanForm["status"] }, "status")}
           />
+          <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
+            <legend className="pb-2 text-[15px] font-bold">{t.incTitle}</legend>
+            <span className="text-[13px] text-[#6B7280]">{t.incLead}</span>
+            {(
+              [
+                ["waAlerts", t.incWa, t.incWaHelp],
+                ["reviews", t.incRev, t.incRevHelp],
+              ] as const
+            ).map(([k, lbl, hlp]) => (
+              <div key={k} className="flex items-start gap-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3">
+                <Switch on={f.mods[k]} label={lbl} onToggle={() => setF({ mods: { ...f.mods, [k]: !f.mods[k] } })} />
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold">{lbl}</span>
+                  <span className="text-[13px] leading-[1.5] text-[#6B7280]">{hlp}</span>
+                </div>
+              </div>
+            ))}
+            <div className="flex flex-col gap-2">
+              <span className="text-[14px] font-semibold">{t.incTeam}</span>
+              <div className="flex flex-wrap gap-2">
+                {["1", "3", "10", "0"].map((v) => (
+                  <button key={v} type="button" aria-pressed={f.mods.team === v} onClick={() => setF({ mods: { ...f.mods, team: v } })} className={`${chip} h-9`}>
+                    {t.team[v]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 rounded-lg bg-[#FFFBEB] px-3 py-2.5 text-[13px] font-semibold text-[#92400E]">
+              <span>{fill(t.incCost, { c: usd(planCost(formModules(f.mods))) })}</span>
+              <span>{t.incSoon}</span>
+            </div>
+            {!dlg.isNew && (onPlan[f.id] ?? 0) > 0 && (
+              <div role="note" className="rounded-lg bg-[#EFF6FF] px-3 py-2.5 text-[13px] text-[#1E3A8A]">
+                {fill(t.incImpact, { n: num(onPlan[f.id] ?? 0) })}
+              </div>
+            )}
+          </fieldset>
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="pb-2 text-[14px] font-semibold">{t.planFeatures}</legend>
             <div className="flex flex-wrap gap-2">
@@ -782,6 +963,93 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
         </DialogFooter>
       </Modal>
     );
+  } else if (dlg?.kind === "extra") {
+    const acc = page.accounts.find((a) => a.id === dlg.acc);
+    const mod = MODULES.find((m) => m.id === dlg.mod);
+    const saveExtra = () => {
+      const e: { acc?: string; note?: string } = {};
+      if (!acc) e.acc = t.eAccount;
+      else {
+        const plan = d.plans.find((p) => p.id === acc.plan);
+        const why = extraBlock(
+          { brokerId: acc.id, module: dlg.mod },
+          plan ? formModules(plan.mods) : { waAlerts: false, reviews: false, team: 1 },
+          d.extras.map((x) => ({ brokerId: x.acc, module: x.mod, until: x.until })),
+          today,
+        );
+        if (why === "inPlan") e.acc = t.eInPlan;
+        else if (why === "hasExtra") e.acc = t.eHasExtra;
+      }
+      if (dlg.note.trim().length > 200) e.note = t.eNoteLong;
+      if (Object.keys(e).length || !acc) return setDlg({ ...dlg, e });
+      const until = dlg.until === "none" ? "" : addDaysIso(today, dlg.until === "30" ? 30 : 90);
+      const x: ExtraForm = { id: `x${Date.now().toString(36)}`, acc: acc.id, mod: dlg.mod, until, by: meName, note: dlg.note.trim(), at: "" };
+      edit((z) => {
+        z.extras = [...z.extras, x];
+      });
+      setDlg(null);
+    };
+    dialog = (
+      <Modal title={t.extraTitle} width={520} t={t} onClose={() => setDlg(null)}>
+        <div className="flex flex-col gap-4 p-5">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="xacc" className={label}>
+              {t.account}
+            </label>
+            <select
+              id="xacc"
+              value={dlg.acc}
+              aria-invalid={!!dlg.e.acc}
+              onChange={(ev) => setDlg({ ...dlg, acc: ev.target.value, e: { ...dlg.e, acc: undefined } })}
+              className={select}
+            >
+              <option value="">{t.chooseAccount}</option>
+              {page.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                  {accPlanName(a.id) ? ` · ${accPlanName(a.id)}` : ""}
+                </option>
+              ))}
+            </select>
+            {dlg.e.acc && (
+              <span role="alert" className="text-[13px] text-[#B91C1C]">
+                {dlg.e.acc}
+              </span>
+            )}
+          </div>
+          <Chips
+            legend={t.module}
+            options={MODULES.filter((m) => !m.core && m.kind === "switch" && m.status === "live").map((m) => [m.id, t.modName[m.id]] as [string, string])}
+            value={dlg.mod}
+            onPick={(v) => setDlg({ ...dlg, mod: v as ExtraModule, e: {} })}
+          />
+          <Chips
+            legend={t.howLong}
+            options={[
+              ["30", t.d30],
+              ["90", t.d90],
+              ["none", t.noEnd],
+            ]}
+            value={dlg.until}
+            onPick={(v) => setDlg({ ...dlg, until: v as "30" | "90" | "none" })}
+          />
+          <TextField id="xnote" label={t.note} dir={lang === "ar" ? "rtl" : "ltr"} value={dlg.note} error={dlg.e.note} onChange={(v) => setDlg({ ...dlg, note: v, e: { ...dlg.e, note: undefined } })} />
+          {acc && !!mod?.cost && (
+            <div role="note" className="rounded-lg bg-[#FFFBEB] px-3 py-2.5 text-[13px] font-semibold leading-[1.5] text-[#92400E]">
+              {fill(t.xCost, { c: usd(mod.cost * acc.units), u: num(acc.units) })}
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <button type="button" onClick={saveExtra} className={`${primary} flex-1`}>
+            {t.add}
+          </button>
+          <button type="button" onClick={() => setDlg(null)} className={secondary}>
+            {t.cancel}
+          </button>
+        </DialogFooter>
+      </Modal>
+    );
   } else if (dlg?.kind === "confirm") {
     dialog = (
       <Modal title={t.publishTitle} width={560} t={t} onClose={() => setDlg(null)}>
@@ -829,6 +1097,8 @@ export function TrialPlansView({ lang, initial, loadError }: { lang: TrialPlansL
       </div>
       {tab === "trial" && trialTab}
       {tab === "plans" && plansTab}
+      {tab === "modules" && modulesTab}
+      {tab === "extras" && extrasTab}
       {tab === "features" && featuresTab}
       {tab === "contact" && contactTab}
       {tab === "history" && historyTab}
@@ -1062,3 +1332,18 @@ const CheckCircleIcon = ({ size = 18 }: IP) =>
       <path d="m9 12 2 2 4-4" />
     </>,
   );
+
+function Switch({ on, label: text, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={text}
+      onClick={onToggle}
+      className={`relative mt-0.5 h-6 w-11 flex-none cursor-pointer rounded-full border-0 p-0 ${on ? "bg-[#639922]" : "bg-[#D1D5DB]"}`}
+    >
+      <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[inset-inline-start] duration-150 ${on ? "start-[23px]" : "start-[3px]"}`} />
+    </button>
+  );
+}

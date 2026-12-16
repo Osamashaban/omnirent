@@ -16,6 +16,7 @@ import { answerRequest, pullRequests, pushNights } from "./booking-data";
 import { retryFailed } from "./calendar-sync";
 import { getSiteSettings } from "./site-settings";
 import { whatsappDisplay } from "./trial-plans-rules";
+import { accountModules } from "./plan-modules";
 import { readAccess, isFixedKind } from "./team-rules";
 import { ALERT_DICTS, type AlertDict, type AlertLang } from "./alert-i18n";
 import { TEMPLATES, sendTemplate, ALERTS_SENDER_DISPLAY } from "./whatsapp";
@@ -162,7 +163,7 @@ function alertUrl(id: string): string {
 }
 
 export async function deliver(alertId: string, reminder: boolean, now = new Date()): Promise<void> {
-  const a = await prisma.alert.findUnique({ where: { id: alertId }, include: { broker: { select: { id: true, companyName: true, signupLang: true } } } });
+  const a = await prisma.alert.findUnique({ where: { id: alertId }, include: { broker: { select: { id: true, companyName: true, signupLang: true, planId: true, propertyKind: true } } } });
   if (!a || a.level === "ops" || a.status !== "open") return;
 
   // Several properties with the same problem within a few minutes: one
@@ -193,6 +194,8 @@ export async function deliver(alertId: string, reminder: boolean, now = new Date
   const prop = (a.propertyId && props.get(a.propertyId)) || a.broker.companyName;
   const settings = await getSiteSettings().catch(() => null);
   const support = settings ? whatsappDisplay(settings) : "";
+  // WhatsApp alerts are a plan module (design v105): without it, email only.
+  const waAllowed = settings ? accountModules(settings, a.broker, now).waAlerts : true;
   const request = a.requestId ? await prisma.bookingRequest.findUnique({ where: { id: a.requestId }, select: { expiresAt: true } }) : null;
   const link = alertUrl(a.id);
 
@@ -227,7 +230,7 @@ export async function deliver(alertId: string, reminder: boolean, now = new Date
         // WhatsApp may still reach them; Ops sees what failed.
       }
     }
-    if (d.wa) {
+    if (d.wa && waAllowed) {
       const r = await sendTemplate({
         to: d.member.mobile,
         template: reminder ? TEMPLATES.reminder : TEMPLATES.alert,
@@ -510,6 +513,10 @@ function hrefFor(a: { kind: string; bookingId: string | null; params: AlertParam
     case "listing":
     case "warning":
       return { action: "href", href: "/broker/channels" };
+    case "review":
+      return { action: "href", href: "/broker/reviews" };
+    case "guestrev":
+      return { action: "href", href: "/broker/reviews?tab=guests" };
     default:
       return { action: "none", href: "" };
   }
@@ -957,3 +964,12 @@ export async function opsReceiveAgain(me: { name: string }, id: unknown): Promis
 
 export { ALERTS_SENDER_DISPLAY };
 export type { AlertDict };
+
+// Closes a review's open alerts once the owner dealt with it (design v105):
+// the guest review sent, or a reply posted.
+export async function closeReviewAlerts(brokerId: string, kind: "review" | "guestrev", reviewId: string, by: string, how: string, now = new Date()): Promise<void> {
+  await prisma.alert.updateMany({
+    where: { brokerId, kind, status: "open", key: { endsWith: `:${reviewId}` } },
+    data: { status: "fixed", fixedAt: now, fixedBy: by, fixedHow: how },
+  });
+}

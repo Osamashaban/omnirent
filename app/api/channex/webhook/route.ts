@@ -4,6 +4,7 @@ import { ackRevision, bookingRevision } from "@/lib/channel-channex";
 import { ingestRevision, platformEvent } from "@/lib/channel-data";
 import { pullRequestsFor } from "@/lib/booking-data";
 import { alertFromWebhook, sweep } from "@/lib/alert-data";
+import { reviewFromWebhook } from "@/lib/review-data";
 
 // Events from our connection partner: new, changed and cancelled bookings,
 // and platform problems (access removed, a listing unlisted, a price
@@ -41,6 +42,10 @@ export async function POST(req: NextRequest) {
     } else if (["reservation_request", "inquiry", "alteration_request", "accepted_reservation", "declined_reservation"].includes(event)) {
       // Airbnb requests to book and inquiries: read the open ones again.
       await pullRequestsFor(id(body?.property_id));
+    } else if (event === "review" || event === "updated_review") {
+      // Reviews (design v105): saved, with their alert, only for accounts
+      // whose plan has Reviews.
+      await reviewFromWebhook(payload, id(body?.property_id));
     } else if (["disconnect_channel", "disconnect_listing", "rate_error", "sync_error"].includes(event)) {
       await platformEvent(event, payload, id(body?.property_id));
     }
