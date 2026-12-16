@@ -15,8 +15,15 @@ type Fail = { ok: false; error: string; field?: string; errors?: Record<string, 
 type Done = { ok: true; toast: string; data: ReviewsData };
 const signedOut: Fail = { ok: false, error: "signedOut" };
 
-export async function reloadReviews(): Promise<{ ok: true; data: ReviewsData } | Fail> {
+// Reviews opens with the Guests area; a role without it gets nothing back.
+async function reader() {
   const current = await getCurrentBroker();
+  if (!current || current.access.areas.guests === "none") return null;
+  return current;
+}
+
+export async function reloadReviews(): Promise<{ ok: true; data: ReviewsData } | Fail> {
+  const current = await reader();
   if (!current) return signedOut;
   return { ok: true, data: await loadReviews(current, await getLang()) };
 }
@@ -25,6 +32,7 @@ export async function sendReviewReply(id: unknown, text: unknown): Promise<Done 
   const current = await getCurrentBroker();
   if (!current) return signedOut;
   const lang = await getLang();
+  if (current.access.areas.guests === "none") return { ok: false, error: "failed" };
   const r = await replyToReview(current, id, text, lang);
   const data = await loadReviews(current, lang);
   return r.ok ? { ...r, data } : { ...r, data };
@@ -34,6 +42,7 @@ export async function sendGuestReview(id: unknown, form: unknown): Promise<Done 
   const current = await getCurrentBroker();
   if (!current) return signedOut;
   const lang = await getLang();
+  if (current.access.areas.guests === "none") return { ok: false, error: "failed" };
   const r = await reviewGuest(current, id, form, lang);
   if (!r.ok && "errors" in r) return { ok: false, error: "", errors: r.errors };
   const data = await loadReviews(current, lang);
@@ -42,7 +51,7 @@ export async function sendGuestReview(id: unknown, form: unknown): Promise<Done 
 
 // Export CSV: the reviews this person can see that match the page's filters.
 export async function exportReviews(filters: unknown): Promise<{ ok: true; csv: string; n: number; toast: string } | Fail> {
-  const current = await getCurrentBroker();
+  const current = await reader();
   if (!current) return signedOut;
   const lang = await getLang();
   const f = readFilters(filters);
