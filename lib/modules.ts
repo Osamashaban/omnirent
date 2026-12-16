@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 export const MODULES = [
+  { key: "alerts", name: "Alerts" },
   { key: "ops_dashboard", name: "Operations dashboard" },
   { key: "users_roles", name: "Users and roles" },
   { key: "property_types", name: "Property types" },

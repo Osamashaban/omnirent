@@ -15,7 +15,7 @@ import type { ChannelsData, NoticeView } from "@/lib/channel-data";
 import type { Lang } from "@/lib/i18n";
 import { markRead } from "@/app/actions/channels";
 import { useChannels } from "./useChannels";
-import { BrokerMain } from "@/components/broker/BrokerShell";
+import { BrokerMain } from "@/components/broker/BrokerMain";
 import { PlatformsTab } from "./PlatformsTab";
 import { LinksTab } from "./LinksTab";
 import { Dialogs } from "./Dialogs";
