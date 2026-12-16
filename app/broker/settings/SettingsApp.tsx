@@ -10,6 +10,8 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Lang } from "@/lib/i18n";
 import type { MemberView, RoleView, SettingsData } from "@/lib/team-data";
+import type { AlertPrefs } from "@/lib/alert-rules";
+import { AlertPrefsCard } from "@/components/alerts/PrefsCard";
 import { TEAM_DICTS, fill, type TeamDict } from "@/lib/team-i18n";
 import { AREAS, LEVELS, allAccess, type AccessMap } from "@/lib/team-rules";
 import {
@@ -33,7 +35,7 @@ import {
 import { setLanguage } from "@/app/actions/auth";
 import { Toast } from "@/components/ops/Overlay";
 import { Close } from "@/components/broker/booking-icons";
-import { NoAccessPanel } from "@/components/broker/NoAccess";
+import { NoAccessPanel } from "@/components/broker/NoAccessPanel";
 import {
   BanIcon,
   Bin,
@@ -154,7 +156,7 @@ function Dialog({ title, width, onClose, closeLabel, footer, children }: { title
   );
 }
 
-export function SettingsApp({ lang, initial, startTab }: { lang: Lang; initial: SettingsData; startTab: Tab }) {
+export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { lang: Lang; initial: SettingsData; startTab: Tab; alertPrefs: AlertPrefs; waFrom: string }) {
   const t: TeamDict = TEAM_DICTS[lang];
   const router = useRouter();
   const path = usePathname();
@@ -435,6 +437,7 @@ export function SettingsApp({ lang, initial, startTab }: { lang: Lang; initial: 
                   </button>
                 </div>
               </section>
+              <AlertPrefsCard lang={lang} initial={alertPrefs} waFrom={waFrom} onToast={setToast} />
               <section aria-labelledby="hsec" className={card}>
                 <h2 id="hsec" className="m-0 flex items-center gap-2 text-[18px] font-bold">
                   <Shield />

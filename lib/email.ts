@@ -8,7 +8,7 @@
 // without the link.
 // ---------------------------------------------------------------------------
 
-export type Email = { to: string; subject: string; html: string; text: string };
+export type Email = { to: string; subject: string; html: string; text: string; from?: string };
 
 const DEFAULT_FROM = "Omnirent <no-reply@getomnirent.com>";
 
@@ -27,7 +27,7 @@ export async function sendEmail(email: Email): Promise<void> {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: process.env.EMAIL_FROM || DEFAULT_FROM,
+      from: email.from || process.env.EMAIL_FROM || DEFAULT_FROM,
       to: [email.to],
       subject: email.subject,
       html: email.html,

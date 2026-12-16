@@ -963,12 +963,13 @@ export async function ingestRevision(rev: Revision): Promise<void> {
     await prisma.channelIssue.create({
       data: { brokerId: prop.brokerId, platform, kind: "unlinked", data: { code: data.code, room: "", from: rev.arrival, to: rev.departure, bookingId: rev.bookingId } },
     });
-    await notify(prop.brokerId, platform || "abb", "unlinkedBooking", { code: data.code, room: "" }, "issues", true);
+    await notify(prop.brokerId, platform || "abb", "unlinkedBooking", { code: data.code, room: "" }, "issues");
   }
 }
 
 // Platform events from the webhook: access removed, a listing unlisted,
-// a price rejected.
+// a price rejected. The email and WhatsApp for these now come from Alerts
+// (lib/alert-data.ts, design v104); the Channels bell still shows them.
 export async function platformEvent(event: string, payload: Record<string, unknown>, channexPropertyId: string | null): Promise<void> {
   const channelId = typeof payload.channel_id === "string" ? payload.channel_id : null;
   const acc = channelId ? await prisma.channelAccount.findFirst({ where: { channexChannelId: channelId } }) : null;
@@ -981,7 +982,7 @@ export async function platformEvent(event: string, payload: Record<string, unkno
 
   if (event === "disconnect_channel" && acc && acc.state === "CONNECTED") {
     await prisma.channelAccount.update({ where: { id: acc.id }, data: { state: "ATTENTION" } });
-    await notify(brokerId, platform, platform === "abb" ? "accessRemoved" : "loginStopped", {}, platform, true);
+    await notify(brokerId, platform, platform === "abb" ? "accessRemoved" : "loginStopped", {}, platform);
     return;
   }
   if (event === "disconnect_channel" && conn) {
@@ -989,7 +990,7 @@ export async function platformEvent(event: string, payload: Record<string, unkno
       where: { platform: conn.platform, syncOn: true, unitType: { propertyId: conn.propertyId } },
       data: { syncOn: false, status: "failed", error: { code: "platform", msg } },
     });
-    await notify(brokerId, platform, "syncFail", { n: 1 }, "links", true);
+    await notify(brokerId, platform, "syncFail", { n: 1 }, "links");
     return;
   }
   if (event === "disconnect_listing") {
@@ -1005,7 +1006,7 @@ export async function platformEvent(event: string, payload: Record<string, unkno
     const recent = await prisma.channelIssue.findFirst({ where: { brokerId, kind: "rate", platform, dismissedAt: null, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } } });
     if (recent) return;
     await prisma.channelIssue.create({ data: { brokerId, platform, kind: "rate", data: { msg, date: typeof payload.date === "string" ? payload.date.slice(0, 10) : "" } } });
-    await notify(brokerId, platform || "abb", "rate", {}, "issues", true);
+    await notify(brokerId, platform || "abb", "rate", {}, "issues");
   }
 }
 
