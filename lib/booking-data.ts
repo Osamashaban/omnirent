@@ -104,6 +104,7 @@ export type BookingView = {
 
 export type RequestView = {
   id: string;
+  propertyId: string | null;
   kind: "req" | "inq" | "alt";
   // A change request: the booking it changes.
   bookingId: string | null;
@@ -285,6 +286,7 @@ export async function loadBookings(brokerId: string, names: { direct: string; de
       const u = r.unitTypeId ? units.get(r.unitTypeId) : undefined;
       return {
         id: r.id,
+        propertyId: r.propertyId ?? u?.propertyId ?? null,
         kind: r.kind === "inq" ? "inq" : r.kind === "alt" ? "alt" : "req",
         bookingId: r.bookingId,
         guest: r.guestName || "-",
@@ -341,7 +343,7 @@ function event(bookingId: string, kind: string, params: Record<string, string | 
 
 // Send the property's availability again for these nights, so every platform
 // shows what Omnirent knows (direct bookings count as booked nights).
-async function pushNights(propertyId: string | null, from: string, to: string): Promise<void> {
+export async function pushNights(propertyId: string | null, from: string, to: string): Promise<void> {
   if (!propertyId || !channexConfigured() || to <= from) return;
   try {
     const ari = await calendarAri(propertyId, from, to);

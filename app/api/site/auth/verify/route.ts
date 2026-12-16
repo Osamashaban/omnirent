@@ -15,11 +15,12 @@ export async function POST(request: Request) {
   if (!body || !phone || !/^\d{6}$/.test(code)) return json({ ok: false });
   const now = new Date();
 
-  const locked = await prisma.phoneCode.findFirst({ where: { phone, lockedUntil: { gt: now } }, select: { id: true } });
+  const locked = await prisma.phoneCode.findFirst({ where: { phone, purpose: "signup", lockedUntil: { gt: now } }, select: { id: true } });
   if (locked) return json({ locked: true });
 
   const latest = await prisma.phoneCode.findFirst({
-    where: { phone, verifiedAt: null },
+    // Ownership-transfer codes (Account settings) never open a sign-up.
+    where: { phone, purpose: "signup", verifiedAt: null },
     orderBy: { createdAt: "desc" },
   });
   if (!latest) return json({ expired: true });

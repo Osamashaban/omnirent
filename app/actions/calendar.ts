@@ -8,6 +8,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { may, notAllowed, unitTypesInScope } from "@/lib/team-access";
 import { getCurrentBroker } from "@/lib/broker-auth";
 import { isFlag, isRowId } from "@/lib/action-args";
 import { bookedLookup, brokerTypes, calendarToday, restoreNights, saveNights, saveNotes, type BeforeRow } from "@/lib/calendar-data";
@@ -33,7 +34,7 @@ import {
 
 export type CalendarResult =
   | { ok: true; changeId: string | null; done: number; skipped: number; types: number; sent: boolean }
-  | { ok: false; error: EditError | "below" | "confirm" | "signedOut" | "failed"; count?: number };
+  | { ok: false; error: EditError | "below" | "confirm" | "signedOut" | "failed" | "noRole"; count?: number };
 
 type Input = {
   action: "edit" | "block" | "reset" | "bulk";
@@ -53,6 +54,7 @@ function readIds(raw: unknown): string[] | null {
 export async function saveCalendar(input: Input): Promise<CalendarResult> {
   const current = await getCurrentBroker();
   if (!current) return { ok: false, error: "signedOut" };
+  if (!may(current, "cal") || !(await unitTypesInScope(current, input?.typeIds))) return notAllowed;
   const action = input?.action;
   const typeIds = readIds(input?.typeIds);
   if (!["edit", "block", "reset", "bulk"].includes(action) || !typeIds) return { ok: false, error: "failed" };
@@ -64,6 +66,8 @@ export async function saveCalendar(input: Input): Promise<CalendarResult> {
 
   const spec = readSpec(input.spec);
   if (!spec) return { ok: false, error: "failed" };
+  // A role that hides prices can still open and close nights, not price them.
+  if (!current.access.seesMoney && spec.mode !== "keep") return notAllowed;
   const types = await brokerTypes(current.broker.id, typeIds);
   if (!types.length) return { ok: false, error: "noTypes" };
   if (!spec.days.some(Boolean)) return { ok: false, error: action === "bulk" ? "range" : "weekday" };
@@ -117,6 +121,7 @@ export async function saveCalendar(input: Input): Promise<CalendarResult> {
 export async function undoCalendar(changeId: unknown): Promise<{ ok: boolean; sent?: boolean }> {
   const current = await getCurrentBroker();
   if (!current || !isRowId(changeId)) return { ok: false };
+  if (!may(current, "cal")) return { ok: false };
   const change = await prisma.calendarChange.findFirst({
     where: { id: changeId, brokerId: current.broker.id, createdById: current.user.id, undoneAt: null },
   });
@@ -136,15 +141,17 @@ export async function undoCalendar(changeId: unknown): Promise<{ ok: boolean; se
 export async function retryCalendar(): Promise<{ ok: boolean; left: number }> {
   const current = await getCurrentBroker();
   if (!current) return { ok: false, left: 0 };
+  if (!may(current, "cal")) return { ok: false, left: 0 };
   const left = await retryFailed(current.broker.id);
   revalidatePath("/broker/calendar");
   return { ok: left === 0, left };
 }
 
 // A team note on the chosen days (design v88). Not sent to the platforms.
-export async function saveCalendarNote(input: { typeIds: unknown; from: unknown; to: unknown; days: unknown; text: unknown }): Promise<{ ok: true; done: number; types: number } | { ok: false; error: "signedOut" | "failed" | "range" }> {
+export async function saveCalendarNote(input: { typeIds: unknown; from: unknown; to: unknown; days: unknown; text: unknown }): Promise<{ ok: true; done: number; types: number } | { ok: false; error: "signedOut" | "failed" | "range" | "noRole" }> {
   const current = await getCurrentBroker();
   if (!current) return { ok: false, error: "signedOut" };
+  if (!may(current, "cal") || !(await unitTypesInScope(current, input?.typeIds))) return notAllowed;
   const typeIds = readIds(input?.typeIds);
   const { from, to, days, text } = input ?? {};
   if (!typeIds?.length || typeof text !== "string" || text.length > 500 || !Array.isArray(days) || days.length !== 7 || !days.every((d) => typeof d === "boolean")) return { ok: false, error: "failed" };

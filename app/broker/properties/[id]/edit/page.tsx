@@ -1,3 +1,5 @@
+import { NoAccessPage } from "@/components/broker/NoAccess";
+import { propertyVisible } from "@/lib/team-rules";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireBroker } from "@/lib/broker-auth";
@@ -20,7 +22,8 @@ export default async function EditPropertyPage({ params, searchParams }: Props) 
   const current = await requireBroker();
   const [{ id }, query, lang] = await Promise.all([params, searchParams, getLang()]);
   const property = await prisma.property.findFirst({ where: { id, brokerId: current.broker.id }, include: loadPropertyInclude });
-  if (!property) notFound();
+  if (!property || !propertyVisible(current.access, property.id)) notFound();
+  if (current.access.areas.props !== "edit") return <NoAccessPage current={current} lang={lang} title={PROPERTY_DICTS[lang].properties} section="properties" />;
   // An archived property can't be edited: show its page instead.
   if (property.archivedAt) redirect(`/broker/properties/${property.id}`);
   const p = PROPERTY_DICTS[lang];

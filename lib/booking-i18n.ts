@@ -26,7 +26,7 @@ const ar = {
   day: ((iso: string) => `${parts(iso).d} ${MONTHS_AR[parts(iso).m]}`) as Fn,
   weekday: ((iso: string) => `${WEEK_AR[parts(iso).w]}، ${parts(iso).d} ${MONTHS_AR[parts(iso).m]}`) as Fn,
   arrow: " ← ",
-  money: ((n: number, cur = "EGP") => (cur === "EGP" ? `${num(n)} ج.م` : `${num(n)} ${cur}`)) as Fn<[number, string?]>,
+  money: ((n: number, cur = "EGP") => (!Number.isFinite(n) ? "–" : cur === "EGP" ? `${num(n)} ج.م` : `${num(n)} ${cur}`)) as Fn<[number, string?]>,
   nights: ((n: number) => (n === 1 ? "ليلة واحدة" : n === 2 ? "ليلتان" : n <= 10 ? `${n} ليالٍ` : `${n} ليلة`)) as Fn<[number]>,
   guestsN: ((a: number, c: number) => {
     const t = a + c;
@@ -474,7 +474,7 @@ const en: BookingDict = {
   day: (iso: string) => `${MONTHS_EN[parts(iso).m]} ${parts(iso).d}`,
   weekday: (iso: string) => `${WEEK_EN[parts(iso).w]}, ${MONTHS_EN[parts(iso).m]} ${parts(iso).d}`,
   arrow: " → ",
-  money: (n: number, cur = "EGP") => `${cur} ${num(n)}`,
+  money: (n: number, cur = "EGP") => (!Number.isFinite(n) ? "–" : `${cur} ${num(n)}`),
   nights: (n: number) => (n === 1 ? "1 night" : `${n} nights`),
   guestsN: (a: number, c: number) => {
     const t = a + c;

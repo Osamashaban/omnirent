@@ -1,5 +1,6 @@
 "use client";
 
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -291,12 +292,12 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
       setMoving(false);
       if (!r.ok) {
         if (r.error === "signedOut") return window.location.reload();
-        return fail(r.error === "noFree" ? t.aptBusyError(apt) : r.error === "notAllowed" ? t.cantMove : t.failed);
+        return fail(r.error === "noFree" ? t.aptBusyError(apt) : r.error === "notAllowed" ? t.cantMove : r.error === "noRole" ? TEAM_DICTS[lang].notAllowed : t.failed);
       }
       say(t.movedTo(b.guest, apt));
       refresh();
     },
-    [bookingById, data.bookings, moving, refresh, say, t],
+    [bookingById, data.bookings, moving, refresh, say, t, lang],
   );
 
   // Letting go of a bar: on another apartment moves it, anywhere else (or a
@@ -369,11 +370,12 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
         return "";
       }
       if (r.error === "failed") return t.failed;
+      if (r.error === "noRole") return TEAM_DICTS[lang].notAllowed;
       if (r.error === "below") return t.belowError(t.nights(r.count ?? 0));
       if (r.error === "confirm") return t.confirmError(t.nights(r.count ?? 0));
       return t.errors[r.error];
     },
-    [t],
+    [t, lang],
   );
 
   // A changed note is saved on its own (it isn't sent to the platforms); a

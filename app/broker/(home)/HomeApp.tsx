@@ -5,12 +5,14 @@
 // help and "what happens when you go live". The check before going live and
 // the going-live dialogs. After going live: the daily dashboard.
 
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Toast } from "@/components/ops/Overlay";
 import { HOME_DICTS } from "@/lib/home-i18n";
 import { fill } from "@/lib/home-rules";
 import type { HomeData, Row, StageView, Tile } from "@/lib/home-data";
+import type { HomeAttention } from "@/lib/alert-data";
 import { askCallBack, bookSetupCall, confirmBookings, endTestBooking, finishLive, goLive, hideChecklist, runTestBooking, sendPlatform } from "@/app/actions/home";
 
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
@@ -86,7 +88,7 @@ type Dialog = null | "check" | "live" | "call" | "plan";
 type SyncRow = { id: string; name: string; st: "sending" | "ok" | "fail" };
 type TestState = "none" | "s1" | "s2" | "s3" | "done" | "failed";
 
-export function HomeApp({ data: initial }: { data: HomeData }) {
+export function HomeApp({ data: initial, att = null }: { data: HomeData; att?: HomeAttention | null }) {
   const [data, setData] = useState(initial);
   const t = HOME_DICTS[data.lang];
   const [dlg, setDlg] = useState<Dialog>(null);
@@ -119,7 +121,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
     const r = await goLive();
     if (!r.ok) {
       setBusy(false);
-      return say(r.error === "signedOut" ? t.failed : t.finishFirst);
+      return say(r.error === "noRole" ? TEAM_DICTS[data.lang].notAllowed : r.error === "signedOut" ? t.failed : t.finishFirst);
     }
     const names = new Map(data.goLivePlatforms.map((p) => [p.id, p.name]));
     let list: SyncRow[] = r.platforms.map((id) => ({ id, name: names.get(id) ?? id, st: "sending" }));
@@ -263,7 +265,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
           </aside>
         </div>
       ) : (
-        <Dashboard data={data} t={t} />
+        <Dashboard data={data} t={t} att={att} />
       )}
 
       {dlg === "check" ? (
@@ -646,7 +648,7 @@ function People({ title, list, t }: { title: string; list: Row[]; t: (typeof HOM
   );
 }
 
-function Dashboard({ data, t }: { data: HomeData; t: (typeof HOME_DICTS)["en"] }) {
+function Dashboard({ data, t, att }: { data: HomeData; t: (typeof HOME_DICTS)["en"]; att: HomeAttention | null }) {
   const title = data.hostel ? t.outlookHostel : t.outlook;
   return (
     <>
@@ -658,6 +660,7 @@ function Dashboard({ data, t }: { data: HomeData; t: (typeof HOME_DICTS)["en"] }
           <span className="flex-1">{data.first10}</span>
         </div>
       ) : null}
+      {att && <Attention att={att} />}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
         {data.tiles.map((x) => (
           <div key={x.k} className={`${card} flex flex-col gap-1 p-4`}>
@@ -711,18 +714,86 @@ function Dashboard({ data, t }: { data: HomeData; t: (typeof HOME_DICTS)["en"] }
           </Link>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          {data.sync.map((p) => (
-            <div key={p.tile.name} className="flex items-center gap-2.5 rounded-[10px] border border-[#E5E7EB] px-3.5 py-2.5">
-              <TileBox tile={p.tile} size={26} />
-              <span className="text-[14px] font-semibold">{p.tile.name}</span>
-              <span className="inline-flex items-center gap-1 text-[13px] text-[#15803D]">
-                <CircleCheck size={14} />
-                {p.st}
-              </span>
-            </div>
-          ))}
+          {data.sync.map((p) => {
+            // Alerts (design v104): the status turns red when something's wrong.
+            const bad = att?.problems[p.tile.name];
+            return (
+              <div key={p.tile.name} className="flex items-center gap-2.5 rounded-[10px] border border-[#E5E7EB] px-3.5 py-2.5">
+                <TileBox tile={p.tile} size={26} />
+                <span className="text-[14px] font-semibold">{p.tile.name}</span>
+                {bad ? (
+                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#B91C1C]">
+                    <WarnIcon size={14} />
+                    {bad}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[13px] text-[#15803D]">
+                    <CircleCheck size={14} />
+                    {p.st}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
     </>
+  );
+}
+
+// "Needs attention" (design v104): the open urgent alerts with one fix each,
+// or the all-clear line when nothing is open.
+function Attention({ att }: { att: HomeAttention }) {
+  if (!att.items.length) {
+    return (
+      <div role="status" className="flex items-center gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-[14px] text-[#166534]">
+        <CircleCheck size={18} />
+        <span>{att.none}</span>
+      </div>
+    );
+  }
+  return (
+    <section aria-labelledby="attH" className="flex flex-col gap-3 rounded-xl border border-s-4 border-[#FECACA] border-s-[#DC2626] bg-white p-[18px]">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="flex text-[#B91C1C]">
+          <WarnIcon size={20} />
+        </span>
+        <h2 id="attH" className="m-0 flex-1 text-[17px] font-bold">
+          {att.title}
+        </h2>
+        <Link href="/broker/alerts" className="text-[14px] font-semibold text-[#3B6D11] no-underline">
+          {att.all}
+        </Link>
+      </div>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {att.items.map((x) => (
+          <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[#F3F4F6] py-2.5">
+            <span aria-hidden="true" className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-[7px] text-[12px] font-bold text-white" style={{ background: x.tile.color }}>
+              {x.tile.ini}
+            </span>
+            <span className="flex flex-[1_1_240px] flex-col gap-0.5">
+              <span className="text-[14px] font-semibold">{x.t}</span>
+              <span className="text-[13px] text-[#6B7280]">{x.sub}</span>
+            </span>
+            <Link
+              href={`/broker/alerts?open=${encodeURIComponent(x.id)}`}
+              className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#639922] px-3 text-[13px] font-semibold text-white no-underline"
+            >
+              {x.fix}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function WarnIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </svg>
   );
 }

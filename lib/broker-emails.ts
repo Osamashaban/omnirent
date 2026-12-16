@@ -147,3 +147,32 @@ export function ownerSetupEmail(opts: { lang: Lang; to: string; firstName: strin
     : `Hi ${firstName},\nSet your Omnirent password here (works once, expires in 24 hours):\n${link}`;
   return { to, subject, html, text };
 }
+
+// Account settings › Team (design v103): the invite a broker sends someone on
+// their team. Same layout and link as the Ops invite; the words say who
+// invited them.
+export function teamInviteEmail(opts: { lang: Lang; to: string; firstName: string; company: string; inviter: string; link: string }): Email {
+  const { lang, to, firstName, company, inviter, link } = opts;
+  const ar = lang === "ar";
+  const subject = ar ? `${inviter} يدعوك إلى فريق ${company} على Omnirent` : `${inviter} invited you to the ${company} team on Omnirent`;
+  const html = layout(
+    lang,
+    h1(ar ? `مرحباً ${firstName}،` : `Hi ${firstName},`) +
+      p(
+        ar
+          ? `دعاك ${esc(inviter)} إلى فريق <strong style="color:#111827">${esc(company)}</strong> على Omnirent. عيّن كلمة المرور لتدخل ببريدك هذا.`
+          : `${esc(inviter)} invited you to the <strong style="color:#111827">${esc(company)}</strong> team on Omnirent. Set your password to sign in with this email.`,
+      ) +
+      button(link, ar ? "تعيين كلمة المرور" : "Set my password") +
+      small(
+        ar
+          ? 'الرابط صالح لمدة <strong style="color:#111827">7 أيام</strong> ويعمل مرة واحدة.'
+          : 'The link works once and expires in <strong style="color:#111827">7 days</strong>.',
+      ) +
+      plainLink(lang, link),
+  );
+  const text = ar
+    ? `مرحباً ${firstName}،\nدعاك ${inviter} إلى فريق ${company} على Omnirent. عيّن كلمة المرور من هذا الرابط (صالح 7 أيام ويعمل مرة واحدة):\n${link}`
+    : `Hi ${firstName},\n${inviter} invited you to the ${company} team on Omnirent. Set your password here (works once, expires in 7 days):\n${link}`;
+  return { to, subject, html, text };
+}

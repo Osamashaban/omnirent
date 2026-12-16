@@ -1,6 +1,8 @@
 // The signed-in broker app frame (app.getomnirent.com): sidebar on desktop
-// with the company card, the Home, Properties, Calendar, Channels, Bookings and
-// Guests links and the user card;
+// with the company card, the Home, Alerts (design v104, with a red count of
+// open Urgent and Important alerts), Properties, Calendar, Channels, Bookings and
+// Guests links, Settings under a divider (design v103) and the user card.
+// Links to areas the person's role can't open are left out;
 // under 900px a top bar instead. As in Ops, the language button sits above
 // the user card.
 
@@ -16,14 +18,18 @@ import { Initials } from "@/components/ops/ui";
 import { Building, CalendarIcon, Plug } from "./property-icons";
 import { CalendarCheck, Users } from "./booking-icons";
 import { BrokerLangButton } from "./BrokerLangButton";
+import { TEAM_DICTS } from "@/lib/team-i18n";
+import { SECTION_AREA, roleName, type AccessMap } from "@/lib/team-rules";
+import { alertsBadge } from "@/lib/alert-data";
+import { ALERT_DICTS } from "@/lib/alert-i18n";
 
-export type BrokerSection = "home" | "properties" | "calendar" | "channels" | "bookings" | "guests";
+export type BrokerSection = "home" | "alerts" | "properties" | "calendar" | "channels" | "bookings" | "guests" | "settings";
 
 // The frame is the layout of every Properties and Calendar page, so the
 // sidebar stays put while pages load. Each page draws its own phone top bar:
 // the list and calendar have the menu button, the wizard and property page a
 // close (X) back to the list.
-export function BrokerFrame({
+export async function BrokerFrame({
   current,
   lang,
   p,
@@ -36,6 +42,7 @@ export function BrokerFrame({
   section?: BrokerSection;
   children: React.ReactNode;
 }) {
+  const alerts = await alertsBadge(current).catch(() => 0);
   return (
     <div
       lang={lang}
@@ -45,7 +52,7 @@ export function BrokerFrame({
       <aside className="sticky top-0 hidden h-screen w-[248px] flex-none flex-col gap-5 border-e border-[#E5E7EB] bg-white px-3.5 py-5 min-[900px]:flex">
         <Brand />
         <CompanyCard current={current} p={p} />
-        <SideNav p={p} section={section} />
+        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} alerts={alerts} lang={lang} />
         <div className="mt-auto">
           <UserCard current={current} p={p} lang={lang} />
         </div>
@@ -56,18 +63,12 @@ export function BrokerFrame({
 }
 
 // The page body inside the frame.
-export function BrokerMain({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <main className={`flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-6 px-4 py-4 min-[900px]:px-9 min-[900px]:py-8 ${className}`}>
-      {children}
-    </main>
-  );
-}
+export { BrokerMain } from "./BrokerMain";
 
 const phoneBarClass = "sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-[#E5E7EB] bg-white px-2 min-[900px]:hidden";
 
 // Phone top bar with the slide-out menu (the properties list, the calendar).
-export function BrokerMenuBar({
+export async function BrokerMenuBar({
   current,
   lang,
   p,
@@ -83,11 +84,12 @@ export function BrokerMenuBar({
   // Shown instead of the user's initials (the Channels bell).
   action?: React.ReactNode;
 }) {
+  const alerts = await alertsBadge(current).catch(() => 0);
   return (
     <header className={phoneBarClass}>
       <MobileMenu openLabel={p.openMenu} closeLabel={p.closeMenu} brand={<Brand />} footer={<UserCard current={current} p={p} lang={lang} />}>
         <CompanyCard current={current} p={p} />
-        <SideNav p={p} section={section} />
+        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} alerts={alerts} lang={lang} />
       </MobileMenu>
       <span className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</span>
       {action ?? (
@@ -146,32 +148,42 @@ function CompanyCard({ current, p }: { current: CurrentBroker; p: PropertyDict }
 const navLinkClass =
   "flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:bg-[#EAF3DE] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A] hover:bg-[#F3F4F6]";
 
-function SideNav({ p, section }: { p: PropertyDict; section: BrokerSection }) {
+function SideNav({ p, section, areas, settings, alerts, lang }: { p: PropertyDict; section: BrokerSection; areas: AccessMap; settings: string; alerts: number; lang: Lang }) {
+  const links: { key: Exclude<BrokerSection, "alerts" | "settings">; href: string; label: string; icon: React.ReactNode }[] = [
+    { key: "home", href: "/broker", label: p.home, icon: <HomeIcon /> },
+    { key: "properties", href: "/broker/properties", label: p.properties, icon: <Building /> },
+    { key: "calendar", href: "/broker/calendar", label: p.calendar, icon: <CalendarIcon /> },
+    { key: "channels", href: "/broker/channels", label: p.channels, icon: <Plug /> },
+    { key: "bookings", href: "/broker/bookings", label: p.bookings, icon: <CalendarCheck /> },
+    { key: "guests", href: "/broker/guests", label: p.guests, icon: <Users /> },
+  ];
+  const a = ALERT_DICTS[lang];
+  const shown = links.filter((l) => areas[SECTION_AREA[l.key]] !== "none");
+  const item = (l: (typeof links)[number]) => (
+    <Link key={l.key} href={l.href} aria-current={section === l.key ? "page" : undefined} className={navLinkClass}>
+      {l.icon}
+      {l.label}
+    </Link>
+  );
   return (
     <nav aria-label={p.mainMenu} className="flex flex-col gap-1">
-      <Link href="/broker" aria-current={section === "home" ? "page" : undefined} className={navLinkClass}>
-        <HomeIcon />
-        {p.home}
+      {shown.filter((l) => l.key === "home").map(item)}
+      {/* Alerts (design v104): under Home for everyone; each person sees the
+          alerts for the areas and properties their role opens. */}
+      <Link href="/broker/alerts" aria-current={section === "alerts" ? "page" : undefined} className={navLinkClass}>
+        <BellIcon />
+        <span className="flex-1">{a.title}</span>
+        {alerts > 0 && (
+          <span aria-label={`${alerts} ${a.title}`} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DC2626] px-1.5 text-[12px] font-bold text-white">
+            {alerts}
+          </span>
+        )}
       </Link>
-      <Link href="/broker/properties" aria-current={section === "properties" ? "page" : undefined} className={navLinkClass}>
-        <Building />
-        {p.properties}
-      </Link>
-      <Link href="/broker/calendar" aria-current={section === "calendar" ? "page" : undefined} className={navLinkClass}>
-        <CalendarIcon />
-        {p.calendar}
-      </Link>
-      <Link href="/broker/channels" aria-current={section === "channels" ? "page" : undefined} className={navLinkClass}>
-        <Plug />
-        {p.channels}
-      </Link>
-      <Link href="/broker/bookings" aria-current={section === "bookings" ? "page" : undefined} className={navLinkClass}>
-        <CalendarCheck />
-        {p.bookings}
-      </Link>
-      <Link href="/broker/guests" aria-current={section === "guests" ? "page" : undefined} className={navLinkClass}>
-        <Users />
-        {p.guests}
+      {shown.filter((l) => l.key !== "home").map(item)}
+      <div aria-hidden="true" className="my-2 h-px bg-[#E5E7EB]" />
+      <Link href="/broker/settings" aria-current={section === "settings" ? "page" : undefined} className={navLinkClass}>
+        <GearIcon />
+        {settings}
       </Link>
     </nav>
   );
@@ -185,7 +197,7 @@ function UserCard({ current, p, lang }: { current: CurrentBroker; p: PropertyDic
         <Initials name={current.user.name} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[14px] font-semibold">{current.user.name}</span>
-          <span className="truncate text-[12px] text-[#6B7280]">{p.accountAdmin}</span>
+          <span className="truncate text-[12px] text-[#6B7280]">{roleName(current.access.roleName, TEAM_DICTS[lang])}</span>
         </div>
         <form action={brokerSignOut}>
           <button
@@ -208,6 +220,26 @@ function HomeIcon() {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
       <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
       <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+
+// Settings (design v103): last in the menu, under a divider.
+function GearIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+// Alerts (design v104): a bell.
+export function BellIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+      <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
     </svg>
   );
 }

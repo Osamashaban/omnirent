@@ -1,3 +1,4 @@
+import { NoAccessPage } from "@/components/broker/NoAccess";
 import type { Metadata } from "next";
 import { requireBroker } from "@/lib/broker-auth";
 import { getLang } from "@/lib/lang";
@@ -16,6 +17,7 @@ export default async function NewPropertyPage() {
   const current = await requireBroker();
   const lang = await getLang();
   const p = PROPERTY_DICTS[lang];
+  if (current.access.areas.props !== "edit") return <NoAccessPage current={current} lang={lang} title={p.properties} section="properties" />;
   const [options, names] = await Promise.all([wizardOptions(null), defaultNames()]);
   const mainCountry = options.countries.find((c) => c.cities.some((city) => city.id === current.broker.mainCityId)) ?? (options.countries.length === 1 ? options.countries[0] : null);
   return (
