@@ -33,7 +33,7 @@ export const h1 = (text: string) => `<h1 style="margin:0 0 18px;font-size:24px;f
 export const p = (html: string) => `<p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:#4B5563">${html}</p>`;
 const small = (html: string) => `<p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4B5563">${html}</p>`;
 export const button = (href: string, label: string) =>
-  `<p style="margin:0 0 18px"><a href="${esc(href)}" style="display:inline-block;padding:14px 28px;border-radius:8px;background:#639922;color:#FFFFFF;font-size:16px;font-weight:600;text-decoration:none">${esc(label)}</a></p>`;
+  `<p style="margin:0 0 18px"><a href="${esc(href)}" style="display:inline-block;padding:14px 28px;border-radius:8px;background:#54821C;color:#FFFFFF;font-size:16px;font-weight:600;text-decoration:none">${esc(label)}</a></p>`;
 const plainLink = (lang: Lang, href: string) =>
   `<div style="padding-top:16px;border-top:1px solid #E5E7EB;font-size:13px;color:#6B7280">${
     lang === "ar" ? "إذا لم يعمل الزر، انسخ هذا الرابط في المتصفح:" : "If the button doesn’t work, copy this link into your browser:"

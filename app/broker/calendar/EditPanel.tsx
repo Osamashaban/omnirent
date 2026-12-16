@@ -28,9 +28,9 @@ type Props = {
 };
 
 const field =
-  "h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25";
+  "h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25";
 const primary =
-  "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-[#639922] px-[18px] text-[15px] font-semibold text-white shadow-[0_4px_16px_rgba(99,153,34,0.30)] hover:bg-[#4E8F20] disabled:cursor-not-allowed disabled:opacity-70";
+  "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-[#54821C] px-[18px] text-[15px] font-semibold text-white shadow-[0_4px_16px_rgba(84,130,28,0.30)] hover:bg-[#466D17] disabled:cursor-not-allowed disabled:opacity-70";
 const secondary =
   "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#D1D5DB] bg-white px-[18px] text-[15px] font-semibold text-[#111827] hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:opacity-70";
 
@@ -75,7 +75,7 @@ function WeekdayChips({ t, form, setForm, phone = false }: { t: CalendarDict; fo
             setForm({ ...form, days });
           }}
           className={`cursor-pointer rounded-full px-2.5 text-[13px] font-semibold ${phone ? "h-8 min-w-11" : "h-[34px] min-w-[52px]"} ${
-            form.days[w] ? "border-[1.5px] border-[#639922] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#4B5563]"
+            form.days[w] ? "border-[1.5px] border-[#54821C] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#4B5563]"
           }`}
         >
           {t.weekdayShort[w]}
@@ -247,14 +247,14 @@ export function EditPanel({
               maxLength={500}
               placeholder={t.v90.notePh}
               onChange={(e) => set({ note: e.target.value })}
-              className="min-h-[60px] w-full resize-y rounded-lg border border-[#D1D5DB] bg-white px-3 py-2.5 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25"
+              className="min-h-[60px] w-full resize-y rounded-lg border border-[#D1D5DB] bg-white px-3 py-2.5 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25"
             />
             <span className="text-[12px] text-[#6B7280]">{t.v90.noteHint}</span>
           </div>
           {newBooking && (
             <a
               href={newBooking.href}
-              className="inline-flex h-11 flex-none items-center justify-center gap-2 rounded-lg border-[1.5px] border-[#639922] bg-white px-4 text-[14px] font-semibold text-[#3B6D11] no-underline hover:bg-[#F4F9EC]"
+              className="inline-flex h-11 flex-none items-center justify-center gap-2 rounded-lg border-[1.5px] border-[#54821C] bg-white px-4 text-[14px] font-semibold text-[#3B6D11] no-underline hover:bg-[#F4F9EC]"
             >
               {newBooking.label}
             </a>

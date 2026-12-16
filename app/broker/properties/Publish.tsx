@@ -69,7 +69,7 @@ export function PublishDialog({ lang, propertyId, counts }: { lang: Lang; proper
         <h2 className="m-0 text-[20px] font-bold leading-[1.35]">{p.publishingTitle}</h2>
         <p className="m-0 text-[15px] leading-[1.7] text-[#4B5563]">{p.publishingBody}</p>
         <div className="h-2 overflow-hidden rounded-full bg-[#E5E7EB]">
-          <div className="h-full bg-[#639922] transition-[width] duration-500" style={{ width: `${Math.max(8, (done / SYNC_STAGES.length) * 100)}%` }} />
+          <div className="h-full bg-[#54821C] transition-[width] duration-500" style={{ width: `${Math.max(8, (done / SYNC_STAGES.length) * 100)}%` }} />
         </div>
         <SyncLines p={p} states={states} counts={counts} big />
         <span className="text-[13px] text-[#6B7280]">{p.publishingLeave}</span>

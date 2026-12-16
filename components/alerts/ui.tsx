@@ -37,10 +37,10 @@ export function Spinner() {
 export const btn =
   "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold no-underline disabled:cursor-not-allowed disabled:opacity-60";
 export const B = {
-  primary: `${btn} h-11 px-4 text-[15px] bg-[#639922] text-white border-0`,
+  primary: `${btn} h-11 px-4 text-[15px] bg-[#54821C] text-white border-0`,
   secondary: `${btn} h-11 px-4 text-[15px] bg-white text-[#111827] border border-[#D1D5DB]`,
   danger: `${btn} h-11 px-4 text-[15px] bg-[#DC2626] text-white border-0`,
-  sPrimary: `${btn} h-9 px-3 text-[13px] bg-[#639922] text-white border-0`,
+  sPrimary: `${btn} h-9 px-3 text-[13px] bg-[#54821C] text-white border-0`,
   sSecondary: `${btn} h-9 px-3 text-[13px] bg-white text-[#111827] border border-[#D1D5DB]`,
 };
 

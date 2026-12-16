@@ -10,7 +10,7 @@ import { LINK_DICTS, type LinkLang, type LinkState } from "@/lib/password-link-r
 import { LogoMark, Wordmark } from "@/components/ops/Logo";
 
 const btn = "box-border inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-[15px] font-semibold no-underline";
-const primary = `${btn} border-0 bg-[#639922] text-white hover:text-white`;
+const primary = `${btn} border-0 bg-[#54821C] text-white hover:text-white`;
 const secondary = `${btn} border border-[#D1D5DB] bg-white text-[#111827]`;
 
 function Svg({ children }: { children: React.ReactNode }) {

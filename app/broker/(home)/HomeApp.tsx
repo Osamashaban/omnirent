@@ -18,7 +18,7 @@ import { askCallBack, bookSetupCall, confirmBookings, endTestBooking, finishLive
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const btn =
   "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 font-semibold no-underline disabled:cursor-not-allowed";
-const btnPrimary = `${btn} h-10 border-0 bg-[#639922] text-[14px] text-white`;
+const btnPrimary = `${btn} h-10 border-0 bg-[#54821C] text-[14px] text-white`;
 const btnSecondary = `${btn} h-10 border border-[#D1D5DB] bg-white text-[14px] text-[#111827]`;
 const btnSmall = `${btn} h-9 border border-[#D1D5DB] bg-white px-3 text-[13px] text-[#111827]`;
 const h2 = "m-0 text-[16px] font-bold";
@@ -204,7 +204,7 @@ export function HomeApp({ data: initial, att = null, revs = null }: { data: Home
                 </div>
                 <div className="flex items-center gap-3">
                   <div role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={6} aria-valuenow={data.done} className="h-2 flex-1 overflow-hidden rounded-full bg-[#E5E7EB]">
-                    <div className="h-full bg-[#639922]" style={{ width: `${Math.round((data.done / 6) * 100)}%` }} />
+                    <div className="h-full bg-[#54821C]" style={{ width: `${Math.round((data.done / 6) * 100)}%` }} />
                   </div>
                   <span className="whitespace-nowrap text-[14px] font-semibold">{doneTxt}</span>
                 </div>
@@ -318,7 +318,7 @@ export function HomeApp({ data: initial, att = null, revs = null }: { data: Home
               type="button"
               onClick={startLive}
               aria-disabled={!data.canGoLive || busy}
-              className={`${btn} h-11 text-[15px] flex-1 border-0 ${data.canGoLive ? "bg-[#639922] text-white" : "cursor-not-allowed bg-[#E5E7EB] text-[#6B7280]"}`}
+              className={`${btn} h-11 text-[15px] flex-1 border-0 ${data.canGoLive ? "bg-[#54821C] text-white" : "cursor-not-allowed bg-[#E5E7EB] text-[#6B7280]"}`}
             >
               {t.goLive}
             </button>
@@ -380,7 +380,7 @@ export function HomeApp({ data: initial, att = null, revs = null }: { data: Home
           </div>
           <div className="flex flex-wrap gap-2.5 border-t border-[#E5E7EB] px-5 py-4">
             {syncDone ? (
-              <button type="button" onClick={liveDone} className={`${btn} h-11 text-[15px] flex-1 border-0 bg-[#639922] text-white`}>
+              <button type="button" onClick={liveDone} className={`${btn} h-11 text-[15px] flex-1 border-0 bg-[#54821C] text-white`}>
                 {t.liveDone}
               </button>
             ) : (
@@ -405,7 +405,7 @@ export function HomeApp({ data: initial, att = null, revs = null }: { data: Home
 function StageRow({ st, t, onCheck }: { st: StageView; t: (typeof HOME_DICTS)["en"]; onCheck: () => void }) {
   const open = st.status === "current" || st.status === "waiting";
   const num =
-    st.status === "done" ? "border-[#639922] bg-[#639922] text-white" : open ? "border-[#1D4ED8] bg-white text-[#1D4ED8]" : "border-[#D1D5DB] bg-white text-[#6B7280]";
+    st.status === "done" ? "border-[#54821C] bg-[#54821C] text-white" : open ? "border-[#1D4ED8] bg-white text-[#1D4ED8]" : "border-[#D1D5DB] bg-white text-[#6B7280]";
   return (
     <li className={`flex list-none gap-3.5 rounded-xl px-[18px] py-4 ${open ? "border-[1.5px] border-[#BFDBFE] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]" : "border border-[#E5E7EB] bg-white"}`}>
       <span aria-hidden="true" className={`box-border flex h-8 w-8 flex-none items-center justify-center rounded-full border-2 text-[14px] font-bold ${num}`}>
@@ -431,7 +431,7 @@ function StageRow({ st, t, onCheck }: { st: StageView; t: (typeof HOME_DICTS)["e
             </ul>
             {st.prog !== null ? (
               <div role="presentation" className="h-1.5 max-w-[320px] overflow-hidden rounded-full bg-[#E5E7EB]">
-                <div className="h-full bg-[#639922]" style={{ width: `${Math.round(st.prog * 100)}%` }} />
+                <div className="h-full bg-[#54821C]" style={{ width: `${Math.round(st.prog * 100)}%` }} />
               </div>
             ) : null}
             {st.act ? (
@@ -521,7 +521,7 @@ function PlanDialog({ data, t, onClose, onDone }: { data: HomeData; t: (typeof H
       </div>
       <div className="flex flex-wrap gap-2.5 border-t border-[#E5E7EB] px-5 py-4">
         {data.whatsapp ? (
-          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 flex-1 border-0 bg-[#639922] text-[15px] text-white`}>
+          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 flex-1 border-0 bg-[#54821C] text-[15px] text-white`}>
             {t.planWhatsapp}
           </a>
         ) : null}
@@ -534,7 +534,7 @@ function PlanDialog({ data, t, onClose, onDone }: { data: HomeData; t: (typeof H
 }
 
 const chip =
-  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
+  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
 
 function CallDialog({ data, t, onClose, onBooked }: { data: HomeData; t: (typeof HOME_DICTS)["en"]; onClose: () => void; onBooked: (m: string) => void }) {
   const [day, setDay] = useState("");
@@ -596,7 +596,7 @@ function CallDialog({ data, t, onClose, onBooked }: { data: HomeData; t: (typeof
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2.5 border-t border-[#E5E7EB] px-5 py-4">
-        <button type="button" onClick={go} disabled={busy} className={`${btn} h-11 text-[15px] flex-1 border-0 bg-[#639922] text-white`}>
+        <button type="button" onClick={go} disabled={busy} className={`${btn} h-11 text-[15px] flex-1 border-0 bg-[#54821C] text-white`}>
           {t.bookCall}
         </button>
         <button type="button" onClick={onClose} className={`${btn} h-11 text-[15px] border border-[#D1D5DB] bg-white text-[#111827]`}>
@@ -815,7 +815,7 @@ function Attention({ att }: { att: HomeAttention }) {
             </span>
             <Link
               href={`/broker/alerts?open=${encodeURIComponent(x.id)}`}
-              className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#639922] px-3 text-[13px] font-semibold text-white no-underline"
+              className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#54821C] px-3 text-[13px] font-semibold text-white no-underline"
             >
               {x.fix}
             </Link>

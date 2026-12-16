@@ -230,7 +230,7 @@ test("14-day outlook: occupancy per night, nights sold, revenue and average pric
   assert.equal(o.avgPrice, 1000);
   assert.equal(outlook([], 0, today).avgOcc, 0, "no units, no division by zero");
   assert.equal(barColor(95), "#3B6D11");
-  assert.equal(barColor(60), "#639922");
+  assert.equal(barColor(60), "#54821C"); // design v106: primary green darkened for contrast
   assert.equal(barColor(10), "#C0DD97");
 });
 

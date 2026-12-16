@@ -99,7 +99,7 @@ export type HomeData = {
 };
 
 function tileOf(platform: string, lang: HomeLang): Tile {
-  if (platform === DIRECT) return { name: HOME_DICTS[lang].direct, ini: lang === "ar" ? "م" : "D", color: "#639922" };
+  if (platform === DIRECT) return { name: HOME_DICTS[lang].direct, ini: lang === "ar" ? "م" : "D", color: "#54821C" };
   const p = platformById(platform);
   if (!p) return { name: platform || "?", ini: (platform || "?").charAt(0).toUpperCase(), color: "#4B5563" };
   return { name: p.name, ini: initials(p.name), color: p.color };

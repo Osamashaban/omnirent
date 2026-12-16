@@ -40,7 +40,7 @@ const pill = "inline-block whitespace-nowrap rounded-full px-2 py-[3px] text-[12
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const input = "box-border h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827]";
 const chip =
-  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
+  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
 
 const ST_STYLE: Record<LeadStatus, string> = {
   new: "bg-[#DBEAFE] text-[#1D4ED8]",
@@ -163,7 +163,7 @@ export function LeadsView({ lang, me, initial }: { lang: LeadsLang; me: string; 
               role="tab"
               aria-selected={tab === k}
               onClick={() => setTab(k)}
-              className={`flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-[#639922] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"}`}
+              className={`flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-[#54821C] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"}`}
             >
               {tabLabels[k]}
               <span className="rounded-full bg-[#F3F4F6] px-2 py-px text-[12px] font-bold text-[#374151]">{num(all.filter((l) => inTab(k, l) && match(l)).length)}</span>
@@ -330,7 +330,7 @@ function LeadDrawer({
           </button>
         </div>
         <div className="flex flex-1 flex-col gap-[18px] overflow-y-auto px-5 py-[18px]">
-          <a href={whatsappLink(l.mobile)} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 bg-[#639922] text-[15px] text-white no-underline`}>
+          <a href={whatsappLink(l.mobile)} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 bg-[#54821C] text-[15px] text-white no-underline`}>
             <Chat />
             {t.whatsapp}
           </a>

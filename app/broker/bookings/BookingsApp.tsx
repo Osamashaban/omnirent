@@ -187,7 +187,7 @@ export function BookingsApp({ lang, data: initial }: { lang: Lang; data: Booking
                   }}
                   className={`flex flex-none cursor-pointer items-center whitespace-nowrap max-[899px]:h-[34px] max-[899px]:gap-1.5 max-[899px]:rounded-full max-[899px]:px-3 max-[899px]:text-[13px] max-[899px]:font-semibold min-[900px]:h-[46px] min-[900px]:gap-2 min-[900px]:border-0 min-[900px]:border-b-2 min-[900px]:bg-transparent min-[900px]:px-0.5 min-[900px]:text-[15px] ${
                     on
-                      ? "max-[899px]:border-0 max-[899px]:bg-[#27500A] max-[899px]:text-white min-[900px]:border-[#639922] min-[900px]:font-bold min-[900px]:text-[#27500A]"
+                      ? "max-[899px]:border-0 max-[899px]:bg-[#27500A] max-[899px]:text-white min-[900px]:border-[#54821C] min-[900px]:font-bold min-[900px]:text-[#27500A]"
                       : "max-[899px]:border max-[899px]:border-[#D1D5DB] max-[899px]:bg-white max-[899px]:text-[#374151] min-[900px]:border-transparent min-[900px]:font-medium min-[900px]:text-[#4B5563]"
                   }`}
                 >

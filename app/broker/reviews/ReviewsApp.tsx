@@ -22,9 +22,9 @@ type Ready = Extract<ReviewsData, { state: "ready" }>;
 type Tab = "reviews" | "guests";
 
 const chip =
-  "h-9 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-[pressed=true]:border-[#639922] aria-[pressed=true]:bg-[#EAF3DE] aria-[pressed=true]:font-semibold aria-[pressed=true]:text-[#27500A]";
+  "h-9 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-[pressed=true]:border-[#54821C] aria-[pressed=true]:bg-[#EAF3DE] aria-[pressed=true]:font-semibold aria-[pressed=true]:text-[#27500A]";
 const smallBtn = "inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold";
-const green = `${smallBtn} border-0 bg-[#639922] text-white`;
+const green = `${smallBtn} border-0 bg-[#54821C] text-white`;
 const white = `${smallBtn} border border-[#D1D5DB] bg-white text-[#111827]`;
 
 const ST_STYLE: Record<ReviewView["state"], string> = {
@@ -122,7 +122,7 @@ function Locked({ t, data }: { t: T; data: Extract<ReviewsData, { state: "locked
       <ul className="m-0 flex list-none flex-col gap-2 p-0 text-start text-[15px] leading-[1.5]">
         {t.lockedPoints.map((x) => (
           <li key={x} className="flex gap-2">
-            <span className="flex pt-0.5 text-[#639922]">
+            <span className="flex pt-0.5 text-[#54821C]">
               <Icon d={CHECK} />
             </span>
             {x}
@@ -232,7 +232,7 @@ function ReadyPage({
                         <li key={x.c} className="flex items-center gap-2 text-[13px]">
                           <span className="flex-[0_0_110px] text-[#374151]">{t.catNames[x.c.toLowerCase()] ?? x.c}</span>
                           <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-[3px] bg-[#F3F4F6]">
-                            <span className="block h-full bg-[#639922]" style={{ width: `${Math.max(0, Math.min(100, x.w))}%` }} />
+                            <span className="block h-full bg-[#54821C]" style={{ width: `${Math.max(0, Math.min(100, x.w))}%` }} />
                           </span>
                           <span dir="ltr" className="flex-[0_0_32px] text-end font-semibold">
                             {x.v.toFixed(1)}
@@ -253,7 +253,7 @@ function ReadyPage({
                 role="tab"
                 aria-selected={tab === k}
                 onClick={() => setTab(k)}
-                className={`h-11 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-[#639922] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"}`}
+                className={`h-11 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-[#54821C] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"}`}
               >
                 {k === "reviews" ? t.tabReviews : t.tabGuests.replace("{n}", String(data.guests.length))}
               </button>
@@ -388,7 +388,7 @@ function ReviewItem({ r, t, canEdit, onOpen }: { r: ReviewView; t: T; canEdit: b
       </div>
       {r.text ? <p className="m-0 whitespace-pre-line text-[15px] leading-[1.6]">{r.text}</p> : <p className="m-0 text-[14px] italic text-[#6B7280]">{t.scoreOnly}</p>}
       {r.reply && (
-        <div className="flex flex-col gap-1 rounded-lg border-s-[3px] border-[#639922] bg-[#F9FAFB] px-3 py-2.5">
+        <div className="flex flex-col gap-1 rounded-lg border-s-[3px] border-[#54821C] bg-[#F9FAFB] px-3 py-2.5">
           <span className="text-[12px] font-bold text-[#27500A]">{t.yourReply}</span>
           <span className="whitespace-pre-line text-[14px] leading-[1.6]">{r.reply}</span>
         </div>

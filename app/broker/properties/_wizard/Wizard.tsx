@@ -214,7 +214,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
           <span className="text-[#4B5563]">{p.stepOf(step)}</span>
         </div>
         <span className="block h-1.5 overflow-hidden rounded-full bg-[#E5E7EB]">
-          <span className="block h-full rounded-full bg-[#639922]" style={{ width: `${(step / STEP_COUNT) * 100}%` }} />
+          <span className="block h-full rounded-full bg-[#54821C]" style={{ width: `${(step / STEP_COUNT) * 100}%` }} />
         </span>
       </div>
 
@@ -238,9 +238,9 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
                     <span
                       className={`flex h-7 w-7 flex-none items-center justify-center rounded-full text-[13px] font-semibold ${
                         done
-                          ? "bg-[#639922] text-white"
+                          ? "bg-[#54821C] text-white"
                           : current
-                            ? "border-2 border-[#639922] bg-[#EAF3DE] text-[#27500A]"
+                            ? "border-2 border-[#54821C] bg-[#EAF3DE] text-[#27500A]"
                             : "border-[1.5px] border-[#D1D5DB] text-[#6B7280]"
                       }`}
                     >

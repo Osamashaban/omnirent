@@ -14,7 +14,7 @@ export function StepContent({ form, update, errors, p }: StepProps) {
   const set = (patch: Partial<typeof form>) => update((f) => ({ ...f, ...patch }));
   const [tab, setTab] = useState<"en" | "ar">("en");
   const tabClass = (on: boolean) =>
-    `h-10 cursor-pointer border-b-2 px-0.5 text-[14px] ${on ? "border-[#639922] font-semibold text-[#27500A]" : "border-transparent font-medium text-[#4B5563]"}`;
+    `h-10 cursor-pointer border-b-2 px-0.5 text-[14px] ${on ? "border-[#54821C] font-semibold text-[#27500A]" : "border-transparent font-medium text-[#4B5563]"}`;
   return (
     <>
       <Card title={p.photos}>

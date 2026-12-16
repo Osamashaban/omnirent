@@ -290,7 +290,7 @@ export function NewBookingPanel({
         </div>
         {f.mode === "old" &&
           (sel ? (
-            <div className="flex items-center gap-2.5 rounded-lg border-[1.5px] border-[#639922] bg-[#F7FBF1] px-3 py-2.5">
+            <div className="flex items-center gap-2.5 rounded-lg border-[1.5px] border-[#54821C] bg-[#F7FBF1] px-3 py-2.5">
               <span className="flex-1 font-semibold">{sel.name}</span>
               <button type="button" onClick={() => set({ gid: "", gq: "" })} className="cursor-pointer border-0 bg-transparent text-[13px] font-semibold text-[#4B5563]">
                 {t.change}
@@ -371,7 +371,7 @@ export function NewBookingPanel({
               aria-checked={f.status === s}
               onClick={() => set({ status: s })}
               className={`flex flex-1 cursor-pointer flex-col items-start gap-1 rounded-[10px] p-3 text-start text-[14px] text-[#111827] ${
-                f.status === s ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
+                f.status === s ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
               }`}
             >
               <b>{s === "pend" ? t.pendTitle : t.confTitle}</b>
@@ -562,7 +562,7 @@ export function MoveDialog({ ctx, b, onClose }: { ctx: BookingsCtx; b: BookingVi
             aria-disabled={Boolean(o.busy)}
             onClick={() => !o.busy && (setApt(o.a), setErr(""))}
             className={`flex items-center justify-between gap-3 rounded-[10px] bg-white px-3.5 py-3 text-start text-[14px] text-[#111827] ${
-              o.busy ? "cursor-not-allowed border border-[#E5E7EB] opacity-55" : apt === o.a ? "cursor-pointer border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "cursor-pointer border border-[#D1D5DB]"
+              o.busy ? "cursor-not-allowed border border-[#E5E7EB] opacity-55" : apt === o.a ? "cursor-pointer border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "cursor-pointer border border-[#D1D5DB]"
             }`}
           >
             <span className="font-semibold">{t.apartment(o.a)}</span>

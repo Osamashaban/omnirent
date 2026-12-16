@@ -164,7 +164,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const n = (d: Prisma.Decimal | null | undefined) => (d === null || d === undefined ? 0 : Number(d));
 
 function platformInfo(id: string, directName: string) {
-  if (id === DIRECT) return { name: directName, color: "#639922", ini: directName.charAt(0) };
+  if (id === DIRECT) return { name: directName, color: "#54821C", ini: directName.charAt(0) };
   const p = platformById(id);
   return p ? { name: p.name, color: p.color, ini: initials(p.name) } : { name: "-", color: "#6B7280", ini: "?" };
 }

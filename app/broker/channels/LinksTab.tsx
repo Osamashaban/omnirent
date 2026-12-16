@@ -168,7 +168,7 @@ export function LinksTab({ ctx }: { ctx: Ctx }) {
                         checked={sel.has(u.id)}
                         onChange={(e) => toggle(u.id, e.target.checked)}
                         aria-label={t.select(u.name)}
-                        className="h-[18px] w-[18px] flex-none accent-[#639922]"
+                        className="h-[18px] w-[18px] flex-none accent-[#54821C]"
                       />
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="text-[12px] text-[#6B7280]">{propName(u.propertyId)}</span>
@@ -201,7 +201,7 @@ export function LinksTab({ ctx }: { ctx: Ctx }) {
               const s = rowSync(u);
               const on = sel.has(u.id);
               return (
-                <li key={u.id} className={`flex flex-col gap-1.5 rounded-xl border bg-white p-3 ${on ? "border-[#639922]" : "border-[#E5E7EB]"}`}>
+                <li key={u.id} className={`flex flex-col gap-1.5 rounded-xl border bg-white p-3 ${on ? "border-[#54821C]" : "border-[#E5E7EB]"}`}>
                   <div className="flex items-start gap-2.5">
                     <button
                       type="button"
@@ -209,7 +209,7 @@ export function LinksTab({ ctx }: { ctx: Ctx }) {
                       aria-checked={on}
                       aria-label={t.select(u.name)}
                       onClick={() => toggle(u.id, !on)}
-                      className={`flex h-5 w-5 flex-none cursor-pointer items-center justify-center rounded-[5px] text-[12px] font-bold text-white ${on ? "border-0 bg-[#639922]" : "border-[1.5px] border-[#D1D5DB] bg-white"}`}
+                      className={`flex h-5 w-5 flex-none cursor-pointer items-center justify-center rounded-[5px] text-[12px] font-bold text-white ${on ? "border-0 bg-[#54821C]" : "border-[1.5px] border-[#D1D5DB] bg-white"}`}
                     >
                       {on ? "✓" : ""}
                     </button>
@@ -254,7 +254,7 @@ export function LinksTab({ ctx }: { ctx: Ctx }) {
               <button type="button" onClick={confirmAll} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-white px-2.5 text-[12px] font-semibold text-[#111827]">
                 {t.confirmSugg}
               </button>
-              <button type="button" onClick={() => syncSel(true)} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-[#639922] px-2.5 text-[12px] font-semibold text-white">
+              <button type="button" onClick={() => syncSel(true)} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-[#54821C] px-2.5 text-[12px] font-semibold text-white">
                 {t.startSync}
               </button>
             </div>
@@ -400,7 +400,7 @@ export function DesktopCell({ ctx, u, p, c, act }: { ctx: Ctx; u: UnitView; p: P
           {c.listing.name}
         </span>
         <div className="flex gap-1.5">
-          <button type="button" onClick={act.confirm} disabled={ctx.busy} className="h-[30px] cursor-pointer rounded-md border-0 bg-[#639922] px-2.5 text-[12px] font-semibold text-white">
+          <button type="button" onClick={act.confirm} disabled={ctx.busy} className="h-[30px] cursor-pointer rounded-md border-0 bg-[#54821C] px-2.5 text-[12px] font-semibold text-white">
             {t.confirm}
           </button>
           <button type="button" onClick={act.dismiss} disabled={ctx.busy} className="h-[30px] cursor-pointer rounded-md border border-[#D1D5DB] bg-white px-2.5 text-[12px] font-semibold text-[#374151]">
@@ -432,7 +432,7 @@ export function DesktopCell({ ctx, u, p, c, act }: { ctx: Ctx; u: UnitView; p: P
       <button
         type="button"
         onClick={() => ctx.open({ k: "guide", p: p.id, prop: c.propertyId })}
-        className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border border-[#639922] bg-white px-2.5 text-[12px] font-semibold text-[#3B6D11]"
+        className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border border-[#54821C] bg-white px-2.5 text-[12px] font-semibold text-[#3B6D11]"
       >
         <Plug size={14} />
         {c.rejected ? t.btnTryAgain : t.connectProp}
@@ -470,7 +470,7 @@ export function PhoneCell({ ctx, u, p, c, act, label }: { ctx: Ctx; u: UnitView;
           <span className="text-[11px] font-bold text-[#92400E]">{t.suggestedPhone}</span>
           {line(c.listing.name)}
         </span>
-        <button type="button" onClick={act.confirm} disabled={ctx.busy} className="flex h-[30px] cursor-pointer items-center rounded-md border-0 bg-[#639922] px-2.5 text-[12px] font-semibold text-white">
+        <button type="button" onClick={act.confirm} disabled={ctx.busy} className="flex h-[30px] cursor-pointer items-center rounded-md border-0 bg-[#54821C] px-2.5 text-[12px] font-semibold text-white">
           {t.confirm}
         </button>
       </>
@@ -513,7 +513,7 @@ export function PhoneCell({ ctx, u, p, c, act, label }: { ctx: Ctx; u: UnitView;
       <button
         type="button"
         onClick={() => ctx.open({ k: "guide", p: p.id, prop: c.propertyId })}
-        className="flex h-[30px] cursor-pointer items-center rounded-md border border-[#639922] bg-white px-2.5 text-[12px] font-semibold text-[#3B6D11]"
+        className="flex h-[30px] cursor-pointer items-center rounded-md border border-[#54821C] bg-white px-2.5 text-[12px] font-semibold text-[#3B6D11]"
       >
         {c.rejected ? t.btnTryAgain : t.connectProp}
       </button>

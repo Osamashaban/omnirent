@@ -192,10 +192,10 @@ function FilterBar({ t, roles, filters, onAdd }: { t: Dict; roles: RoleOption[];
           onChange={(e) => setQ(e.target.value)}
           aria-label={t.searchPlaceholder}
           placeholder={t.searchPlaceholder}
-          className="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white pe-3 ps-10 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25"
+          className="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white pe-3 ps-10 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25"
         />
       </label>
-      <button type="button" onClick={onAdd} aria-label={t.addUser} className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#639922] text-white hover:bg-[#4E8F20] min-[900px]:hidden">
+      <button type="button" onClick={onAdd} aria-label={t.addUser} className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white hover:bg-[#466D17] min-[900px]:hidden">
         <UserPlus />
       </button>
       <div className="relative flex flex-1 items-center min-[900px]:flex-none">

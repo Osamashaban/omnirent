@@ -46,7 +46,7 @@ import { extendTrial, logCheckin, recordPayment, setTeamOwner, type OnboardingPa
 type Dict = (typeof ONBOARDING_DICTS)["en"];
 
 const btn = "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-60";
-const primary = `${btn} h-11 border-0 bg-[#639922] text-[15px] text-white`;
+const primary = `${btn} h-11 border-0 bg-[#54821C] text-[15px] text-white`;
 const secondary = `${btn} h-11 border border-[#D1D5DB] bg-white text-[15px] text-[#111827]`;
 const rowBtn = `${btn} h-9 border border-[#D1D5DB] bg-white px-3 text-[13px] text-[#111827]`;
 const pill = "inline-block whitespace-nowrap rounded-full px-2 py-[3px] text-[12px] font-bold";
@@ -54,7 +54,7 @@ const pillWrap = "inline-block whitespace-normal rounded-lg px-2 py-[3px] text-[
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const input = "box-border h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827]";
 const chip =
-  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
+  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
 
 const CI_STYLE: Record<CheckinState, string> = {
   done: "bg-[#DCFCE7] text-[#15803D]",
@@ -160,7 +160,7 @@ export function OnboardingView({ lang, initial, openId = null }: { lang: Onboard
               role="tab"
               aria-selected={tab === k}
               onClick={() => setTab(k)}
-              className={`flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-[#639922] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"}`}
+              className={`flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-[#54821C] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"}`}
             >
               {tabLabels[k]}
               <span className="rounded-full bg-[#F3F4F6] px-2 py-px text-[12px] font-bold text-[#374151]">{num(c.tabs[k])}</span>
@@ -209,7 +209,7 @@ export function OnboardingView({ lang, initial, openId = null }: { lang: Onboard
                       <td className="min-w-[150px] px-3 py-3.5">
                         <div className="text-[13px] font-semibold">{stepText(a, i, lang)}</div>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#E5E7EB]">
-                          <div className="h-full bg-[#639922]" style={{ width: `${stepWidth(a)}%` }} />
+                          <div className="h-full bg-[#54821C]" style={{ width: `${stepWidth(a)}%` }} />
                         </div>
                       </td>
                       <td className="min-w-[130px] px-3 py-3.5">
@@ -251,7 +251,7 @@ export function OnboardingView({ lang, initial, openId = null }: { lang: Onboard
                 <span className="text-[12px] text-[#6B7280]">{metaText(a, lang)}</span>
                 <div className="text-[13px] font-semibold">{stepText(a, i, lang)}</div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-[#E5E7EB]">
-                  <div className="h-full bg-[#639922]" style={{ width: `${stepWidth(a)}%` }} />
+                  <div className="h-full bg-[#54821C]" style={{ width: `${stepWidth(a)}%` }} />
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <span className={`${pillWrap} ${TONE[trialTone(i)]}`}>{trialText(a, i, lang)}</span>

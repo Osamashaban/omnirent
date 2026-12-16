@@ -115,7 +115,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
               key={t}
               href={t === "overview" ? `/broker/properties/${property.id}` : `/broker/properties/${property.id}?tab=${t}`}
               aria-current={tab === t ? "page" : undefined}
-              className="flex h-11 flex-none items-center border-b-2 border-transparent px-0.5 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:border-[#639922] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A]"
+              className="flex h-11 flex-none items-center border-b-2 border-transparent px-0.5 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:border-[#54821C] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A]"
             >
               {p.tabs[t]}
             </a>

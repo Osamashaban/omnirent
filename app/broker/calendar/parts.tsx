@@ -125,7 +125,7 @@ export function triOptions(t: CalendarDict, kind: "rule" | "sale", order: "desig
 }
 
 export function chipClass(on: boolean) {
-  return on ? "border-[1.5px] border-[#639922] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]";
+  return on ? "border-[1.5px] border-[#54821C] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]";
 }
 
 export function ErrorAlert({ children }: { children: React.ReactNode }) {

@@ -65,7 +65,7 @@ function platformName(id: string): string {
 
 function tileOf(id: string) {
   const p = platformById(id);
-  return p ? { ini: initials(p.name), color: p.color, name: p.name } : { ini: "O", color: "#639922", name: "Omnirent" };
+  return p ? { ini: initials(p.name), color: p.color, name: p.name } : { ini: "O", color: "#54821C", name: "Omnirent" };
 }
 
 async function propertyNames(ids: (string | null)[]): Promise<Map<string, string>> {

@@ -74,7 +74,7 @@ type Dlg =
 const btn =
   "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold no-underline disabled:cursor-not-allowed disabled:opacity-60";
 const B = {
-  primary: `${btn} h-11 px-4 text-[15px] bg-[#639922] text-white border-0`,
+  primary: `${btn} h-11 px-4 text-[15px] bg-[#54821C] text-white border-0`,
   secondary: `${btn} h-11 px-4 text-[15px] bg-white text-[#111827] border border-[#D1D5DB]`,
   danger: `${btn} h-11 px-4 text-[15px] bg-white text-[#B91C1C] border border-[#FECACA]`,
   sSecondary: `${btn} h-9 px-3 text-[13px] bg-white text-[#111827] border border-[#D1D5DB]`,
@@ -84,7 +84,7 @@ const input = (bad?: boolean) =>
   `h-11 w-full rounded-lg bg-white px-3 text-[15px] text-[#111827] ${bad ? "border-[1.5px] border-[#DC2626]" : "border border-[#D1D5DB]"}`;
 const card = "flex flex-col gap-4 rounded-xl border border-[#E5E7EB] bg-white p-4 min-[900px]:p-5";
 const chip =
-  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
+  "h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]";
 const badge = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-[12px] font-bold";
 const STATUS: Record<MemberView["status"], string> = {
   ACTIVE: "bg-[#DCFCE7] text-[#15803D]",
@@ -113,7 +113,7 @@ function Switch({ on, onClick, label, title, hint }: { on: boolean; onClick: () 
         aria-checked={on}
         aria-label={label}
         onClick={onClick}
-        className={`relative mt-0.5 h-6 w-11 flex-none cursor-pointer rounded-full border-0 p-0 ${on ? "bg-[#639922]" : "bg-[#D1D5DB]"}`}
+        className={`relative mt-0.5 h-6 w-11 flex-none cursor-pointer rounded-full border-0 p-0 ${on ? "bg-[#54821C]" : "bg-[#D1D5DB]"}`}
       >
         <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[inset-inline-start] ${on ? "start-[23px]" : "start-[3px]"}`} />
       </button>
@@ -258,7 +258,7 @@ export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { l
                 aria-selected={tab === x.k}
                 onClick={() => pickTab(x.k)}
                 className={`flex h-11 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${
-                  tab === x.k ? "border-[#639922] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"
+                  tab === x.k ? "border-[#54821C] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"
                 }`}
               >
                 {x.label}
@@ -1166,7 +1166,7 @@ function RoleDialog({ t, f, errs, busy, setF, onClose, onSave }: { t: TeamDict; 
                   role="radio"
                   aria-checked={f.access[a] === l}
                   onClick={() => setF({ ...f, access: { ...f.access, [a]: l } })}
-                  className="h-9 min-w-16 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-2.5 text-[13px] font-medium text-[#374151] aria-checked:border-[#639922] aria-checked:bg-[#EAF3DE] aria-checked:font-bold aria-checked:text-[#27500A]"
+                  className="h-9 min-w-16 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-2.5 text-[13px] font-medium text-[#374151] aria-checked:border-[#54821C] aria-checked:bg-[#EAF3DE] aria-checked:font-bold aria-checked:text-[#27500A]"
                 >
                   {t.levels[l]}
                 </button>

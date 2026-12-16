@@ -48,9 +48,9 @@ type DialogState =
 
 const font = "[font-family:inherit]";
 const btn = `inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold ${font} disabled:cursor-not-allowed disabled:opacity-60`;
-const primary = `${btn} h-11 border-0 bg-[#639922] px-4 text-[15px] text-white`;
+const primary = `${btn} h-11 border-0 bg-[#54821C] px-4 text-[15px] text-white`;
 const secondary = `${btn} h-11 border border-[#D1D5DB] bg-white px-4 text-[15px] text-[#111827]`;
-const smallPrimary = `${btn} h-9 border-0 bg-[#639922] px-3 text-[13px] text-white`;
+const smallPrimary = `${btn} h-9 border-0 bg-[#54821C] px-3 text-[13px] text-white`;
 const smallSecondary = `${btn} h-9 border border-[#D1D5DB] bg-white px-3 text-[13px] text-[#111827]`;
 const iconBtn =
   "flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#D1D5DB] bg-white text-[#111827] aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
@@ -61,7 +61,7 @@ const help = "text-[13px] leading-[1.5] text-[#6B7280]";
 const card = "flex flex-col gap-[18px] rounded-xl border border-[#E5E7EB] bg-white p-4 min-[900px]:p-5";
 const h2 = "m-0 text-[18px] font-bold";
 const pill = "whitespace-nowrap rounded-full px-2 py-[3px] text-[12px] font-bold";
-const chip = `h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] ${font} aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]`;
+const chip = `h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] ${font} aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]`;
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -1088,7 +1088,7 @@ export function TrialPlansView({
             aria-selected={tab === key}
             onClick={() => setTab(key)}
             className={`h-11 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${font} ${
-              tab === key ? "border-[#639922] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"
+              tab === key ? "border-[#54821C] font-bold text-[#111827]" : "border-transparent font-medium text-[#4B5563]"
             }`}
           >
             {lbl}
@@ -1341,7 +1341,7 @@ function Switch({ on, label: text, onToggle }: { on: boolean; label: string; onT
       aria-checked={on}
       aria-label={text}
       onClick={onToggle}
-      className={`relative mt-0.5 h-6 w-11 flex-none cursor-pointer rounded-full border-0 p-0 ${on ? "bg-[#639922]" : "bg-[#D1D5DB]"}`}
+      className={`relative mt-0.5 h-6 w-11 flex-none cursor-pointer rounded-full border-0 p-0 ${on ? "bg-[#54821C]" : "bg-[#D1D5DB]"}`}
     >
       <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[inset-inline-start] duration-150 ${on ? "start-[23px]" : "start-[3px]"}`} />
     </button>

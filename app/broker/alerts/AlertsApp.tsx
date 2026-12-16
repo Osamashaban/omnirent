@@ -136,7 +136,7 @@ export function AlertsApp({ lang, initial, openId }: { lang: AlertLang; initial:
                 role="tab"
                 aria-selected={tab === k}
                 onClick={() => setTab(k)}
-                className={`h-11 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-b-[#639922] font-bold text-[#111827]" : "border-b-transparent font-medium text-[#4B5563]"}`}
+                className={`h-11 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-0.5 text-[15px] ${tab === k ? "border-b-[#54821C] font-bold text-[#111827]" : "border-b-transparent font-medium text-[#4B5563]"}`}
               >
                 {label}
               </button>
@@ -152,7 +152,7 @@ export function AlertsApp({ lang, initial, openId }: { lang: AlertLang; initial:
                     type="button"
                     aria-pressed={lv === l.k}
                     onClick={() => setLv(l.k)}
-                    className="h-9 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]"
+                    className="h-9 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]"
                   >
                     {l.label}
                   </button>
@@ -175,7 +175,7 @@ export function AlertsApp({ lang, initial, openId }: { lang: AlertLang; initial:
                     <li
                       key={a.id}
                       id={`alert-${a.id}`}
-                      className={`${card} border-s-4 ${a.level === "urgent" ? "border-s-[#DC2626]" : a.level === "important" ? "border-s-[#F59E0B]" : "border-s-[#3B82F6]"} ${focus === a.id ? "ring-2 ring-[#639922]" : ""}`}
+                      className={`${card} border-s-4 ${a.level === "urgent" ? "border-s-[#DC2626]" : a.level === "important" ? "border-s-[#F59E0B]" : "border-s-[#3B82F6]"} ${focus === a.id ? "ring-2 ring-[#54821C]" : ""}`}
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <LevelBadge level={a.level} label={lvLabel[a.level]} />

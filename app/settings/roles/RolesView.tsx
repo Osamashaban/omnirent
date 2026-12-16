@@ -262,8 +262,8 @@ function RoleEditor({
               return (
                 <label
                   key={m.id}
-                  className={`relative flex cursor-pointer items-start gap-3 rounded-[10px] p-3.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#639922]/40 ${
-                    on ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
+                  className={`relative flex cursor-pointer items-start gap-3 rounded-[10px] p-3.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#54821C]/40 ${
+                    on ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
                   }`}
                 >
                   <input
@@ -277,7 +277,7 @@ function RoleEditor({
                   <span
                     aria-hidden="true"
                     className={`flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md ${
-                      on ? "bg-[#639922] text-white" : "border-[1.5px] border-[#9CA3AF] bg-white"
+                      on ? "bg-[#54821C] text-white" : "border-[1.5px] border-[#9CA3AF] bg-white"
                     }`}
                   >
                     {on && <Check />}

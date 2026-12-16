@@ -176,7 +176,7 @@ function DuplicateDialog({ p, target, onClose }: { p: PropertyDict; target: Targ
                 checked={parts[k] && (k !== "rates" || parts.units)}
                 disabled={k === "rates" && !parts.units}
                 onChange={(e) => setParts((v) => ({ ...v, [k]: e.target.checked }))}
-                className="h-5 w-5 cursor-pointer accent-[#639922]"
+                className="h-5 w-5 cursor-pointer accent-[#54821C]"
               />
               {p.copyParts[k]}
             </label>
