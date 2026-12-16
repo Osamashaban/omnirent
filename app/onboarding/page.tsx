@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { ONBOARDING_DICTS } from "@/lib/onboarding-i18n";
 import { loadOnboarding } from "@/lib/onboarding-data";
@@ -30,7 +30,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const openId = typeof account === "string" && data.accounts.some((a) => a.id === account) ? account : null;
   return (
     <AppShell {...shell}>
-      <OnboardingView lang={lang} initial={data} openId={openId} />
+      <OnboardingView lang={lang} initial={data} openId={openId} canAct={canAct(me.actKeys, "onboarding")} canPay={canAct(me.actKeys, "payments")} />
     </AppShell>
   );
 }

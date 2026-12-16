@@ -94,7 +94,7 @@ export function BookingChip({
 }
 
 const field =
-  "h-11 w-full cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] font-medium text-[#111827] outline-none focus:border-[#639922] disabled:cursor-not-allowed disabled:opacity-60";
+  "h-11 w-full cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] font-medium text-[#111827] outline-none focus:border-[#54821C] disabled:cursor-not-allowed disabled:opacity-60";
 
 // The booking's details and the apartment it's assigned to.
 export function BookingDetails({
@@ -236,7 +236,7 @@ export function BookingDetails({
                   <button
                     type="button"
                     onClick={onChangeDates}
-                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border-0 bg-[#639922] px-4 text-[14px] font-semibold text-white hover:bg-[#4E8F20]"
+                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border-0 bg-[#54821C] px-4 text-[14px] font-semibold text-white hover:bg-[#466D17]"
                   >
                     <Calendar />
                     {t.v90.changeDates}
@@ -300,7 +300,7 @@ export function BookingDetails({
                         onClick={() => !current && onMove(a.apt)}
                         className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-start ${
                           current
-                            ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]"
+                            ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]"
                             : taken
                               ? "cursor-not-allowed border border-[#E5E7EB] bg-[#F9FAFB] text-[#9CA3AF]"
                               : "cursor-pointer border border-[#D1D5DB] bg-white text-[#111827]"
@@ -309,7 +309,7 @@ export function BookingDetails({
                         <span
                           aria-hidden="true"
                           className={`h-[18px] w-[18px] flex-none rounded-full ${
-                            current ? "border-[5px] border-[#639922]" : taken ? "border-[1.5px] border-[#D1D5DB]" : "border-[1.5px] border-[#9CA3AF]"
+                            current ? "border-[5px] border-[#54821C]" : taken ? "border-[1.5px] border-[#D1D5DB]" : "border-[1.5px] border-[#9CA3AF]"
                           }`}
                         />
                         <span className="flex-1 text-[14px] font-semibold">{t.apartment(a.apt)}</span>
@@ -444,7 +444,7 @@ export function DatesDialog({
             type="button"
             disabled={busy}
             onClick={save}
-            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#639922] px-[18px] text-[15px] font-semibold text-white hover:bg-[#4E8F20] disabled:opacity-70"
+            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#54821C] px-[18px] text-[15px] font-semibold text-white hover:bg-[#466D17] disabled:opacity-70"
           >
             {v.rdSave}
           </button>

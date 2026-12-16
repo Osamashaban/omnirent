@@ -19,6 +19,7 @@ import { altInfo, datesText, download, nightsCount, payLabel, unitLabel } from "
 import { BookingDetail } from "./BookingDetail";
 import { RequestPanel, hoursTo } from "./RequestPanel";
 import { DeclineDialog, NewBookingPanel, OfferDialog, type NewPreset } from "./BookingDialogs";
+import { attentionOf } from "./BookingStage";
 
 export type Dlg =
   | { k: "new"; guestId?: string; preset?: NewPreset }
@@ -187,7 +188,7 @@ export function BookingsApp({ lang, data: initial }: { lang: Lang; data: Booking
                   }}
                   className={`flex flex-none cursor-pointer items-center whitespace-nowrap max-[899px]:h-[34px] max-[899px]:gap-1.5 max-[899px]:rounded-full max-[899px]:px-3 max-[899px]:text-[13px] max-[899px]:font-semibold min-[900px]:h-[46px] min-[900px]:gap-2 min-[900px]:border-0 min-[900px]:border-b-2 min-[900px]:bg-transparent min-[900px]:px-0.5 min-[900px]:text-[15px] ${
                     on
-                      ? "max-[899px]:border-0 max-[899px]:bg-[#27500A] max-[899px]:text-white min-[900px]:border-[#639922] min-[900px]:font-bold min-[900px]:text-[#27500A]"
+                      ? "max-[899px]:border-0 max-[899px]:bg-[#27500A] max-[899px]:text-white min-[900px]:border-[#54821C] min-[900px]:font-bold min-[900px]:text-[#27500A]"
                       : "max-[899px]:border max-[899px]:border-[#D1D5DB] max-[899px]:bg-white max-[899px]:text-[#374151] min-[900px]:border-transparent min-[900px]:font-medium min-[900px]:text-[#4B5563]"
                   }`}
                 >
@@ -402,9 +403,10 @@ function BookingTable({ ctx, rows, openId, onOpen }: { ctx: BookingsCtx; rows: B
                 </td>
                 <td className={td}>
                   <div className="flex flex-col items-start gap-1">
-                    <Pill tone={b.status}>{t.st[b.status]}</Pill>
+                    <Pill tone={b.status}>{b.life === "in" || b.life === "out" || b.life === "noshow" ? t.v106.st[b.life] : t.st[b.status]}</Pill>
                     {b.changed && <Pill tone="changed">{t.changed}</Pill>}
                     {over.has(b.id) && <Pill tone="over">{t.doubleBooked}</Pill>}
+                    {!over.has(b.id) && attentionOf(ctx, b).length > 0 && <Pill tone="over">{t.v106.needsAttention}</Pill>}
                   </div>
                 </td>
                 <td className={td}>
@@ -448,10 +450,11 @@ function BookingCards({ ctx, rows, onOpen }: { ctx: BookingsCtx; rows: BookingVi
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <Pill tone={b.status}>{t.st[b.status]}</Pill>
+              <Pill tone={b.status}>{b.life === "in" || b.life === "out" || b.life === "noshow" ? t.v106.st[b.life] : t.st[b.status]}</Pill>
               {b.payState !== "none" && <Pill tone={b.payState}>{payLabel(t, b)}</Pill>}
               {b.changed && <Pill tone="changed">{t.changed}</Pill>}
               {over.has(b.id) && <Pill tone="over">{t.doubleBooked}</Pill>}
+                    {!over.has(b.id) && attentionOf(ctx, b).length > 0 && <Pill tone="over">{t.v106.needsAttention}</Pill>}
               {b.guestRequest && <Pill tone="request">{t.ph.guestRequestTag}</Pill>}
             </div>
           </button>

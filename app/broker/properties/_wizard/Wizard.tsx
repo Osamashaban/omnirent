@@ -19,6 +19,7 @@ import { StepPolicies } from "./StepPolicies";
 import { StepTaxes } from "./StepTaxes";
 import { StepContent } from "./StepContent";
 import { StepReview } from "./StepReview";
+import { openChecks, reviewChecks } from "@/lib/review-checks";
 import type { StepProps, WizardOptions } from "./types";
 import { PublishDialog } from "../Publish";
 
@@ -32,6 +33,8 @@ type Props = {
   ratesSaved: boolean;
   // Channex is set up on this server, so "Save and publish" works.
   canPublish: boolean;
+  // Design v106: review checks the broker already accepted.
+  reviewOk?: string[];
 };
 
 // The 8-step Add property wizard. "Next" checks the step, saves the whole
@@ -39,10 +42,11 @@ type Props = {
 // "Save as draft" saves without checking (only a nickname is needed). The
 // last step's "Save and publish" saves, then sends the property to Channex
 // and shows the progress.
-export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: initialDone, startStep, ratesSaved: initialRatesSaved, canPublish }: Props) {
+export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: initialDone, startStep, ratesSaved: initialRatesSaved, canPublish, reviewOk: initialOk = [] }: Props) {
   const p = PROPERTY_DICTS[lang];
   const router = useRouter();
   const [form, setForm] = useState(initialForm);
+  const [reviewOk, setReviewOk] = useState<string[]>(initialOk);
   const [id, setId] = useState(initialId);
   const [step, setStep] = useState(startStep);
   const [stepsDone, setStepsDone] = useState(initialDone);
@@ -142,6 +146,11 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
 
   // Saves like "Next", then starts the publish and shows its progress.
   const publish = async () => {
+    if (openChecks(reviewChecks(form), reviewOk).length) {
+      setNotice(p.rv.checkFirst);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     const e = checkStep(step, form, ctx);
     if (Object.keys(e).length) {
       setErrors(e);
@@ -163,10 +172,10 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
       setId(saved.id);
       setStepsDone(saved.stepsDone);
       setSaved(true);
-      const res = await publishProperty(saved.id);
+      const res = await publishProperty(saved.id, reviewOk);
       if (res.ok) return setPublishing(saved.id);
       if (res.error === "signedOut") return router.push("/broker/login");
-      setNotice(res.error === "incomplete" ? p.publishIncomplete : res.error === "busy" ? p.publishBusy : p.saveFailed);
+      setNotice(res.error === "incomplete" ? p.publishIncomplete : res.error === "checks" ? p.rv.checkFirst : res.error === "busy" ? p.publishBusy : p.saveFailed);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setNotice(p.saveFailed);
@@ -214,7 +223,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
           <span className="text-[#4B5563]">{p.stepOf(step)}</span>
         </div>
         <span className="block h-1.5 overflow-hidden rounded-full bg-[#E5E7EB]">
-          <span className="block h-full rounded-full bg-[#639922]" style={{ width: `${(step / STEP_COUNT) * 100}%` }} />
+          <span className="block h-full rounded-full bg-[#54821C]" style={{ width: `${(step / STEP_COUNT) * 100}%` }} />
         </span>
       </div>
 
@@ -238,9 +247,9 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
                     <span
                       className={`flex h-7 w-7 flex-none items-center justify-center rounded-full text-[13px] font-semibold ${
                         done
-                          ? "bg-[#639922] text-white"
+                          ? "bg-[#54821C] text-white"
                           : current
-                            ? "border-2 border-[#639922] bg-[#EAF3DE] text-[#27500A]"
+                            ? "border-2 border-[#54821C] bg-[#EAF3DE] text-[#27500A]"
                             : "border-[1.5px] border-[#D1D5DB] text-[#6B7280]"
                       }`}
                     >
@@ -272,7 +281,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
           {step === 5 && <StepPolicies {...stepProps} />}
           {step === 6 && <StepTaxes {...stepProps} />}
           {step === 7 && <StepContent {...stepProps} />}
-          {step === 8 && <StepReview {...stepProps} ctx={ctx} />}
+          {step === 8 && <StepReview {...stepProps} ctx={ctx} reviewOk={reviewOk} setReviewOk={setReviewOk} />}
 
           {step === STEP_COUNT && !canPublish && <p className="m-0 text-[13px] text-[#4B5563]">{p.publishLater}</p>}
 

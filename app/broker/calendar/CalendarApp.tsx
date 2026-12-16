@@ -9,6 +9,9 @@ import { moveToApartment } from "@/app/actions/bookings";
 import { clashWith, plusDays, segmentsOf, type Slot } from "@/lib/booking-rules";
 import type { CalBooking, CalendarData, CalTypeView } from "@/lib/calendar-data";
 import { CALENDAR_DICTS, type CalendarDict } from "@/lib/calendar-i18n";
+import { SYNC_DICTS, saveLabel, savedMessage } from "@/lib/sync-status";
+
+export type CalendarChannels = { live: boolean; sent: string[]; failed: string[] };
 import type { Lang } from "@/lib/i18n";
 import {
   GRID_SPAN,
@@ -65,13 +68,18 @@ function Grip() {
 
 const btn =
   "inline-flex h-10 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50";
-const primary = `${btn} border-0 bg-[#639922] text-white shadow-[0_4px_16px_rgba(99,153,34,0.30)] hover:bg-[#4E8F20]`;
+const primary = `${btn} border-0 bg-[#54821C] text-white shadow-[0_4px_16px_rgba(84,130,28,0.30)] hover:bg-[#466D17]`;
 const secondary = `${btn} border border-[#D1D5DB] bg-white text-[#111827] hover:bg-[#F9FAFB]`;
 const square =
   "flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D1D5DB] bg-white text-[#111827] disabled:cursor-not-allowed disabled:opacity-40";
 
-export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: CalendarData; focus?: string | null }) {
-  const t = CALENDAR_DICTS[lang];
+export function CalendarApp({ lang, data, focus = null, channels = null }: { lang: Lang; data: CalendarData; focus?: string | null; channels?: CalendarChannels | null }) {
+  // Design v106: "Save" before go-live, "Save and send to channels" after,
+  // and the message names only the channels that receive the update.
+  const live = Boolean(channels?.live && channels.sent.length + channels.failed.length > 0);
+  const st = SYNC_DICTS[lang];
+  const t: CalendarDict = useMemo(() => ({ ...CALENDAR_DICTS[lang], save: saveLabel(live, st) }), [lang, live, st]);
+  const sentLine = " " + savedMessage({ live, sent: channels?.sent ?? [], failed: channels?.failed ?? [], lang }, st);
   const router = useRouter();
   const [, startTransition] = useTransition();
   const { today, properties, types } = data;
@@ -415,7 +423,7 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
     }
     closeAll();
     if (action === "edit") {
-      say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedFull(t.nights(r.skipped)) : ""), false, r.changeId);
+      say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedFull(t.nights(r.skipped)) : "") + sentLine, false, r.changeId);
     } else if (action === "block") {
       say(t.blockedToast(t.nights(r.done), t.reasons[reason ?? "other"]));
     } else {
@@ -635,7 +643,7 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
               onChange={(e) => setQ(e.target.value)}
               aria-label={t.searchProperties}
               placeholder={t.searchProperties}
-              className="h-10 w-full rounded-lg border border-[#D1D5DB] bg-white ps-10 pe-3 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922]"
+              className="h-10 w-full rounded-lg border border-[#D1D5DB] bg-white ps-10 pe-3 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C]"
             />
           </label>
         )}
@@ -691,7 +699,7 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
                       <span className={`text-[11px] font-semibold ${d === today ? "text-[#3B6D11]" : "text-[#6B7280]"}`}>{t.weekdayShort[w]}</span>
                       <span
                         className={`flex h-7 w-7 items-center justify-center rounded-full text-[15px] font-bold ${
-                          d === today ? "bg-[#639922] text-white" : "text-[#111827]"
+                          d === today ? "bg-[#54821C] text-white" : "text-[#111827]"
                         }`}
                       >
                         {Number(d.slice(8, 10))}
@@ -785,7 +793,7 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
                                     }}
                                     style={{ background: inSel ? "#DCFCE7" : look.background ?? (w === 5 || w === 6 ? "#FAFAF9" : "#FFFFFF") }}
                                     className={`relative flex h-[54px] min-w-0 flex-[0_0_62px] cursor-cell flex-col items-center justify-center gap-0.5 overflow-hidden border-s border-[#F3F4F6] outline-none focus-visible:shadow-[inset_0_0_0_2px_#3B6D11] ${
-                                      inSel ? "shadow-[inset_0_0_0_2px_#639922]" : ""
+                                      inSel ? "shadow-[inset_0_0_0_2px_#54821C]" : ""
                                     }`}
                                   >
                                     <Corners cta={n.cta} ctd={n.ctd} />
@@ -901,14 +909,14 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
                     style={{ background: inSel ? "#DCFCE7" : past ? "#F9FAFB" : look.background ?? "#FFFFFF" }}
                     className={`relative flex min-h-24 flex-col gap-1 border-s border-t border-[#F3F4F6] p-2 outline-none focus-visible:shadow-[inset_0_0_0_2px_#3B6D11] ${
                       past ? "" : "cursor-cell"
-                    } ${inSel ? "shadow-[inset_0_0_0_2px_#639922]" : ""}`}
+                    } ${inSel ? "shadow-[inset_0_0_0_2px_#54821C]" : ""}`}
                   >
                     {!past && <Corners cta={n.cta} ctd={n.ctd} size={12} />}
                     {!past && notes[overrideKey(mType.id, d)] && <NoteDot />}
                     <div className="flex items-center justify-between">
                       <span
                         className={`flex h-[26px] w-[26px] items-center justify-center rounded-full text-[14px] font-bold ${
-                          d === today ? "bg-[#639922] text-white" : "text-[#111827]"
+                          d === today ? "bg-[#54821C] text-white" : "text-[#111827]"
                         }`}
                       >
                         {Number(d.slice(8, 10))}
@@ -1051,7 +1059,7 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
             const r = await send({ action: "bulk", ...input });
             if (!r.ok) return errorText(r);
             setBulk(false);
-            say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedBooked(t.nights(r.skipped)) : ""), false, r.changeId);
+            say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedBooked(t.nights(r.skipped)) : "") + sentLine, false, r.changeId);
             refresh();
             return null;
           }}
@@ -1334,7 +1342,7 @@ function PhoneCalendar({
                   aria-pressed={on}
                   style={look.background && !on ? { background: look.background } : undefined}
                   className={`relative flex min-h-14 cursor-pointer items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-start ${
-                    on ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
+                    on ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
                   }`}
                 >
                   <Corners cta={n.cta} ctd={n.ctd} />
@@ -1407,7 +1415,7 @@ function PhoneCalendar({
                     aria-label={`${t.day(d)} · ${money(n.price, mType)}`}
                     style={{ background: on ? "#DCFCE7" : look.background ?? "#FFFFFF" }}
                     className={`relative flex min-h-[58px] cursor-pointer flex-col items-start gap-0.5 overflow-hidden rounded-lg p-1 text-start ${
-                      on || d === today ? "shadow-[inset_0_0_0_2px_#639922]" : "border border-[#E5E7EB]"
+                      on || d === today ? "shadow-[inset_0_0_0_2px_#54821C]" : "border border-[#E5E7EB]"
                     }`}
                   >
                     <Corners cta={n.cta} ctd={n.ctd} size={8} />

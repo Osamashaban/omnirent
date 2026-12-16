@@ -203,6 +203,34 @@ export function aptStatus<T extends Slot>(
   });
 }
 
+// ---------------------------------------------------------------------------
+// Are the nights free? A unit is taken when every identical apartment is
+// busy, and also when a linked unit is: the whole apartment closes its rooms
+// and each room closes the whole apartment.
+
+export type Clash = { code: string; guest: string; from: string; to: string; linked: boolean };
+
+export function findClash(
+  range: { arrival: string; departure: string },
+  unit: { id: string; count: number; propertyId: string; link: "whole" | "room" | null },
+  bookings: (Slot & { guest: string; code: string })[],
+): Clash | null {
+  if (!(range.departure > range.arrival)) return null;
+  const own = aptStatus(bookings, unit.id, unit.count, range);
+  if (own.every((a) => a.busy)) {
+    const b = own[0].busy!;
+    return { code: b.code, guest: b.guest, from: b.arrival, to: b.departure, linked: false };
+  }
+  if (unit.link) {
+    for (const b of bookings) {
+      if (b.cancelled || !b.unitTypeId || b.unitTypeId === unit.id) continue;
+      if (b.propertyId !== unit.propertyId || !b.link || b.link === unit.link) continue;
+      if (segmentsOf(b).some((s) => overlaps(s, range))) return { code: b.code, guest: b.guest, from: b.arrival, to: b.departure, linked: true };
+    }
+  }
+  return null;
+}
+
 export function firstFreeApt(list: Slot[], unitTypeId: string, count: number, range: { arrival: string; departure: string }, excludeId?: string): number | null {
   return aptStatus(list, unitTypeId, count, range, excludeId).find((a) => !a.busy)?.apt ?? null;
 }
@@ -295,12 +323,16 @@ export type DirectInput = {
   guestPhone: string;
   rate: number | null; // empty = the calendar price
   deposit: number;
+  // Design v106: save despite a clash ("Save anyway"), with the reason.
+  override?: boolean;
+  overrideReason?: string;
 };
 
 export type DirectError =
   | { field: "u"; code: "noUnit" }
   | { field: "dates"; code: "badDates" | "past" }
-  | { field: "dates"; code: "taken"; guest: string; from: string; to: string }
+  | { field: "dates"; code: "taken"; guest: string; from: string; to: string; ref?: string; linked?: boolean }
+  | { field: "reason"; code: "noReason" }
   | { field: "adults"; code: "noGuests" }
   | { field: "adults"; code: "tooMany"; max: number }
   | { field: "gid"; code: "noGuest" }
@@ -313,8 +345,8 @@ export function checkDirect(
   f: DirectInput,
   ctx: {
     today: string;
-    unit: { id: string; count: number; maxGuests: number } | null;
-    bookings: (Slot & { guest: string })[];
+    unit: { id: string; count: number; maxGuests: number; propertyId?: string; link?: "whole" | "room" | null } | null;
+    bookings: (Slot & { guest: string; code?: string })[];
     total: number;
   },
 ): DirectError[] {
@@ -323,11 +355,15 @@ export function checkDirect(
   if (!isIso(f.arrival) || !isIso(f.departure) || f.departure <= f.arrival) e.push({ field: "dates", code: "badDates" });
   else if (f.arrival < ctx.today) e.push({ field: "dates", code: "past" });
   else if (ctx.unit) {
-    const status = aptStatus(ctx.bookings, ctx.unit.id, ctx.unit.count, f);
-    if (status.every((a) => a.busy)) {
-      const c = status[0].busy!;
-      e.push({ field: "dates", code: "taken", guest: c.guest, from: c.arrival, to: c.departure });
-    }
+    // Design v106: linked units count too (the whole apartment closes its
+    // rooms, and each room closes the whole apartment).
+    const c = findClash(
+      f,
+      { id: ctx.unit.id, count: ctx.unit.count, propertyId: ctx.unit.propertyId ?? "", link: ctx.unit.link ?? null },
+      ctx.bookings.map((b) => ({ ...b, code: b.code ?? "" })),
+    );
+    if (c && !f.override) e.push({ field: "dates", code: "taken", guest: c.guest, from: c.from, to: c.to, ref: c.code, linked: c.linked });
+    else if (c && !(f.overrideReason ?? "").trim()) e.push({ field: "reason", code: "noReason" });
   }
   if (!(f.adults >= 1)) e.push({ field: "adults", code: "noGuests" });
   else if (ctx.unit && f.adults + Math.max(0, f.children) > ctx.unit.maxGuests) e.push({ field: "adults", code: "tooMany", max: ctx.unit.maxGuests });

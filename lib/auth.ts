@@ -48,6 +48,10 @@ export type CurrentUser = {
   roleId: string;
   roleName: string;
   moduleKeys: string[];
+  // Modules this role may act in, not only view (design v106).
+  actKeys: string[];
+  // Module key -> "view" or "act".
+  levels: Record<string, "view" | "act">;
 };
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
@@ -68,6 +72,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     roleId: user.roleId,
     roleName: user.role.name,
     moduleKeys: user.role.modules.map((grant) => grant.module.key),
+    actKeys: user.role.modules.filter((grant) => grant.level !== "view").map((grant) => grant.module.key),
+    levels: Object.fromEntries(user.role.modules.map((grant) => [grant.module.key, grant.level === "view" ? "view" : "act"])),
   };
 }
 

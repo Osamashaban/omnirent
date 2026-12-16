@@ -8,6 +8,7 @@ import { scopeCalendar } from "@/lib/team-scope";
 import { NoAccessPage } from "@/components/broker/NoAccess";
 import { BrokerMenuBar } from "@/components/broker/BrokerShell";
 import { CalendarApp } from "./CalendarApp";
+import { loadSyncBoard } from "@/lib/sync-status-data";
 
 export const metadata: Metadata = { title: "Omnirent · Calendar" };
 
@@ -24,10 +25,15 @@ export default async function BrokerCalendarPage({ searchParams }: { searchParam
   // "In Calendar" on a booking opens the Calendar on that booking.
   const booking = (await searchParams).booking;
   const focus = typeof booking === "string" ? booking : null;
+  // Which channels a calendar save reaches now (design v106).
+  const board = await loadSyncBoard(current.broker.id);
+  const props = Object.values(board.properties);
+  const sent = [...new Set(props.flatMap((x) => x.live))];
+  const failed = [...new Set(props.filter((x) => x.state === "error" && x.platform).map((x) => x.platform!))].filter((n) => !sent.includes(n));
   return (
     <>
       <BrokerMenuBar current={current} lang={lang} p={PROPERTY_DICTS[lang]} title={t.calendar} section="calendar" />
-      <CalendarApp key={focus ?? ""} lang={lang} data={data} focus={focus} />
+      <CalendarApp key={focus ?? ""} lang={lang} data={data} focus={focus} channels={{ live: board.live, sent, failed }} />
     </>
   );
 }

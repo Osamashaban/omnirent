@@ -217,7 +217,7 @@ export async function loadCalendar(brokerId: string, lang: Lang): Promise<Calend
       code: r.code,
       platform: r.platform,
       platformName,
-      color: r.platform === DIRECT ? "#639922" : (p?.color ?? "#6B7280"),
+      color: r.platform === DIRECT ? "#54821C" : (p?.color ?? "#6B7280"),
       ini: r.platform === DIRECT ? directName.charAt(0) : p ? initials(p.name) : "?",
       guests: r.adults + r.children,
       total: Number(r.total),

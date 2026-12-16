@@ -31,9 +31,9 @@ import { ErrorAlert, Segmented, chipClass, num, triOptions } from "./parts";
 export type BulkInput = { typeIds: string[]; from: string; to: string; spec: EditSpec; confirm: boolean };
 
 const field =
-  "h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25";
+  "h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25";
 const primary =
-  "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-[#639922] px-[18px] text-[15px] font-semibold text-white shadow-[0_4px_16px_rgba(99,153,34,0.30)] hover:bg-[#4E8F20] disabled:cursor-not-allowed disabled:opacity-70";
+  "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-[#54821C] px-[18px] text-[15px] font-semibold text-white shadow-[0_4px_16px_rgba(84,130,28,0.30)] hover:bg-[#466D17] disabled:cursor-not-allowed disabled:opacity-70";
 const secondary =
   "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#D1D5DB] bg-white px-[18px] text-[15px] font-semibold text-[#111827] hover:bg-[#F9FAFB]";
 const card = "flex flex-col gap-3 max-[899px]:rounded-xl max-[899px]:bg-white max-[899px]:p-3.5";
@@ -250,7 +250,7 @@ export function BulkEdit({
                           >
                             <span
                               className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-[12px] font-bold text-white ${
-                                checked ? "border-[1.5px] border-[#639922] bg-[#639922]" : "border-[1.5px] border-[#9CA3AF] bg-white"
+                                checked ? "border-[1.5px] border-[#54821C] bg-[#54821C]" : "border-[1.5px] border-[#9CA3AF] bg-white"
                               }`}
                             >
                               {checked ? "✓" : ""}
@@ -438,7 +438,7 @@ export function BulkEdit({
                   type="checkbox"
                   checked={state.confirm}
                   onChange={(e) => update({ confirm: e.target.checked })}
-                  className="h-[18px] w-[18px] accent-[#639922]"
+                  className="h-[18px] w-[18px] accent-[#54821C]"
                 />
                 {t.confirmChange(t.nights(preview.nights))}
               </label>

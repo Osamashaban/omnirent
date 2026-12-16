@@ -11,11 +11,11 @@ import { Close, Search } from "./booking-icons";
 const btnBase =
   "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold no-underline disabled:cursor-not-allowed disabled:opacity-60";
 export const bbtn = {
-  primary: `${btnBase} h-11 px-4 text-[15px] bg-[#639922] text-white border-0`,
+  primary: `${btnBase} h-11 px-4 text-[15px] bg-[#54821C] text-white border-0`,
   secondary: `${btnBase} h-11 px-4 text-[15px] bg-white text-[#111827] border border-[#D1D5DB]`,
   dangerSolid: `${btnBase} h-11 px-4 text-[15px] bg-[#DC2626] text-white border-0`,
   dangerOutline: `${btnBase} h-11 px-4 text-[15px] bg-white text-[#B91C1C] border border-[#FECACA]`,
-  sPrimary: `${btnBase} h-9 px-3 text-[13px] bg-[#639922] text-white border-0`,
+  sPrimary: `${btnBase} h-9 px-3 text-[13px] bg-[#54821C] text-white border-0`,
   sSecondary: `${btnBase} h-9 px-3 text-[13px] bg-white text-[#111827] border border-[#D1D5DB]`,
   sWhatsapp: `${btnBase} h-9 px-3 text-[13px] bg-white text-[#15803D] border border-[#BBF7D0]`,
   sDanger: `${btnBase} h-9 px-3 text-[13px] bg-white text-[#B91C1C] border border-[#FECACA]`,

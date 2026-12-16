@@ -207,7 +207,7 @@ export async function loadSettings(
     prisma.brokerRole.findMany({ where: { brokerId }, orderBy: { createdAt: "asc" } }),
     prisma.property.findMany({ where: { brokerId, archivedAt: null }, select: { id: true, nickname: true }, orderBy: { createdAt: "asc" } }),
     canTeam ? prisma.brokerTeamLog.findMany({ where: { brokerId }, orderBy: { createdAt: "desc" }, take: 5 }) : Promise.resolve([]),
-    canBill ? prisma.brokerPayment.findMany({ where: { brokerId }, orderBy: { paidOn: "desc" } }) : Promise.resolve([]),
+    canBill ? prisma.brokerPayment.findMany({ where: { brokerId, voidedAt: null }, orderBy: { paidOn: "desc" } }) : Promise.resolve([]),
     prisma.brokerToken.findMany({ where: { type: "INVITE", usedAt: null, brokerUser: { brokerId, status: "INVITED" } }, select: { brokerUserId: true, expiresAt: true } }),
     getSiteSettings(),
   ]);
@@ -712,7 +712,7 @@ export async function signOutOtherDevices(actor: Actor, currentTokenHash: string
 
 export async function receiptFor(brokerId: string, paymentId: string, lang: TeamLang) {
   const t: TeamDict = TEAM_DICTS[lang];
-  const p = await prisma.brokerPayment.findFirst({ where: { id: paymentId, brokerId }, include: { broker: { select: { companyName: true } } } });
+  const p = await prisma.brokerPayment.findFirst({ where: { id: paymentId, brokerId, voidedAt: null }, include: { broker: { select: { companyName: true } } } });
   if (!p) return null;
   const site = await getSiteSettings();
   const plan = site.plans.find((x) => x.id === p.planId);

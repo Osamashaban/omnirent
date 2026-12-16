@@ -28,7 +28,7 @@ export function CheckBox({ checked, onChange, children, role = "checkbox" }: { c
       <span
         aria-hidden="true"
         className={`flex h-5 w-5 flex-none items-center justify-center rounded-[5px] text-[12px] font-bold text-white ${
-          checked ? "border-[1.5px] border-[#639922] bg-[#639922]" : "border-[1.5px] border-[#9CA3AF] bg-white"
+          checked ? "border-[1.5px] border-[#54821C] bg-[#54821C]" : "border-[1.5px] border-[#9CA3AF] bg-white"
         }`}
       >
         {checked ? "✓" : ""}

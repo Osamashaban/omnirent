@@ -194,7 +194,7 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
                   aria-checked={on}
                   onClick={() => pick(c.iso2)}
                   className={`flex w-full cursor-pointer items-center gap-3 rounded-[10px] p-3.5 text-start text-[#111827] ${
-                    on ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB]"
+                    on ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB]"
                   }`}
                 >
                   <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[#EAF3DE] text-[#3B6D11]">
@@ -257,7 +257,7 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
                     aria-checked={filter === k}
                     onClick={() => setFilter(k)}
                     className={`h-8 cursor-pointer rounded-full px-3 text-[13px] font-semibold ${
-                      filter === k ? "border-[1.5px] border-[#639922] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
+                      filter === k ? "border-[1.5px] border-[#54821C] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
                     }`}
                   >
                     {label}
@@ -342,7 +342,7 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
                 aria-checked={on}
                 onClick={() => pick(c.iso2)}
                 className={`inline-flex h-9 flex-none cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold ${
-                  on ? "border-[1.5px] border-[#639922] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
+                  on ? "border-[1.5px] border-[#54821C] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
                 }`}
               >
                 {name(c)}
@@ -368,7 +368,7 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
             type="button"
             aria-label={t.addCity}
             onClick={addCity}
-            className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#639922] text-white"
+            className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white"
           >
             <Plus />
           </button>
@@ -609,7 +609,7 @@ function Field({
 function VisibleSwitch({ label, help, defaultChecked }: { label: string; help: string; defaultChecked: boolean }) {
   return (
     <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-[#E5E7EB] p-3.5">
-      <input type="checkbox" name="visible" defaultChecked={defaultChecked} className="m-0 h-5 w-5 flex-none accent-[#639922]" />
+      <input type="checkbox" name="visible" defaultChecked={defaultChecked} className="m-0 h-5 w-5 flex-none accent-[#54821C]" />
       <span className="flex flex-col gap-0.5">
         <span className="text-[15px] font-semibold">{label}</span>
         <span className="text-[13px] leading-[1.5] text-[#6B7280]">{help}</span>

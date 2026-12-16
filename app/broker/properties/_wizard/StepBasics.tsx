@@ -32,7 +32,7 @@ export function StepBasics({ form, update, errors, p, lang, options, ratesSaved 
               aria-labelledby="typeId-label typeId"
               onClick={() => setPicker((v) => !v)}
               className={`flex h-[50px] w-full cursor-pointer items-center gap-2.5 rounded-lg bg-white px-3.5 text-start ${
-                picker ? "border-[1.5px] border-[#639922]" : errors.typeId ? "border-[1.5px] border-[#DC2626]" : "border border-[#D1D5DB]"
+                picker ? "border-[1.5px] border-[#54821C]" : errors.typeId ? "border-[1.5px] border-[#DC2626]" : "border border-[#D1D5DB]"
               }`}
             >
               <Home size={18} className="text-[#3B6D11]" />
@@ -178,7 +178,7 @@ function TypeList({
           onChange={(e) => setQ(e.target.value)}
           placeholder={p.typeSearch}
           aria-label={p.typeSearch}
-          className="h-11 w-full rounded-lg border-[1.5px] border-[#639922] bg-white pe-3 ps-10 text-[14px] outline-none"
+          className="h-11 w-full rounded-lg border-[1.5px] border-[#54821C] bg-white pe-3 ps-10 text-[14px] outline-none"
         />
       </label>
       <div role="listbox" aria-label={p.apartmentsGroup} className="mt-2 flex max-h-[420px] flex-col overflow-y-auto">

@@ -322,7 +322,8 @@ test("only roles with the module can open or save the page", () => {
   const page = read("app/settings/trial-plans/page.tsx");
   assert.match(page, /canAccess\(me\.moduleKeys, "trial_plans"\)/);
   const action = read("app/actions/trial-plans.ts");
-  assert.match(action, /canAccess\(me\.moduleKeys, "trial_plans"\)/);
+  // Design v106: saving needs "view and act".
+  assert.match(action, /canAct\(me\.actKeys, "trial_plans"\)/);
   assert.match(action, /checkForm\(form\)/);
   assert.match(action, /validate\(form/);
   const shell = read("components/ops/AppShell.tsx");

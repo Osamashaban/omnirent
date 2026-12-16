@@ -8,6 +8,8 @@ import { getSiteSettings } from "./site-settings";
 import { calendarToday } from "./calendar-data";
 import { setupSnapshot, type SetupSnapshot } from "./home-data";
 import { ONBOARDING_DICTS, type OnboardingLang } from "./onboarding-i18n";
+import { writeOpsLog, readOpsLog, type OpsLogRow } from "./ops-log";
+import { TEMPLATES, sendTemplate } from "./whatsapp";
 import {
   addDays,
   extendedTrialEnd,
@@ -16,7 +18,10 @@ import {
   noteText,
   onPage,
   paidPeriod,
+  replayPayments,
   toCents,
+  expectedFor,
+  egp,
   type Account,
   type Checkin,
   type NoteData,
@@ -39,7 +44,19 @@ const onTrial = { trialEndsAt: { not: null }, status: "ACTIVE" } as const;
 
 export type Owner = { id: string; name: string };
 export type NoteView = { d: string; t: string };
-export type AccountView = Account & { plan: string; notes: NoteView[]; noteCount: number };
+export type PaymentView = {
+  id: string;
+  amount: string;
+  months: number;
+  units: number;
+  plan: string;
+  ref: string;
+  why: string;
+  voided: boolean;
+  voidReason: string;
+  until: string;
+};
+export type AccountView = Account & { plan: string; notes: NoteView[]; noteCount: number; payments: PaymentView[] };
 
 export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
   const site = await getSiteSettings();
@@ -54,6 +71,7 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
       mainCity: true,
       users: { orderBy: { createdAt: "asc" }, take: 1 },
       onboardingNotes: { orderBy: { createdAt: "asc" } },
+      payments: { orderBy: { createdAt: "desc" } },
     },
   });
 
@@ -95,6 +113,18 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
       plan: b.planId && PLANS.some((p) => p.id === b.planId) ? b.planId : hostel ? site.hostelTrialPlan : site.trialPlan,
       notes: b.onboardingNotes.map((n) => ({ d: iso(n.createdAt), t: noteText(n.data as NoteData, lang, planName) })),
       noteCount: b.onboardingNotes.length,
+      payments: b.payments.map((p) => ({
+        id: p.id,
+        amount: egp(p.amountCents / 100, lang),
+        months: p.months,
+        units: p.units,
+        plan: planName(p.planId),
+        ref: p.reference,
+        why: p.diffReason,
+        voided: !!p.voidedAt,
+        voidReason: p.voidReason,
+        until: iso(p.activeUntil),
+      })),
     };
     if (onPage(a, info(a, today, t))) accounts.push(a);
   }
@@ -114,7 +144,15 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
     }
   }
 
-  return { today, accounts, owners, plans: PLANS.map((p) => ({ id: p.id, name: p[lang] })) };
+  const log: OpsLogRow[] = await readOpsLog(lang, { kinds: ["payment", "paymentVoid"] }, 30);
+  return {
+    today,
+    accounts,
+    owners,
+    plans: PLANS.map((p) => ({ id: p.id, name: p[lang], unit: p.unit, price: p.pricePerUnit })),
+    annualDiscountPercent: site.annualDiscountPercent,
+    log: log.map((l) => ({ d: iso(l.at), w: l.by, t: l.text })),
+  };
 }
 
 // The badge on the sidebar: accounts needing action, from what was stored
@@ -210,14 +248,22 @@ export async function saveCheckin(brokerId: string, by: By, f: { kind: string; o
   return true;
 }
 
-export async function savePayment(brokerId: string, by: By, f: PaymentInput, now = new Date()): Promise<{ until: string; wasPaused: boolean } | null> {
+export async function savePayment(
+  brokerId: string,
+  by: By,
+  f: PaymentInput & { sendReceipt?: boolean },
+  now = new Date(),
+): Promise<{ until: string; wasPaused: boolean; receipt: "sent" | "off" | "failed" } | null> {
   const found = await account(brokerId, now);
   if (!found) return null;
+  const site = await getSiteSettings();
+  const expected = expectedFor(f, site.plans.map((p) => ({ id: p.id, pricePerUnit: p.pricePerUnit })), site.annualDiscountPercent);
   const months = Number(f.months);
   const { from, until } = paidPeriod(found.a, months, found.today);
   const amountCents = toCents(f.amount);
+  const differs = expected !== null && amountCents !== expected;
   const data: NoteData = { kind: "payment", amountCents, method: f.method, plan: f.plan, months, until };
-  await prisma.$transaction([
+  const [saved] = await prisma.$transaction([
     prisma.brokerPayment.create({
       data: {
         brokerId,
@@ -232,13 +278,67 @@ export async function savePayment(brokerId: string, by: By, f: PaymentInput, now
         activeUntil: new Date(`${until}T00:00:00Z`),
         recordedById: by.id,
         recordedBy: by.name,
+        expectedCents: expected,
+        diffReason: differs ? (f.why ?? "").trim().slice(0, 500) : "",
         createdAt: now,
       },
     }),
     prisma.broker.update({ where: { id: brokerId }, data: { paidUntil: new Date(`${until}T00:00:00Z`), planId: f.plan } }),
     prisma.onboardingNote.create({ data: { brokerId, kind: "payment", data, byId: by.id, byName: by.name, createdAt: now } }),
   ]);
-  return { until, wasPaused: found.i.paused };
+  const plan = site.plans.find((p) => p.id === f.plan);
+  await writeOpsLog(
+    by,
+    "payment",
+    { amount: egp(amountCents / 100, "en"), account: found.b.companyName, months, units: Number(f.units), diff: differs, plan: plan?.en ?? f.plan },
+    brokerId,
+  );
+  // The receipt goes on WhatsApp only when Ops turned it on (off by default).
+  let receipt: "sent" | "off" | "failed" = "off";
+  if (f.sendReceipt) {
+    const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { mobile: true } });
+    const lang = "ar"; // the product is Arabic-first; owners have no saved language yet
+    const r =
+      owner?.mobile
+        ? await sendTemplate({
+            to: owner.mobile,
+            template: TEMPLATES.receipt,
+            lang,
+            lines: [found.b.companyName, egp(amountCents / 100, lang), until],
+            alertId: saved.id,
+          })
+        : { status: "failed" as const, error: "no mobile" };
+    receipt = r.status === "sent" ? "sent" : "failed";
+    if (receipt === "sent") await prisma.brokerPayment.update({ where: { id: saved.id }, data: { receiptSent: true } });
+  }
+  return { until, wasPaused: found.i.paused, receipt };
+}
+
+// Design v106: a payment is never deleted. Voiding keeps it in the history
+// with the reason, and the paid-until date is worked out again from the
+// payments still standing. Nothing is sent to the customer.
+export async function voidPayment(brokerId: string, paymentId: string, by: By, reason: string, now = new Date()): Promise<boolean> {
+  const b = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, companyName: true, trialEndsAt: true } });
+  if (!b) return false;
+  const p = await prisma.brokerPayment.findFirst({ where: { id: paymentId, brokerId, voidedAt: null } });
+  if (!p) return false;
+  const rest = await prisma.brokerPayment.findMany({ where: { brokerId, voidedAt: null, NOT: { id: paymentId } }, orderBy: { createdAt: "asc" } });
+  const { periods, paidUntil } = replayPayments(
+    b.trialEndsAt ? calendarToday(b.trialEndsAt) : null,
+    rest.map((r) => ({ id: r.id, months: r.months, recordedOn: calendarToday(r.createdAt) })),
+  );
+  await prisma.$transaction([
+    prisma.brokerPayment.update({ where: { id: paymentId }, data: { voidedAt: now, voidReason: reason.trim().slice(0, 500), voidedBy: by.name } }),
+    ...rest.map((r) =>
+      prisma.brokerPayment.update({
+        where: { id: r.id },
+        data: { activeFrom: new Date(`${periods[r.id].from}T00:00:00Z`), activeUntil: new Date(`${periods[r.id].until}T00:00:00Z`) },
+      }),
+    ),
+    prisma.broker.update({ where: { id: brokerId }, data: { paidUntil: paidUntil ? new Date(`${paidUntil}T00:00:00Z`) : null } }),
+  ]);
+  await writeOpsLog(by, "paymentVoid", { amount: egp(p.amountCents / 100, "en"), account: b.companyName, reason: reason.trim().slice(0, 200) }, brokerId);
+  return true;
 }
 
 export async function saveExtension(brokerId: string, by: By, days: number, now = new Date()): Promise<{ until: string; wasPaused: boolean } | null> {

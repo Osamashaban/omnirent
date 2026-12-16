@@ -303,7 +303,8 @@ test("only roles with the module can open the pages, and every Leads action chec
   assert.match(read("app/properties/page.tsx"), /canAccess\(me\.moduleKeys, "properties_view"\)/);
   const src = read("app/actions/leads.ts");
   assert.match(src, /^"use server";/);
-  assert.match(src, /canAccess\(user\.moduleKeys, "leads"\)/);
+  // Design v106: changing anything needs "view and act", not only access.
+  assert.match(src, /canAct\(user\.actKeys, "leads"\)/);
   const bodies = src.split(/\nexport async function /).slice(1);
   assert.equal(bodies.length, 4);
   for (const b of bodies) {

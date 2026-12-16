@@ -85,7 +85,7 @@ export function ConfirmDialog({
             disabled={pending}
             onClick={onGo}
             className={`inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-[18px] text-[15px] font-semibold text-white ${
-              tone === "red" ? "bg-[#DC2626] hover:bg-[#B91C1C]" : "bg-[#639922] hover:bg-[#4E8F20]"
+              tone === "red" ? "bg-[#DC2626] hover:bg-[#B91C1C]" : "bg-[#54821C] hover:bg-[#466D17]"
             }`}
           >
             {goLabel}

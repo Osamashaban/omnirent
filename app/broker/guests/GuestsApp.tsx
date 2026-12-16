@@ -112,7 +112,7 @@ export function GuestsApp({ lang, data: initial }: { lang: Lang; data: BookingsD
                   onClick={() => setChip(c)}
                   className={`inline-flex h-[34px] flex-none cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${
                     chip === c
-                      ? "max-[899px]:border-0 max-[899px]:bg-[#27500A] max-[899px]:text-white min-[900px]:border-[1.5px] min-[900px]:border-[#639922] min-[900px]:bg-[#EAF3DE] min-[900px]:text-[#27500A]"
+                      ? "max-[899px]:border-0 max-[899px]:bg-[#27500A] max-[899px]:text-white min-[900px]:border-[1.5px] min-[900px]:border-[#54821C] min-[900px]:bg-[#EAF3DE] min-[900px]:text-[#27500A]"
                       : "border border-[#D1D5DB] bg-white text-[#374151]"
                   }`}
                 >
@@ -579,7 +579,7 @@ function MergeDialog({ ctx, a, b, onClose, onMerged }: { ctx: BookingsCtx; a: Gu
             role="radio"
             aria-checked={keep === x.id}
             onClick={() => setKeep(x.id)}
-            className={`cursor-pointer rounded-[10px] px-3.5 py-3 text-start text-[14px] font-semibold text-[#111827] ${keep === x.id ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#D1D5DB] bg-white"}`}
+            className={`cursor-pointer rounded-[10px] px-3.5 py-3 text-start text-[14px] font-semibold text-[#111827] ${keep === x.id ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#D1D5DB] bg-white"}`}
           >
             {x.name} · {x.email || t.noEmail}
           </button>

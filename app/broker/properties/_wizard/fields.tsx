@@ -5,7 +5,7 @@ import type { PropertyDict } from "@/lib/property-i18n";
 import { AlertCircle } from "@/components/ops/icons";
 
 export const fieldInput =
-  "h-12 w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25 disabled:bg-[#F3F4F6] disabled:text-[#4B5563] aria-[invalid=true]:border-[1.5px] aria-[invalid=true]:border-[#DC2626]";
+  "h-12 w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25 disabled:bg-[#F3F4F6] disabled:text-[#4B5563] aria-[invalid=true]:border-[1.5px] aria-[invalid=true]:border-[#DC2626]";
 
 const chevron =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
@@ -174,13 +174,13 @@ export function RadioCard({
   return (
     <label
       className={`flex min-h-[60px] min-w-0 items-center rounded-[10px] ${compact ? "gap-2.5 p-3" : "gap-3 px-3.5 py-3"} ${
-        checked ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
+        checked ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
       } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
     >
       <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} className="sr-only" />
       <span
         aria-hidden="true"
-        className={`${compact ? "h-[18px] w-[18px]" : "h-5 w-5"} flex-none rounded-full ${checked ? "border-[6px] border-[#639922]" : "border-[1.5px] border-[#9CA3AF]"}`}
+        className={`${compact ? "h-[18px] w-[18px]" : "h-5 w-5"} flex-none rounded-full ${checked ? "border-[6px] border-[#54821C]" : "border-[1.5px] border-[#9CA3AF]"}`}
       />
       <span className="flex min-w-0 flex-col">
         <span className="text-[14px] font-semibold leading-[1.3] text-[#111827]">{label}</span>
@@ -196,7 +196,7 @@ export function Toggle({ id, checked, onChange, label, description }: { id: stri
       <input id={id} type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"
-        className={`relative h-7 w-11 flex-none rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#639922]/40 ${checked ? "bg-[#639922]" : "bg-[#D1D5DB]"}`}
+        className={`relative h-7 w-11 flex-none rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#54821C]/40 ${checked ? "bg-[#54821C]" : "bg-[#D1D5DB]"}`}
       >
         <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "start-5" : "start-1"}`} />
       </span>
