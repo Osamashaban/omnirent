@@ -411,3 +411,10 @@ test("the owner page only shows alerts a person's role lets them see", () => {
   assert.match(load.slice(0, 1500), /visible\(/);
   assert.match(data, /seesMoney/);
 });
+
+test("Ops-only alerts have no Mark handled button (they close when the booking arrives)", () => {
+  const view = read("app/alerts/OpsAlertsView.tsx");
+  const i = view.indexOf("t.markHandled}");
+  assert.ok(i > -1);
+  assert.match(view.slice(Math.max(0, i - 400), i), /o\.level !== "ops" &&/);
+});

@@ -188,23 +188,30 @@ export function OpsAlertsView({ lang, initial }: { lang: AlertLang; initial: Ops
                     o.waHref && (
                       <>
                         <a href={o.waHref} target="_blank" rel="noopener noreferrer" aria-label={fill(t.aWa, { n: o.owner })} className={B.sPrimary}>
+                          <IcoWa />
                           {t.waBtn}
                         </a>
                         <a href={o.telHref} aria-label={fill(t.aCall, { n: o.owner })} className={B.sSecondary}>
+                          <IcoCall />
                           {t.callBtn}
                         </a>
                       </>
                     )
                   )}
                   <button type="button" disabled={busy === o.id} aria-pressed={o.mine} aria-label={fill(t.aAssign, { a: o.account })} onClick={() => run(o.id, () => opsTakeAlert(o.id))} className={B.sSecondary}>
+                    <IcoUser />
                     {o.mine ? t.notMe : t.imOnIt}
                   </button>
                   <button type="button" aria-label={fill(t.aNote, { a: o.account })} onClick={() => setDlg({ k: "note", o, text: "", err: "" })} className={B.sSecondary}>
+                    <IcoNote />
                     {t.note}
                   </button>
-                  <button type="button" aria-label={fill(t.aHandled, { a: o.account })} onClick={() => setDlg({ k: "handled", o, text: "", err: "" })} className={B.sSecondary}>
-                    {t.markHandled}
-                  </button>
+                  {o.level !== "ops" && (
+                    <button type="button" aria-label={fill(t.aHandled, { a: o.account })} onClick={() => setDlg({ k: "handled", o, text: "", err: "" })} className={B.sSecondary}>
+                      <IcoCheck />
+                      {t.markHandled}
+                    </button>
+                  )}
                 </div>
               </li>
             ))}
@@ -292,3 +299,37 @@ export function OpsAlertsView({ lang, initial }: { lang: AlertLang; initial: Ops
     </>
   );
 }
+
+// Small 15px button icons from the design (Ops_Alerts).
+function Ico({ d }: { d: React.ReactNode }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      {d}
+    </svg>
+  );
+}
+const IcoWa = () => <Ico d={<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />} />;
+const IcoCall = () => (
+  <Ico d={<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />} />
+);
+const IcoUser = () => (
+  <Ico
+    d={
+      <>
+        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+        <circle cx="12" cy="7" r="4" />
+      </>
+    }
+  />
+);
+const IcoNote = () => (
+  <Ico
+    d={
+      <>
+        <path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z" />
+        <path d="M15 3v6h6" />
+      </>
+    }
+  />
+);
+const IcoCheck = () => <Ico d={<path d="M20 6 9 17l-5-5" />} />;

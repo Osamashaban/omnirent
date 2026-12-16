@@ -67,7 +67,7 @@ export function AlertPrefsCard({ lang, initial, waFrom, onToast }: { lang: Lang;
         </h2>
         <span className="text-[13px] leading-[1.5] text-[#6B7280]">
           {hint1}
-          <span dir="ltr">{waFrom}</span>
+          <span dir="ltr" className="whitespace-nowrap">{waFrom}</span>
           {hint2 ?? ""}
         </span>
       </div>
