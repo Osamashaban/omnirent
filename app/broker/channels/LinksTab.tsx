@@ -5,6 +5,8 @@
 // to confirm, a "Link a listing" button, or the property's connection on
 // property-by-property platforms. Phones show one card per unit type.
 
+import { SYNC_DICTS } from "@/lib/sync-status";
+import { SyncPill } from "@/components/broker/SyncPill";
 import { useState } from "react";
 import Link from "next/link";
 import { Plus, X } from "@/components/ops/icons";
@@ -174,6 +176,7 @@ export function LinksTab({ ctx }: { ctx: Ctx }) {
                         <span className="text-[12px] text-[#6B7280]">{propName(u.propertyId)}</span>
                         <span className="text-[14px] font-semibold">{u.name}</span>
                         {u.count > 1 && <span className="text-[12px] text-[#4B5563]">{t.identical(u.count)}</span>}
+                        {ctx.unitSync[u.id] && <SyncPill sync={ctx.unitSync[u.id]} t={SYNC_DICTS[ctx.lang]} at={ctx.syncAt[u.id] ?? null} now={new Date()} />}
                       </span>
                     </div>
                     {cols.map((p) => (
@@ -217,6 +220,7 @@ export function LinksTab({ ctx }: { ctx: Ctx }) {
                       <span className="text-[12px] text-[#6B7280]">{propName(u.propertyId)}</span>
                       <span className="text-[15px] font-bold">{u.name}</span>
                       {u.count > 1 && <span className="text-[12px] text-[#4B5563]">{t.identical(u.count)}</span>}
+                      {ctx.unitSync[u.id] && <SyncPill sync={ctx.unitSync[u.id]} t={SYNC_DICTS[ctx.lang]} at={ctx.syncAt[u.id] ?? null} now={new Date()} />}
                     </span>
                     <span className="flex flex-col items-end gap-1">
                       <Chips platforms={linked} size={24} />

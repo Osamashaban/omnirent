@@ -5,6 +5,7 @@
 // unit type to its listing on each platform, and turn syncing on. The bell
 // lists what changed on the platforms; important events also go by email.
 
+import type { UnitSync } from "@/lib/sync-status";
 import { useEffect, useRef, useState } from "react";
 import { Toast } from "@/components/ops/Overlay";
 import { ArrowBack, Bell } from "@/components/broker/property-icons";
@@ -52,10 +53,10 @@ export function PhoneBell({ label, count: initial }: { label: string; count: num
 
 export type Start = { connected?: string; abb?: "failed" | "reconnected" };
 
-export function ChannelsApp({ lang, data: initial, start }: { lang: Lang; data: ChannelsData; start: Start }) {
+export function ChannelsApp({ lang, data: initial, start, unitSync, syncAt }: { lang: Lang; data: ChannelsData; start: Start; unitSync?: Record<string, UnitSync>; syncAt?: Record<string, string | null> }) {
   const t = CHANNEL_DICTS[lang];
   const [tab, setTab] = useState<Tab>("plat");
-  const { ctx, dlg, setDlg, toast, setToast, closeToast } = useChannels(lang, initial, setTab);
+  const { ctx, dlg, setDlg, toast, setToast, closeToast } = useChannels(lang, initial, setTab, unitSync, syncAt);
   const { data } = ctx;
   const [bell, setBell] = useState(false);
   const [phoneNotifs, setPhoneNotifs] = useState(false);

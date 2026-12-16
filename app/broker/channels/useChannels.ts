@@ -4,6 +4,7 @@
 // on a property page): the data, the open dialog, the toast, and the helpers
 // that run server actions and start or stop syncing.
 
+import type { UnitSync } from "@/lib/sync-status";
 import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { platformById } from "@/lib/channel-catalog";
@@ -14,7 +15,7 @@ import type { Lang } from "@/lib/i18n";
 import { setSyncing } from "@/app/actions/channels";
 import type { Ctx, Dlg, Tab } from "./types";
 
-export function useChannels(lang: Lang, initial: ChannelsData, setTab: (t: Tab) => void) {
+export function useChannels(lang: Lang, initial: ChannelsData, setTab: (t: Tab) => void, unitSync: Record<string, UnitSync> = {}, syncAt: Record<string, string | null> = {}) {
   const t = CHANNEL_DICTS[lang];
   const [data, setData] = useState(initial);
   const [dlg, setDlg] = useState<Dlg | null>(null);
@@ -67,6 +68,6 @@ export function useChannels(lang: Lang, initial: ChannelsData, setTab: (t: Tab) 
     [run, t],
   );
 
-  const ctx: Ctx = { lang, t, data, sugg, busy, open: setDlg, say, setTab, run, sync };
+  const ctx: Ctx = { lang, t, data, sugg, busy, open: setDlg, say, setTab, run, sync, unitSync, syncAt };
   return { ctx, dlg, setDlg, toast, setToast, closeToast };
 }
