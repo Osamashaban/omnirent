@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAct } from "@/lib/access";
 import { isFlag, isRowId } from "@/lib/action-args";
 import { looksLikeEmail, normalizeEmail } from "@/lib/login-rules";
 import { BROKER_INVITE_TTL_MS, brokerLinkBase, normalizeMobile, parseApproxUnits } from "@/lib/broker-rules";
@@ -21,7 +21,7 @@ import { getLang } from "@/lib/lang";
 
 async function requireBrokerManager(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user || !canAccess(user.moduleKeys, "brokers")) throw new Error("Not allowed");
+  if (!user || !canAct(user.actKeys, "brokers")) throw new Error("Not allowed");
   return user;
 }
 

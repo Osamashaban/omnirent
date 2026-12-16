@@ -29,6 +29,9 @@ import {
   metaText,
   num,
   paidPeriod,
+  egp,
+  expectedFor,
+  toCents,
   stepText,
   stepWidth,
   trialText,
@@ -41,7 +44,7 @@ import {
   type Tone,
 } from "@/lib/onboarding-rules";
 import type { AccountView } from "@/lib/onboarding-data";
-import { extendTrial, logCheckin, recordPayment, setTeamOwner, type OnboardingPage } from "@/app/actions/onboarding";
+import { extendTrial, logCheckin, recordPayment, setTeamOwner, voidOfflinePayment, type OnboardingPage } from "@/app/actions/onboarding";
 
 type Dict = (typeof ONBOARDING_DICTS)["en"];
 
@@ -97,9 +100,22 @@ const XIcon = () => (
   </Svg>
 );
 
-type Dlg = null | { k: "log"; id: string } | { k: "pay"; id: string } | { k: "ext"; id: string };
+type Dlg = null | { k: "log"; id: string } | { k: "pay"; id: string } | { k: "ext"; id: string } | { k: "void"; id: string; pid: string };
 
-export function OnboardingView({ lang, initial, openId = null }: { lang: OnboardingLang; initial: OnboardingPage; openId?: string | null }) {
+export function OnboardingView({
+  lang,
+  initial,
+  openId = null,
+  canAct = true,
+  canPay = true,
+}: {
+  lang: OnboardingLang;
+  initial: OnboardingPage;
+  openId?: string | null;
+  // Design v106: "view" roles see the page without its buttons.
+  canAct?: boolean;
+  canPay?: boolean;
+}) {
   const t = ONBOARDING_DICTS[lang];
   const [data, setData] = useState(initial);
   useEffect(() => setData(initial), [initial]);
@@ -225,12 +241,16 @@ export function OnboardingView({ lang, initial, openId = null }: { lang: Onboard
                       <td className={`px-3 py-3.5 text-[13px] ${who ? "text-[#111827]" : "text-[#B91C1C]"}`}>{who ?? t.unassigned}</td>
                       <td className="py-3.5 pe-4 ps-3">
                         <div className="flex flex-col items-stretch gap-1.5">
-                          <button type="button" aria-label={t.logCheckin} onClick={() => setDlg({ k: "log", id: a.id })} className={rowBtn}>
-                            {t.rowCheckin}
-                          </button>
-                          <button type="button" aria-label={t.recordPayment} onClick={() => setDlg({ k: "pay", id: a.id })} className={rowBtn}>
-                            {t.rowPayment}
-                          </button>
+                          {canAct ? (
+                            <button type="button" aria-label={t.logCheckin} onClick={() => setDlg({ k: "log", id: a.id })} className={rowBtn}>
+                              {t.rowCheckin}
+                            </button>
+                          ) : null}
+                          {canPay ? (
+                            <button type="button" aria-label={t.recordPayment} onClick={() => setDlg({ k: "pay", id: a.id })} className={rowBtn}>
+                              {t.rowPayment}
+                            </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -260,12 +280,16 @@ export function OnboardingView({ lang, initial, openId = null }: { lang: Onboard
                 </div>
                 <span className={`text-[13px] leading-normal ${i.needs ? "font-semibold text-[#B45309]" : "text-[#6B7280]"}`}>{rowActs(i)}</span>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setDlg({ k: "log", id: a.id })} className={`${rowBtn} h-11`}>
-                    {t.logCheckin}
-                  </button>
-                  <button type="button" onClick={() => setDlg({ k: "pay", id: a.id })} className={`${rowBtn} h-11`}>
-                    {t.recordPayment}
-                  </button>
+                  {canAct ? (
+                    <button type="button" onClick={() => setDlg({ k: "log", id: a.id })} className={`${rowBtn} h-11`}>
+                      {t.logCheckin}
+                    </button>
+                  ) : null}
+                  {canPay ? (
+                    <button type="button" onClick={() => setDlg({ k: "pay", id: a.id })} className={`${rowBtn} h-11`}>
+                      {t.recordPayment}
+                    </button>
+                  ) : null}
                 </div>
               </li>
             ))}
@@ -288,6 +312,9 @@ export function OnboardingView({ lang, initial, openId = null }: { lang: Onboard
           a={openOne.a}
           i={openOne.i}
           owners={data.owners}
+          canAct={canAct}
+          canPay={canPay}
+          onVoid={(pid) => setDlg({ k: "void", id: openOne.a.id, pid })}
           onClose={() => setOpen(null)}
           onLog={() => setDlg({ k: "log", id: openOne.a.id })}
           onPay={() => setDlg({ k: "pay", id: openOne.a.id })}
@@ -324,14 +351,46 @@ export function OnboardingView({ lang, initial, openId = null }: { lang: Onboard
           i={dlgOne.i}
           today={data.today}
           plans={data.plans}
+          annualDiscountPercent={data.annualDiscountPercent}
           onClose={() => setDlg(null)}
-          onDone={(d, wasPaused) => {
+          onDone={(d, wasPaused, receipt) => {
             setData(d);
             setDlg(null);
-            setToast(wasPaused ? t.paidSavedPaused : t.paidSaved);
+            const sent = receipt === "sent" ? t.paidSent : receipt === "failed" ? t.paidSendFailed : t.paidNotSent;
+            setToast(`${wasPaused ? t.paidSavedPaused : t.paidSaved} ${sent}`);
           }}
           onFail={() => setToast(t.failed)}
         />
+      ) : null}
+      {dlg && dlgOne && dlg.k === "void" ? (
+        <VoidDialog
+          t={t}
+          brokerId={dlgOne.a.id}
+          paymentId={dlg.pid}
+          onClose={() => setDlg(null)}
+          onDone={(d) => {
+            setData(d);
+            setDlg(null);
+            setToast(t.voidDone);
+          }}
+          onFail={() => setToast(t.failed)}
+        />
+      ) : null}
+
+      {data.log.length ? (
+        <section aria-labelledby="pay-log" className={`${card} flex flex-col gap-2 p-4`}>
+          <h2 id="pay-log" className="m-0 text-[16px] font-bold">
+            {t.activityLog}
+          </h2>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {data.log.map((l, k) => (
+              <li key={k} className="text-[14px] leading-normal text-[#374151]">
+                <span className="text-[#6B7280]">{dateText(l.d, lang)} · </span>
+                <span className="font-semibold">{l.w}</span> · {l.t}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {dlg && dlgOne && dlg.k === "ext" ? (
         <ExtendDialog
@@ -374,6 +433,9 @@ function AccountDrawer({
   a,
   i,
   owners,
+  canAct,
+  canPay,
+  onVoid,
   onClose,
   onLog,
   onPay,
@@ -385,6 +447,9 @@ function AccountDrawer({
   a: AccountView;
   i: Info;
   owners: { id: string; name: string }[];
+  canAct: boolean;
+  canPay: boolean;
+  onVoid: (paymentId: string) => void;
   onClose: () => void;
   onLog: () => void;
   onPay: () => void;
@@ -436,7 +501,7 @@ function AccountDrawer({
             <label htmlFor="who" className="text-[14px] font-semibold">
               {t.teamOwner}
             </label>
-            <select id="who" value={a.ownerId ?? ""} onChange={(e) => onOwner(e.target.value || null)} className={input}>
+            <select id="who" value={a.ownerId ?? ""} disabled={!canAct} onChange={(e) => onOwner(e.target.value || null)} className={input}>
               <option value="">{t.unassigned}</option>
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -467,6 +532,35 @@ function AccountDrawer({
             <span className={`${pill} ${CI_STYLE[i.c9]}`}>{fill(t.day9, { s: checkinLabel(i.c9, t) })}</span>
           </div>
           <div>
+            <h3 className="m-0 mb-2 text-[15px] font-bold">{t.paymentsTitle}</h3>
+            {!canPay ? <p className="m-0 mb-2 text-[13px] text-[#6B7280]">{t.viewOnly}</p> : null}
+            {a.payments.length ? (
+              <ul className="m-0 flex flex-col gap-2 p-0">
+                {a.payments.map((p) => (
+                  <li key={p.id} className={`flex list-none items-start gap-3 rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-[14px] leading-normal ${p.voided ? "bg-[#F9FAFB] text-[#6B7280]" : "bg-white"}`}>
+                    <div className="flex flex-1 flex-col gap-0.5">
+                      <span className={p.voided ? "font-semibold line-through" : "font-semibold"}>
+                        {p.amount} · <span dir="ltr">{p.ref || "–"}</span>
+                      </span>
+                      <span className="text-[13px] text-[#6B7280]">
+                        {fill(t.receiptPer, { m: num(p.months), u: num(p.units), uu: a.hostel ? t.unitsBed : t.unitsApt, p: p.plan })}
+                      </span>
+                      {p.why ? <span className="text-[13px] text-[#92400E]">{p.why}</span> : null}
+                      {p.voided ? <span className="text-[13px] font-semibold text-[#B91C1C]">{fill(t.voided, { r: p.voidReason })}</span> : null}
+                    </div>
+                    {canPay && !p.voided ? (
+                      <button type="button" aria-label={fill(t.voidAria, { r: p.ref || p.amount })} onClick={() => onVoid(p.id)} className={`${rowBtn} text-[#B91C1C]`}>
+                        {t.voidBtn}
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-[14px] text-[#6B7280]">{t.noPayments}</p>
+            )}
+          </div>
+          <div>
             <h3 className="m-0 mb-2 text-[15px] font-bold">{t.notes}</h3>
             {notes.length ? (
               <ul className="m-0 flex flex-col gap-2 p-0">
@@ -483,13 +577,17 @@ function AccountDrawer({
           </div>
         </div>
         <div className="mt-auto flex flex-wrap gap-2 border-t border-[#E5E7EB] px-5 py-4">
-          <button type="button" onClick={onLog} className={primary}>
-            {t.logCheckin}
-          </button>
-          <button type="button" onClick={onPay} className={secondary}>
-            {t.recordPayment}
-          </button>
-          {!i.paid ? (
+          {canAct ? (
+            <button type="button" onClick={onLog} className={primary}>
+              {t.logCheckin}
+            </button>
+          ) : null}
+          {canPay ? (
+            <button type="button" onClick={onPay} className={secondary}>
+              {t.recordPayment}
+            </button>
+          ) : null}
+          {canAct && !i.paid ? (
             <button type="button" onClick={onExtend} className={secondary}>
               {t.extendTrial}
             </button>
@@ -606,6 +704,7 @@ function PayDialog({
   i,
   today,
   plans,
+  annualDiscountPercent,
   onClose,
   onDone,
   onFail,
@@ -615,12 +714,14 @@ function PayDialog({
   a: AccountView;
   i: Info;
   today: string;
-  plans: { id: string; name: string }[];
+  plans: { id: string; name: string; unit: string; price: number | null }[];
+  annualDiscountPercent: number;
   onClose: () => void;
-  onDone: (d: OnboardingPage, wasPaused: boolean) => void;
+  onDone: (d: OnboardingPage, wasPaused: boolean, receipt: "sent" | "off" | "failed") => void;
   onFail: () => void;
 }) {
-  const [f, setF] = useState({ plan: a.plan, units: String(a.units || ""), months: "6", amount: "", paidOn: today, method: "", ref: "" });
+  const [f, setF] = useState({ plan: a.plan, units: String(a.units || ""), months: "6", amount: "", paidOn: today, method: "", ref: "", why: "" });
+  const [wa, setWa] = useState(false);
   const [e, setE] = useState<PaymentErrors>({});
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f, v: string) => {
@@ -629,13 +730,25 @@ function PayDialog({
   };
   const months = Number(f.months) || 0;
   const until = months ? paidPeriod(a, months, today).until : null;
+  // Design v106 (OpsPaySafe): plan price x units x months, less the annual
+  // discount for 12 months.
+  const plan = plans.find((p) => p.id === f.plan);
+  const prices = plans.map((p) => ({ id: p.id, pricePerUnit: p.price }));
+  const expected = expectedFor(f, prices, annualDiscountPercent);
+  const units = Number(f.units) || 0;
+  const bed = plan?.unit === "bed";
+  const gross = plan?.price != null && units && months ? Math.round(plan.price * 100) * units * months : null;
+  const disc = gross !== null && expected !== null ? gross - expected : 0;
+  const amountOk = /^\d{1,7}(\.\d{1,2})?$/.test(f.amount.trim()) && Number(f.amount) > 0;
+  const diff = expected !== null && amountOk && toCents(f.amount) !== expected;
+  const money = (c: number) => egp(c / 100, lang);
   async function go() {
-    const errors = checkPayment(f, plans.map((p) => p.id), today, t);
+    const errors = checkPayment(f, plans.map((p) => p.id), today, t, expected);
     if (Object.keys(errors).length) return setE(errors);
     setBusy(true);
-    const r = await recordPayment({ brokerId: a.id, ...f });
+    const r = await recordPayment({ brokerId: a.id, ...f, sendReceipt: wa });
     setBusy(false);
-    if (r.ok) return onDone(r.data, r.wasPaused);
+    if (r.ok) return onDone(r.data, r.wasPaused, r.receipt);
     if ("errors" in r) return setE(r.errors);
     onFail();
   }
@@ -643,6 +756,10 @@ function PayDialog({
     <Modal label={fill(t.payTitle, { n: a.name })} width="w-[580px]" closeLabel={t.close} onClose={onClose}>
       <div className="flex flex-col gap-4 p-5">
         <p className="m-0 text-[14px] leading-[1.6] text-[#4B5563]">{t.payLead}</p>
+        <p className="m-0 text-[14px] text-[#374151]">
+          {plan?.name} · {t.paidUntilLbl}{" "}
+          <strong>{a.paidUntil ? dateText(a.paidUntil, lang) : a.trialEnd ? fill(t.notPaidYet, { d: dateText(a.trialEnd, lang) }) : "–"}</strong>
+        </p>
         {i.paused ? (
           <div role="note" className="rounded-lg bg-[#FEF2F2] px-3 py-2.5 text-[13px] leading-normal text-[#991B1B]">
             {t.payPaused}
@@ -652,14 +769,42 @@ function PayDialog({
         <div className="flex flex-wrap gap-3.5">
           <div className="flex flex-[1_1_180px] flex-col gap-1.5">
             <label htmlFor="pu" className="text-[14px] font-semibold">
-              {f.plan === "hostel" ? t.unitsHostel : t.units}
+              {bed ? t.unitsHostel : t.units}
             </label>
             <input id="pu" type="text" inputMode="numeric" dir="ltr" value={f.units} onChange={(ev) => set("units", ev.target.value)} className={`${input} text-start`} />
             <Err>{e.units}</Err>
           </div>
         </div>
         <Chips legend={t.period} items={PERIODS.map((p) => [String(p), t.periods[String(p)]])} value={f.months} onPick={(k) => set("months", k)} error={e.months} />
-        {until ? <div className="rounded-lg bg-[#EAF3DE] px-3 py-2.5 text-[14px] font-semibold text-[#27500A]">{fill(t.activeUntil, { d: dateText(until, lang) })}</div> : null}
+        <Chips legend={t.howPaid} items={METHODS.map((m) => [m, t.methods[m]])} value={f.method} onPick={(k) => set("method", k)} error={e.method} />
+        {gross !== null && expected !== null ? (
+          <div className="flex flex-col gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[14px]">
+            <div className="flex justify-between gap-3">
+              <span className="text-[#4B5563]">
+                {fill(months === 1 ? t.expCalc1 : t.expCalc, {
+                  p: egp(plan!.price!, lang),
+                  u: bed ? t.unitBed : t.unitApt,
+                  n: num(units),
+                  uu: bed ? t.unitsBed : t.unitsApt,
+                  m: num(months),
+                })}
+              </span>
+              <span>{money(gross)}</span>
+            </div>
+            {disc > 0 ? (
+              <div className="flex justify-between gap-3 text-[#15803D]">
+                <span>{fill(t.annualDisc, { p: num(annualDiscountPercent) })}</span>
+                <span>− {money(disc)}</span>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3 border-t border-[#E5E7EB] pt-1.5 font-bold">
+              <span>{t.expected}</span>
+              <span>{money(expected)}</span>
+            </div>
+          </div>
+        ) : plan ? (
+          <p className="m-0 text-[13px] text-[#6B7280]">{t.noPrice}</p>
+        ) : null}
         <div className="flex flex-wrap gap-3.5">
           <div className="flex flex-[1_1_180px] flex-col gap-1.5">
             <label htmlFor="pa" className="text-[14px] font-semibold">
@@ -676,7 +821,6 @@ function PayDialog({
             <Err>{e.paidOn}</Err>
           </div>
         </div>
-        <Chips legend={t.howPaid} items={METHODS.map((m) => [m, t.methods[m]])} value={f.method} onPick={(k) => set("method", k)} error={e.method} />
         <div className="flex flex-[1_1_180px] flex-col gap-1.5">
           <label htmlFor="pr" className="text-[14px] font-semibold">
             {t.ref}
@@ -685,8 +829,83 @@ function PayDialog({
           <span className="text-[13px] leading-normal text-[#6B7280]">{t.refHelp}</span>
           <Err>{e.ref}</Err>
         </div>
+        {diff && expected !== null ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-3">
+            <p className="m-0 text-[14px] font-semibold text-[#92400E]">
+              {fill(t.diffTxt, { a: money(toCents(f.amount)), x: money(expected), d: money(Math.abs(expected - toCents(f.amount))) })}
+            </p>
+            <label htmlFor="pw" className="text-[14px] font-semibold">
+              {t.whyLabel}
+            </label>
+            <textarea id="pw" rows={2} maxLength={500} value={f.why} onChange={(ev) => set("why", ev.target.value)} className={`${input} h-auto py-2`} />
+            <Err>{e.why}</Err>
+            <button type="button" onClick={() => set("amount", String(expected / 100))} className={`${rowBtn} self-start`}>
+              {t.useExpected}
+            </button>
+          </div>
+        ) : e.why ? (
+          <Err>{e.why}</Err>
+        ) : null}
+        <div className="flex flex-col gap-1 rounded-lg border border-dashed border-[#D1D5DB] px-3.5 py-3 text-[14px]">
+          <span className="text-[12px] font-semibold uppercase text-[#6B7280]">{t.receiptTitle}</span>
+          <strong>{fill(t.receiptHead, { n: a.name })}</strong>
+          <span className="text-[#4B5563]">{fill(t.receiptPer, { m: num(months), u: num(units), uu: bed ? t.unitsBed : t.unitsApt, p: plan?.name ?? "" })}</span>
+          <span>
+            {t.receiptAmt} <strong>{amountOk ? money(toCents(f.amount)) : expected !== null ? money(expected) : "–"}</strong>
+            {until ? ` · ${fill(t.receiptUntil, { d: dateText(until, lang) })}` : ""}
+          </span>
+        </div>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={wa} onChange={(ev) => setWa(ev.target.checked)} className="mt-1 h-5 w-5 accent-[#54821C]" />
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[14px] font-semibold">{t.sendReceipt}</span>
+            <span className="text-[13px] text-[#6B7280]">{fill(t.sendReceiptHelp, { m: a.mobile || "–" })}</span>
+          </span>
+        </label>
       </div>
       <Footer go={go} label={t.payGo} cancel={t.cancel} busy={busy} onClose={onClose} />
+    </Modal>
+  );
+}
+
+function VoidDialog({
+  t,
+  brokerId,
+  paymentId,
+  onClose,
+  onDone,
+  onFail,
+}: {
+  t: Dict;
+  brokerId: string;
+  paymentId: string;
+  onClose: () => void;
+  onDone: (d: OnboardingPage) => void;
+  onFail: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    if (!reason.trim()) return setErr(t.errVoid);
+    setBusy(true);
+    const r = await voidOfflinePayment({ brokerId, paymentId, reason });
+    setBusy(false);
+    if (r.ok) return onDone(r.data);
+    if ("errors" in r) return setErr(r.errors.reason);
+    onFail();
+  }
+  return (
+    <Modal label={t.voidTitle} width="w-[460px]" closeLabel={t.close} onClose={onClose}>
+      <div className="flex flex-col gap-3 p-5">
+        <p className="m-0 text-[14px] leading-[1.6] text-[#4B5563]">{t.voidBody}</p>
+        <label htmlFor="vr" className="text-[14px] font-semibold">
+          {t.voidReason}
+        </label>
+        <textarea id="vr" rows={3} maxLength={500} value={reason} onChange={(ev) => (setReason(ev.target.value), setErr(""))} className={`${input} h-auto py-2`} />
+        <Err>{err}</Err>
+      </div>
+      <Footer go={go} label={t.voidGo} cancel={t.cancel} busy={busy} onClose={onClose} />
     </Modal>
   );
 }

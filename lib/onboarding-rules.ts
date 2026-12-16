@@ -219,10 +219,29 @@ export function checkCheckin(f: CheckinInput, t: OnboardingDict): CheckinErrors 
   return e;
 }
 
-export type PaymentInput = { plan: string; units: string; months: string; amount: string; paidOn: string; method: string; ref: string };
-export type PaymentErrors = Partial<Record<"plan" | "units" | "months" | "amount" | "paidOn" | "method" | "ref", string>>;
+export type PaymentInput = { plan: string; units: string; months: string; amount: string; paidOn: string; method: string; ref: string; why?: string };
+export type PaymentErrors = Partial<Record<"plan" | "units" | "months" | "amount" | "paidOn" | "method" | "ref" | "why", string>>;
 
-export function checkPayment(f: PaymentInput, planIds: string[], today: string, t: OnboardingDict): PaymentErrors {
+// Design v106 (OpsPaySafe): the expected amount is the plan price x units
+// (apartments or beds) x months, less the annual discount for 12 months, in
+// whole piastres. null when the plan has no price yet.
+export type PlanPrice = { id: string; pricePerUnit: number | null };
+
+export function expectedCents(pricePerUnit: number | null, units: number, months: number, annualDiscountPercent: number): number | null {
+  if (pricePerUnit === null || !Number.isFinite(pricePerUnit) || units < 1 || months < 1) return null;
+  const gross = Math.round(pricePerUnit * 100) * units * months;
+  const pct = months === 12 ? Math.min(Math.max(annualDiscountPercent, 0), 100) : 0;
+  return gross - Math.round((gross * pct) / 100);
+}
+
+export function expectedFor(f: Pick<PaymentInput, "plan" | "units" | "months">, plans: PlanPrice[], annualDiscountPercent: number): number | null {
+  const plan = plans.find((p) => p.id === f.plan);
+  const units = /^\d{1,6}$/.test(f.units.trim()) ? Number(f.units) : 0;
+  const months = Number(f.months) || 0;
+  return plan ? expectedCents(plan.pricePerUnit, units, months, annualDiscountPercent) : null;
+}
+
+export function checkPayment(f: PaymentInput, planIds: string[], today: string, t: OnboardingDict, expected: number | null = null): PaymentErrors {
   const e: PaymentErrors = {};
   if (!planIds.includes(f.plan)) e.plan = t.errPlan;
   if (!/^\d{1,6}$/.test(f.units.trim()) || Number(f.units) < 1) e.units = t.errUnits;
@@ -232,8 +251,32 @@ export function checkPayment(f: PaymentInput, planIds: string[], today: string, 
   if (!f.paidOn) e.paidOn = t.errPaidOn;
   else if (!isIsoDate(f.paidOn)) e.paidOn = t.errPaidOn;
   else if (f.paidOn > today) e.paidOn = t.errFuture;
-  if (f.method !== "cash" && !f.ref.trim()) e.ref = t.errRef;
+  // Design v106: a reference number for every payment, cash too.
+  if (!f.ref.trim()) e.ref = t.errRef;
+  // An amount different from the expected one needs a written reason.
+  if (!e.amount && expected !== null && toCents(f.amount) !== expected && !(f.why ?? "").trim())
+    e.why = fill(t.errWhy, { x: egp(expected / 100, ONBOARDING_LANG_OF(t)) });
   return e;
+}
+
+const ONBOARDING_LANG_OF = (t: OnboardingDict): OnboardingLang => (t === ONBOARDING_DICTS.ar ? "ar" : "en");
+
+// Design v106: after a void, the payments still standing are laid end to
+// end again from the trial's end, each starting where it would have started
+// on the day it was recorded. Returns each payment's new period and the new
+// paid-until date (null when none are left).
+export function replayPayments(
+  trialEnd: string | null,
+  payments: { id: string; months: number; recordedOn: string }[],
+): { periods: Record<string, { from: string; until: string }>; paidUntil: string | null } {
+  let paidUntil: string | null = null;
+  const periods: Record<string, { from: string; until: string }> = {};
+  for (const p of payments) {
+    const r = paidPeriod({ trialEnd, paidUntil }, p.months, p.recordedOn);
+    periods[p.id] = r;
+    paidUntil = r.until;
+  }
+  return { periods, paidUntil };
 }
 
 // The paid period starts the day after the current paid period or the

@@ -172,11 +172,12 @@ test("the check-in dialog starts on the check-in that is due, and needs a note f
   assert.deepEqual(checkCheckin({ kind: "d5", out: "ok", note: "" }, en), { kind: en.errKind });
 });
 
-test("offline payment: every field is checked, reference needed except for cash", () => {
+test("offline payment: every field is checked, a reference needed for every method (design v106)", () => {
   const plans = ["solo", "growth", "business", "hostel"];
   const ok = { plan: "growth", units: "6", months: "6", amount: "3000", paidOn: TODAY, method: "bank", ref: "TRX-1" };
   assert.deepEqual(checkPayment(ok, plans, TODAY, en), {});
-  assert.deepEqual(checkPayment({ ...ok, method: "cash", ref: "" }, plans, TODAY, en), {});
+  // Design v106 changed this deliberately: cash needs a reference too.
+  assert.deepEqual(checkPayment({ ...ok, method: "cash", ref: "" }, plans, TODAY, en), { ref: en.errRef });
   assert.deepEqual(checkPayment({ ...ok, ref: " " }, plans, TODAY, en), { ref: en.errRef });
   assert.deepEqual(checkPayment({ ...ok, paidOn: "2026-12-10" }, plans, TODAY, en), { paidOn: en.errFuture });
   assert.deepEqual(checkPayment({ ...ok, paidOn: "" }, plans, TODAY, en), { paidOn: en.errPaidOn });

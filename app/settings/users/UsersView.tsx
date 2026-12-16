@@ -3,6 +3,8 @@
 import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  approveInvite,
+  cancelInvite,
   inviteUser,
   resendInvite,
   setUserActive,
@@ -32,9 +34,15 @@ export type UserRow = {
   lastLogin: string;
   isMe: boolean;
   isLastSuperAdmin: boolean;
+  // Design v106
+  approval: boolean;
+  canApprove: boolean;
+  canCancel: boolean;
+  canManage: boolean;
 };
 
-type RoleOption = { id: string; name: string; modules: string };
+type RoleOption = { id: string; name: string; modules: string; grantable: boolean };
+type LogLine = { d: string; w: string; t: string };
 type Filters = { q: string; role: string; status: string };
 
 type Panel = { kind: "add" } | { kind: "edit"; user: UserRow } | { kind: "deactivate"; user: UserRow } | null;
@@ -45,12 +53,16 @@ export function UsersView({
   totalUsers,
   roles,
   filters,
+  iAmSuper,
+  log,
 }: {
   lang: Lang;
   rows: UserRow[];
   totalUsers: number;
   roles: RoleOption[];
   filters: Filters;
+  iAmSuper: boolean;
+  log: LogLine[];
 }) {
   const t = DICTS[lang];
   const [panel, setPanel] = useState<Panel>(null);
@@ -66,10 +78,10 @@ export function UsersView({
       return;
     }
     setRowError(null);
-    if (result.message === "inviteResent")
+    if (result.message === "inviteResent" || result.message === "inviteApproved" || result.message === "inviteCancelled")
       setToast(
         <>
-          {t.inviteResent}
+          {t[result.message]}
           <span dir="ltr">{result.email}</span>
         </>,
       );
@@ -101,17 +113,20 @@ export function UsersView({
         </>
       )}
 
+      <ActivityLog t={t} log={log} />
+
       {panel?.kind === "add" && (
         <UserForm
           t={t}
           roles={roles}
+          iAmSuper={iAmSuper}
           onClose={closePanel}
           onDone={(done) => {
             setPanel(null);
             setHighlight(done.userId);
             setToast(
               <>
-                {t.userAdded}
+                {done.kind === "requested" ? t.inviteRequested : t.userAdded}
                 <span dir="ltr">{done.email}</span>
               </>,
             );
@@ -122,6 +137,7 @@ export function UsersView({
         <UserForm
           t={t}
           roles={roles}
+          iAmSuper={iAmSuper}
           user={panel.user}
           onClose={closePanel}
           onDone={() => {
@@ -227,17 +243,64 @@ function FilterBar({ t, roles, filters, onAdd }: { t: Dict; roles: RoleOption[];
   );
 }
 
-function StatusBadge({ t, status }: { t: Dict; status: UserRow["status"] }) {
-  const tone = {
-    ACTIVE: "bg-[#DCFCE7] text-[#15803D]",
-    INVITED: "bg-[#FEF3C7] text-[#B45309]",
-    DEACTIVATED: "bg-[#F3F4F6] text-[#4B5563]",
-  }[status];
+function StatusBadge({ t, status, approval }: { t: Dict; status: UserRow["status"]; approval?: boolean }) {
+  // Design v106: Invited is blue; an outside invite waiting for a second
+  // Super Admin is amber.
+  const tone = approval
+    ? "bg-[#FEF3C7] text-[#92400E]"
+    : {
+        ACTIVE: "bg-[#DCFCE7] text-[#15803D]",
+        INVITED: "bg-[#DBEAFE] text-[#1D4ED8]",
+        DEACTIVATED: "bg-[#F3F4F6] text-[#4B5563]",
+      }[status];
   return (
     <span className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold ${tone}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {t[`status${status}`]}
+      {approval ? t.statusAPPROVAL : t[`status${status}`]}
     </span>
+  );
+}
+
+function PendingButtons({ t, user, onRowResult }: { t: Dict; user: UserRow; onRowResult: (r: RowActionResult) => void }) {
+  const [pending, startTransition] = useTransition();
+  if (user.status !== "INVITED" || !user.canManage) return null;
+  const run = (fn: () => Promise<RowActionResult>) => startTransition(async () => onRowResult(await fn()));
+  return (
+    <div className="flex flex-wrap gap-2">
+      {user.canApprove && (
+        <button type="button" disabled={pending} aria-label={`${t.approve} ${user.email}`} onClick={() => run(() => approveInvite(user.id))} className={`${smallPrimaryButtonClass} h-9 px-3 text-[13px]`}>
+          {t.approve}
+        </button>
+      )}
+      {user.canCancel && (
+        <button type="button" disabled={pending} aria-label={`${t.cancelInvite} ${user.email}`} onClick={() => run(() => cancelInvite(user.id))} className={`${secondaryButtonClass} h-9 px-3 text-[13px]`}>
+          {pending ? <Spinner /> : null}
+          {t.cancelInvite}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ActivityLog({ t, log }: { t: Dict; log: LogLine[] }) {
+  return (
+    <section aria-labelledby="ops-log" className="flex flex-col gap-2.5 rounded-xl border border-[#E5E7EB] bg-white p-4 min-[900px]:p-5">
+      <h2 id="ops-log" className="m-0 text-[16px] font-bold">
+        {t.activityLog}
+      </h2>
+      {log.length === 0 ? (
+        <p className="m-0 text-[14px] text-[#6B7280]">{t.activityEmpty}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {log.map((l, i) => (
+            <li key={i} className="text-[14px] leading-normal text-[#374151]">
+              <span className="text-[#6B7280]">{l.d} · </span>
+              <span className="font-semibold">{l.w}</span> · {l.t}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -296,11 +359,14 @@ function UsersTable({ t, rows, highlight, onPanel, onRowResult }: RowProps) {
                 <RoleBadge name={u.roleName} />
               </td>
               <td className={td}>
-                <StatusBadge t={t} status={u.status} />
+                <div className="flex flex-col items-start gap-2">
+                  <StatusBadge t={t} status={u.status} approval={u.approval} />
+                  <PendingButtons t={t} user={u} onRowResult={onRowResult} />
+                </div>
               </td>
               <td className={`${td} whitespace-nowrap text-[#4B5563]`}>{u.status === "INVITED" ? "-" : u.lastLogin}</td>
               <td className={`${td} w-14`}>
-                {u.isMe ? <span className="block w-10" /> : <RowMenu t={t} user={u} onPanel={onPanel} onRowResult={onRowResult} />}
+                {u.isMe || !u.canManage ? <span className="block w-10" /> : <RowMenu t={t} user={u} onPanel={onPanel} onRowResult={onRowResult} />}
               </td>
             </tr>
           ))}
@@ -330,10 +396,11 @@ function UserCards({ t, rows, highlight, onPanel, onRowResult }: RowProps) {
             </span>
             <div className="flex flex-wrap gap-1.5">
               <RoleBadge name={u.roleName} />
-              <StatusBadge t={t} status={u.status} />
+              <StatusBadge t={t} status={u.status} approval={u.approval} />
             </div>
+            <PendingButtons t={t} user={u} onRowResult={onRowResult} />
           </div>
-          {!u.isMe && <RowMenu t={t} user={u} onPanel={onPanel} onRowResult={onRowResult} />}
+          {!u.isMe && u.canManage && <RowMenu t={t} user={u} onPanel={onPanel} onRowResult={onRowResult} />}
         </li>
       ))}
     </ul>
@@ -395,7 +462,7 @@ function RowMenu({
             <Pencil />
             {t.edit}
           </button>
-          {user.status === "INVITED" && (
+          {user.status === "INVITED" && !user.approval && (
             <button type="button" role="menuitem" className={item} onClick={() => run(() => resendInvite(user.id))}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect width="20" height="16" x="2" y="4" rx="2" />
@@ -480,12 +547,14 @@ function DeactivateDialog({
 function UserForm({
   t,
   roles,
+  iAmSuper,
   user,
   onClose,
   onDone,
 }: {
   t: Dict;
   roles: RoleOption[];
+  iAmSuper: boolean;
   user?: UserRow;
   onClose: () => void;
   onDone: (done: NonNullable<UserFormState["done"]>) => void;
@@ -495,6 +564,10 @@ function UserForm({
     values: user ? { name: user.name, email: user.email, roleId: user.roleId } : { name: "", email: "", roleId: "" },
   });
   const [roleId, setRoleId] = useState(state.values?.roleId ?? "");
+  const [email, setEmail] = useState(state.values?.email ?? "");
+  const external = !user && iAmSuper && email.includes("@") && !email.trim().toLowerCase().endsWith("@getomnirent.com");
+  // Only roles this person may grant, plus the user's current one.
+  const choices = roles.filter((r) => r.grantable || r.id === user?.roleId);
   const handled = useRef<number | null>(null);
   useEffect(() => {
     if (state.done && handled.current !== state.done.at) {
@@ -559,6 +632,7 @@ function UserForm({
               type="email"
               dir="ltr"
               defaultValue={values.email}
+              onChange={(e) => setEmail(e.target.value)}
               readOnly={editing}
               autoComplete="off"
               placeholder="name@getomnirent.com"
@@ -567,6 +641,11 @@ function UserForm({
               className={`${inputClass} rtl:text-right read-only:bg-[#F3F4F6] read-only:text-[#4B5563]`}
             />
             {state.emailError && <FieldError id="uemail-error">{t[state.emailError]}</FieldError>}
+            {external && !state.emailError && (
+              <p role="note" className="m-0 rounded-lg bg-[#FFFBEB] px-3 py-2.5 text-[13px] leading-normal text-[#92400E]">
+                {t.extEmailNote}
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="urole" className="text-[14px] font-medium">
@@ -586,7 +665,7 @@ function UserForm({
                 <option value="" disabled>
                   {t.chooseRole}
                 </option>
-                {roles.map((r) => (
+                {choices.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
                   </option>
@@ -606,6 +685,7 @@ function UserForm({
                     ? `${t.reaches} ${selected.modules}`
                     : ""}
             </span>
+            {!lockRole && <span className="text-[13px] text-[#6B7280]">{iAmSuper ? t.roleNoteSuper : t.roleNoteLimited}</span>}
           </div>
         </div>
       </Drawer>

@@ -7,7 +7,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAct } from "@/lib/access";
 import { getLang } from "@/lib/lang";
 import { TRIAL_PLANS_DICTS } from "@/lib/trial-plans-i18n";
 import { applyForm, checkForm, formModules, normalize, validate, type FormErrors, type SiteSettings, type TrialPlansForm } from "@/lib/trial-plans-rules";
@@ -24,7 +24,7 @@ type Answer =
 
 export async function saveTrialPlansAction(input: { form: unknown; version: unknown }): Promise<Answer> {
   const me = await getCurrentUser();
-  if (!me || !canAccess(me.moduleKeys, "trial_plans")) return { ok: false, error: "signedOut" };
+  if (!me || !canAct(me.actKeys, "trial_plans")) return { ok: false, error: "signedOut" };
   const form = input?.form;
   const version = input?.version;
   if (!checkForm(form) || typeof version !== "number" || !Number.isInteger(version) || version < 0) return { ok: false, error: "failed" };

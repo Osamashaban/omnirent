@@ -14,12 +14,26 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const TEMPLATES = { alert: "omnirent_alert", reminder: "omnirent_alert_reminder" } as const;
+//   omnirent_payment_receipt body: "{{1}}\n{{2}}\n{{3}}", one URL button
+//                            "View receipt" to https://app.getomnirent.com/receipt/{{1}}
+//                            (design v106: sent only when Ops turns it on)
+
+export const TEMPLATES = { alert: "omnirent_alert", reminder: "omnirent_alert_reminder", receipt: "omnirent_payment_receipt" } as const;
 
 export type WaResult = { status: "sent"; id: string } | { status: "failed"; error: string } | { status: "notSetUp" };
 
 export function whatsappConfigured(): boolean {
   return Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+}
+
+// Design v106 (Samer's audit): staging must never message real people. Only
+// production (Vercel's production deployment) sends to the real number;
+// everywhere else every message goes to WHATSAPP_TEST_NUMBER, or nowhere
+// when that isn't set.
+export function deliverTo(to: string, env: Record<string, string | undefined> = process.env): string | null {
+  if (env.VERCEL_ENV === "production") return to.replace(/\D/g, "");
+  const test = (env.WHATSAPP_TEST_NUMBER ?? "").replace(/\D/g, "");
+  return test.length >= 8 ? test : null;
 }
 
 // The number messages come from, as shown to owners.
@@ -38,8 +52,9 @@ export async function sendTemplate(o: {
   alertId: string;
 }): Promise<WaResult> {
   if (!whatsappConfigured()) return { status: "notSetUp" };
-  const to = o.to.replace(/\D/g, "");
-  if (to.length < 8) return { status: "failed", error: "no mobile" };
+  if (o.to.replace(/\D/g, "").length < 8) return { status: "failed", error: "no mobile" };
+  const to = deliverTo(o.to);
+  if (!to) return { status: "notSetUp" };
   try {
     const res = await fetch(`https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
       method: "POST",

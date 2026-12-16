@@ -7,7 +7,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAct } from "@/lib/access";
 import { isRowId } from "@/lib/action-args";
 import { deleteLead, loadLeads, saveNote, saveOwner, saveStatus } from "@/lib/leads-data";
 import { NOTE_MAX, PICKABLE, type LeadStatus } from "@/lib/leads-rules";
@@ -20,7 +20,7 @@ const failed: Fail = { ok: false, error: "failed" };
 
 async function member(): Promise<CurrentUser | null> {
   const user = await getCurrentUser();
-  return user && canAccess(user.moduleKeys, "leads") ? user : null;
+  return user && canAct(user.actKeys, "leads") ? user : null;
 }
 
 async function fresh(): Promise<Done> {
