@@ -345,3 +345,52 @@ test("every reader of the trial and plan settings uses what Ops saved, not the f
   assert.match(read("app/site/config.json/route.ts"), /publicSettings\(await getSiteSettings\(\)\)/);
   assert.match(read("lib/owner-signup.ts"), /\(await getSiteSettings\(\)\)\.trialDays/);
 });
+
+// ---------------------------------------------------------------------------
+// Plans with modules (Claude Design v105)
+
+test("v105: each plan's modules round-trip through the form", () => {
+  const f = goodForm();
+  assert.deepEqual(f.plans.find((p) => p.id === "business").mods, { waAlerts: true, team: "0", reviews: true });
+  assert.equal(f.plans.find((p) => p.id === "growth").mods.team, "10");
+  f.plans.find((p) => p.id === "growth").mods.reviews = true;
+  const s = applyForm(f, fileSettings);
+  assert.equal(s.plans.find((p) => p.id === "growth").modules.reviews, true);
+  const back = toForm(normalize(JSON.parse(JSON.stringify(s)), fileSettings));
+  assert.equal(back.plans.find((p) => p.id === "growth").mods.reviews, true);
+});
+
+test("v105: account extras are kept but never reach the landing page", () => {
+  const f = goodForm();
+  f.extras = [{ id: "x1", acc: "b1", mod: "reviews", until: "2027-03-16", by: "Ops", note: "Pilot", at: "2026-12-16T10:00:00.000Z" }];
+  const s = applyForm(f, fileSettings);
+  assert.equal(s.extras.length, 1);
+  assert.equal(s.extras[0].brokerId, "b1");
+  assert.ok(!("extras" in publicSettings(s)));
+  assert.ok(!JSON.stringify(publicSettings(s)).includes("Pilot"));
+  assert.equal(toForm(s).extras[0].note, "Pilot");
+});
+
+test("v105: the change list names module changes and extras (extras internal)", () => {
+  const a = goodForm();
+  const b = structuredClone(a);
+  b.plans.find((p) => p.id === "growth").mods.reviews = true;
+  b.extras = [{ id: "x1", acc: "b1", mod: "reviews", until: "", by: "Ops", note: "", at: "" }];
+  const c = changes(a, b, "en", { onPlan: { growth: 3 }, accounts: { b1: { name: "Nile Stays" } } });
+  const plan = c.find((x) => x.t.includes(b.plans.find((p) => p.id === "growth").en));
+  assert.ok(plan && plan.pub);
+  assert.match(plan.t, /3/);
+  const extra = c.find((x) => x.t.includes("Nile Stays"));
+  assert.ok(extra && !extra.pub);
+  assert.equal(changesBoth(a, b, { accounts: { b1: { name: "Nile Stays" } } }).length, c.length);
+});
+
+test("v105: the form check refuses bad modules and bad extras", () => {
+  const f = goodForm();
+  f.plans[0].mods.team = "7";
+  assert.equal(checkForm(f), false);
+  const g = goodForm();
+  g.extras = [{ id: "x1", acc: "b1", mod: "inbox", until: "", by: "", note: "", at: "" }];
+  assert.equal(checkForm(g), false);
+  assert.equal(checkForm(goodForm()), true);
+});

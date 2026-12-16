@@ -19,7 +19,7 @@ export const LEVELS = ["urgent", "important", "info", "ops"] as const;
 export type Level = (typeof LEVELS)[number];
 export const OWNER_LEVELS: Level[] = ["urgent", "important", "info"];
 
-export const KINDS = ["reconnect", "listing", "request", "link", "retry", "warning", "price", "inquiry", "booking", "cancel", "missed"] as const;
+export const KINDS = ["reconnect", "listing", "request", "link", "retry", "warning", "price", "inquiry", "booking", "cancel", "missed", "review", "guestrev"] as const;
 export type Kind = (typeof KINDS)[number];
 
 // ---------------------------------------------------------------------------
@@ -43,11 +43,16 @@ export const EVENT_RULES: Record<string, { level: Level; kind: Kind }> = {
   booking_modification: { level: "info", kind: "booking" },
   booking_cancellation: { level: "info", kind: "cancel" },
   non_acked_booking: { level: "ops", kind: "missed" },
+  // Reviews (design v105). Raised by lib/review-data.ts, not straight from
+  // the partner's event, because the level depends on the score.
+  review_new: { level: "info", kind: "review" },
+  review_low: { level: "important", kind: "review" },
+  guest_review_due: { level: "important", kind: "guestrev" },
 };
 
-// Guest messages and reviews are left out on purpose: Airbnb and
-// Booking.com already notify owners about those.
-export const IGNORED_EVENTS = ["message", "review"];
+// Guest messages are left out on purpose: Airbnb and Booking.com already
+// notify owners about those. Reviews come through lib/review-data.ts.
+export const IGNORED_EVENTS = ["message", "review", "updated_review"];
 
 export function ruleFor(event: string): { level: Level; kind: Kind } | null {
   return EVENT_RULES[event] ?? null;
@@ -62,8 +67,10 @@ export function bookingEvent(status: string): "booking_new" | "booking_modificat
 
 // Which part of the broker app an alert belongs to, so only people whose
 // role opens that area see it and get it (v102 roles).
-export type AlertArea = "chan" | "book" | "cal";
+export type AlertArea = "chan" | "book" | "cal" | "guests";
 export function areaOf(kind: string): AlertArea {
+  // Reviews sit with Guests in the team roles.
+  if (kind === "review" || kind === "guestrev") return "guests";
   if (kind === "price") return "cal";
   if (kind === "reconnect" || kind === "listing" || kind === "retry" || kind === "warning") return "chan";
   return "book";
@@ -74,7 +81,7 @@ export function areaOf(kind: string): AlertArea {
 // own once the partner reports the problem gone, or through their fix.
 export function canMarkDone(level: string, kind: string): boolean {
   if (level === "info") return true;
-  return kind === "price" || kind === "inquiry" || kind === "warning";
+  return kind === "price" || kind === "inquiry" || kind === "warning" || kind === "review";
 }
 
 // ---------------------------------------------------------------------------
@@ -301,6 +308,8 @@ export type AlertParams = {
   status?: string;
   expiresAt?: string;
   n?: number;
+  // Reviews: the score as shown ("3 / 5").
+  score?: string;
 };
 
 export function readParams(raw: unknown): AlertParams {
@@ -333,6 +342,8 @@ export function alertText(
     msg: p.msg ?? "",
     date: p.date ? dayText(lang, p.date) : "",
     code: p.code ?? "",
+    score: p.score ?? "",
+    n: p.n != null ? num(p.n) : "",
   };
   let title = k.t;
   let d = k.d;
@@ -360,6 +371,13 @@ export function alertText(
     case "price":
       if (!p.date) title = k.tNoDate;
       if (!p.msg) d = k.dNoMsg;
+      break;
+    case "review":
+      if (a.event === "review_low") title = k.tLow;
+      if (!p.msg) d = k.dNoText;
+      break;
+    case "guestrev":
+      if (p.n === 1) title = k.tOne;
       break;
     case "booking":
       if (a.event === "booking_modification") {

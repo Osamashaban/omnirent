@@ -92,6 +92,7 @@ export const SECTION_AREA: Record<string, Area> = {
   channels: "chan",
   bookings: "book",
   guests: "guests",
+  reviews: "guests",
 };
 
 // First page someone can open, for after sign-in or when Home is off.

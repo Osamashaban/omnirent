@@ -513,6 +513,10 @@ function hrefFor(a: { kind: string; bookingId: string | null; params: AlertParam
     case "listing":
     case "warning":
       return { action: "href", href: "/broker/channels" };
+    case "review":
+      return { action: "href", href: "/broker/reviews" };
+    case "guestrev":
+      return { action: "href", href: "/broker/reviews?tab=guests" };
     default:
       return { action: "none", href: "" };
   }
@@ -960,3 +964,12 @@ export async function opsReceiveAgain(me: { name: string }, id: unknown): Promis
 
 export { ALERTS_SENDER_DISPLAY };
 export type { AlertDict };
+
+// Closes a review's open alerts once the owner dealt with it (design v105):
+// the guest review sent, or a reply posted.
+export async function closeReviewAlerts(brokerId: string, kind: "review" | "guestrev", reviewId: string, by: string, how: string, now = new Date()): Promise<void> {
+  await prisma.alert.updateMany({
+    where: { brokerId, kind, status: "open", key: { endsWith: `:${reviewId}` } },
+    data: { status: "fixed", fixedAt: now, fixedBy: by, fixedHow: how },
+  });
+}
