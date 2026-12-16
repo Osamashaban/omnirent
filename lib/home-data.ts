@@ -269,7 +269,8 @@ export type SetupInput = {
   site?: Pick<SiteSettings, "plans" | "trialPlan" | "hostelTrialPlan" | "whatsappCountry" | "whatsappNumber">;
 };
 
-export async function loadHome(brokerId: string, userName: string, lang: HomeLang, now = new Date()): Promise<HomeData> {
+// only: the properties a team member was given (null = all of them).
+export async function loadHome(brokerId: string, userName: string, lang: HomeLang, now = new Date(), only: string[] | null = null): Promise<HomeData> {
   const today = calendarToday(now);
   const g = await gather(brokerId, today);
   await rememberStep(g, now);
@@ -288,7 +289,7 @@ export async function loadHome(brokerId: string, userName: string, lang: HomeLan
     now,
   );
   if (!g.facts.live) return base;
-  return { ...base, ...(await dashboard(brokerId, g, today, lang, now)) };
+  return { ...base, ...(await dashboard(brokerId, g, today, lang, now, only)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -454,7 +455,7 @@ export function setupView(s: SetupInput, userName: string, lang: HomeLang, now: 
   };
 }
 
-async function dashboard(brokerId: string, g: Awaited<ReturnType<typeof gather>>, today: string, lang: HomeLang, now: Date) {
+async function dashboard(brokerId: string, g: Awaited<ReturnType<typeof gather>>, today: string, lang: HomeLang, now: Date, only: string[] | null = null) {
   const t = HOME_DICTS[lang];
   const hostel = g.facts.hostel;
   const last = addDays(today, 14);
@@ -462,6 +463,7 @@ async function dashboard(brokerId: string, g: Awaited<ReturnType<typeof gather>>
     prisma.channelBooking.findMany({
       where: {
         brokerId,
+        ...(only ? { propertyId: { in: only } } : {}),
         OR: [
           { arrival: { lt: new Date(last) }, departure: { gte: new Date(today) } },
           { bookedAt: { gte: new Date(Date.now() - 2 * 86_400_000) } },
@@ -470,7 +472,7 @@ async function dashboard(brokerId: string, g: Awaited<ReturnType<typeof gather>>
       },
       include: { payments: { select: { kind: true, amount: true } } },
     }),
-    hostel ? Promise.resolve(0) : prisma.bookingRequest.count({ where: { brokerId, status: "open", expiresAt: { gt: now } } }),
+    hostel ? Promise.resolve(0) : prisma.bookingRequest.count({ where: { brokerId, status: "open", expiresAt: { gt: now }, ...(only ? { propertyId: { in: only } } : {}) } }),
     prisma.calendarChange.findFirst({ where: { brokerId, status: "LIVE", sentAt: { not: null } }, orderBy: { sentAt: "desc" }, select: { sentAt: true } }),
   ]);
 

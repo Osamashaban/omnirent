@@ -920,6 +920,8 @@ export function currencyLabel(currency: string, lang: "ar" | "en"): string {
 
 // "EGP 7,800" in English, "7,800 ج.م" in Arabic.
 export function formatMoney(amount: number, currency: string, lang: "ar" | "en"): string {
+  // A role that hides prices gets NaN in place of amounts (Account settings v103).
+  if (!Number.isFinite(amount)) return "–";
   const n = amount.toLocaleString("en-US", { maximumFractionDigits: 2 });
   return lang === "en" ? `${currency} ${n}` : `${n} ${currencyLabel(currency, lang)}`;
 }

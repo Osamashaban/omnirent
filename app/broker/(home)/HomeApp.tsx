@@ -5,6 +5,7 @@
 // help and "what happens when you go live". The check before going live and
 // the going-live dialogs. After going live: the daily dashboard.
 
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Toast } from "@/components/ops/Overlay";
@@ -119,7 +120,7 @@ export function HomeApp({ data: initial }: { data: HomeData }) {
     const r = await goLive();
     if (!r.ok) {
       setBusy(false);
-      return say(r.error === "signedOut" ? t.failed : t.finishFirst);
+      return say(r.error === "noRole" ? TEAM_DICTS[data.lang].notAllowed : r.error === "signedOut" ? t.failed : t.finishFirst);
     }
     const names = new Map(data.goLivePlatforms.map((p) => [p.id, p.name]));
     let list: SyncRow[] = r.platforms.map((id) => ({ id, name: names.get(id) ?? id, st: "sending" }));

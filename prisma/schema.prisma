@@ -361,6 +361,14 @@ model Broker {
   onboardingNotes OnboardingNote[]
   leads           Lead[]
   payments        BrokerPayment[]
+  roles           BrokerRole[]
+  teamLog         BrokerTeamLog[]
+
+  // Closed by the owner from Account settings (design v103): status is then
+  // DEACTIVATED and closedAt says when. Data is kept 30 days; Ops can reopen
+  // the account (Reactivate) in that time.
+  closedAt     DateTime?
+  closedByName String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -388,6 +396,19 @@ model BrokerUser {
   activatedAt DateTime?
   lastLoginAt DateTime?
 
+  // Account settings (design v103). Every person at the company has a role.
+  // Empty only for a moment after Ops adds a broker: the first page load
+  // makes the built-in roles and gives the first person the Owner role (see
+  // lib/team-data.ts).
+  roleId            String?
+  role              BrokerRole? @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  // Which properties they see: all, or the chosen ones (property ids).
+  // autoAddProperties adds properties created later to the chosen ones.
+  allProperties     Boolean     @default(true)
+  propertyIds       String[]    @default([])
+  autoAddProperties Boolean     @default(true)
+  deactivatedAt     DateTime?
+
   sessions          BrokerSession[]
   tokens            BrokerToken[]
   propertiesCreated Property[]
@@ -398,6 +419,44 @@ model BrokerUser {
   updatedAt DateTime @updatedAt
 
   @@index([brokerId])
+  @@index([roleId])
+}
+
+// A role at a broker company (design v103, Roles and access). kind is
+// "owner" or "admin" (fixed), "manager" or "front" (ready-made, editable) or
+// "custom". name is empty for the built-in roles until someone renames one,
+// so they show in the reader's language.
+model BrokerRole {
+  id           String       @id @default(cuid())
+  brokerId     String
+  broker       Broker       @relation(fields: [brokerId], references: [id], onDelete: Restrict)
+  kind         String
+  name         String?
+  // One level per area: { home, props, cal, chan, book, guests, team, bill }
+  // each "none", "view" or "edit".
+  access       Json
+  seesMoney    Boolean      @default(true)
+  seesContacts Boolean      @default(true)
+  users        BrokerUser[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([brokerId])
+}
+
+// "Recent team changes" on Account settings: who did what. Names are copied
+// in, so an entry still reads right after someone is removed.
+model BrokerTeamLog {
+  id        String   @id @default(cuid())
+  brokerId  String
+  broker    Broker   @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  byName    String
+  kind      String
+  params    Json
+  createdAt DateTime @default(now())
+
+  @@index([brokerId, createdAt])
 }
 
 // One row per signed-in browser, like Session for Ops users.
@@ -1124,6 +1183,8 @@ model PhoneCode {
   id              String    @id @default(cuid())
   phone           String // E.164
   channel         String // "whatsapp" or "sms"
+  // "signup" (landing page) or "transfer" (ownership transfer, design v103).
+  purpose         String    @default("signup")
   codeHash        String
   expiresAt       DateTime
   wrongTries      Int       @default(0)

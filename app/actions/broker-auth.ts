@@ -35,7 +35,7 @@ export type BrokerSignInState = {
   keep?: boolean;
   emailError?: true;
   passwordError?: true;
-  alert?: { kind: "wrong"; attemptsLeft: number } | { kind: "locked" | "deactivated" | "notActivated" };
+  alert?: { kind: "wrong"; attemptsLeft: number } | { kind: "locked" | "deactivated" | "notActivated" | "closed" };
 };
 
 export async function brokerSignIn(_prev: BrokerSignInState, form: FormData): Promise<BrokerSignInState> {
@@ -81,6 +81,7 @@ export async function brokerSignIn(_prev: BrokerSignInState, form: FormData): Pr
   }
 
   // Only someone who knows the password learns that the account is off.
+  if (user.broker.status !== "ACTIVE" && user.broker.closedAt) return { ...state, alert: { kind: "closed" } };
   if (user.status !== "ACTIVE" || user.broker.status !== "ACTIVE") return { ...state, alert: { kind: "deactivated" } };
 
   await prisma.$transaction([

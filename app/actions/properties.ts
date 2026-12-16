@@ -12,6 +12,8 @@ import { pushRestrictions } from "@/lib/channex-ari";
 import { unitHasUpcomingBookings } from "@/lib/channel-data";
 import { SYNC_STALE_MS, isSyncStage, readSyncError, sellWindow, type SyncError, type SyncStage } from "@/lib/channex-payload";
 import { runPublish } from "@/lib/channex-sync";
+import { may, notAllowed, propertyInScope } from "@/lib/team-access";
+import { addNewPropertyToTeam } from "@/lib/team-data";
 import { getCurrentBroker } from "@/lib/broker-auth";
 import { isRowId } from "@/lib/action-args";
 import { defaultNames, loadPropertyInclude, stepContext } from "@/lib/property-data";
@@ -32,7 +34,7 @@ import {
 export type SaveResult =
   | { ok: true; id: string; form: PropertyForm; stepsDone: number; savedAt: number }
   | { ok: false; errors: FormErrors }
-  | { ok: false; error: "signedOut" | "notFound" | "failed" | "unitBooked" };
+  | { ok: false; error: "signedOut" | "noRole" | "notFound" | "failed" | "unitBooked" };
 
 // Saves the whole form. "next" first checks the current step and refuses to
 // move on while it has mistakes; "draft" saves whatever is there, as long as
@@ -40,6 +42,7 @@ export type SaveResult =
 export async function saveProperty(input: { id: string | null; step: number; mode: "next" | "draft"; form: unknown }): Promise<SaveResult> {
   const current = await getCurrentBroker();
   if (!current) return { ok: false, error: "signedOut" };
+  if (!may(current, "props") || (input?.id ? !propertyInScope(current, input.id) : false)) return notAllowed;
   const names = await defaultNames();
   const form = readForm(input?.form, names);
   const step = Number.isInteger(input?.step) && input.step >= 1 && input.step <= STEP_COUNT ? input.step : null;
@@ -142,6 +145,7 @@ export async function saveProperty(input: { id: string | null; step: number; mod
       }
       return property.id;
     });
+    if (!existing) await addNewPropertyToTeam(current.broker.id, id, current.user.id);
 
     const saved = await prisma.property.findUniqueOrThrow({ where: { id }, include: loadPropertyInclude });
     revalidatePath("/broker/properties");
@@ -163,9 +167,10 @@ export type SyncState = {
 // "Save and publish": sends the property to Channex in the background. The
 // broker can stay and watch (syncState), or leave. A property is only
 // published once every step is complete, and one publish runs at a time.
-export async function publishProperty(propertyId: string): Promise<{ ok: true } | { ok: false; error: "signedOut" | "notFound" | "incomplete" | "busy" | "unavailable" }> {
+export async function publishProperty(propertyId: string): Promise<{ ok: true } | { ok: false; error: "signedOut" | "noRole" | "notFound" | "incomplete" | "busy" | "unavailable" }> {
   const current = await getCurrentBroker();
   if (!current) return { ok: false, error: "signedOut" };
+  if (!may(current, "props") || !propertyInScope(current, propertyId)) return notAllowed;
   if (!isRowId(propertyId)) return { ok: false, error: "notFound" };
   if (!channexConfigured()) return { ok: false, error: "unavailable" };
   const property = await prisma.property.findFirst({ where: { id: propertyId, brokerId: current.broker.id, archivedAt: null }, include: loadPropertyInclude });
@@ -193,6 +198,7 @@ export async function publishProperty(propertyId: string): Promise<{ ok: true } 
 export async function syncState(propertyId: string): Promise<SyncState | null> {
   const current = await getCurrentBroker();
   if (!current || !isRowId(propertyId)) return null;
+  if (!may(current, "props", "view") || !propertyInScope(current, propertyId)) return null;
   const p = await prisma.property.findFirst({
     where: { id: propertyId, brokerId: current.broker.id },
     select: { status: true, syncStage: true, syncError: true, syncStartedAt: true },
@@ -214,6 +220,7 @@ export async function syncState(propertyId: string): Promise<SyncState | null> {
 export async function archiveProperty(propertyId: string): Promise<RowResult> {
   const current = await getCurrentBroker();
   if (!current || !isRowId(propertyId)) return { ok: false };
+  if (!may(current, "props") || !propertyInScope(current, propertyId)) return { ok: false };
   const property = await prisma.property.findFirst({
     where: { id: propertyId, brokerId: current.broker.id, archivedAt: null },
     select: { channexId: true, unitTypes: { select: { rates: { where: { parentId: null }, select: { channexId: true } } } } },
@@ -245,6 +252,7 @@ export type CopyParts = { units: boolean; rates: boolean; policies: boolean; tax
 export async function duplicateProperty(propertyId: string, nickname: unknown, parts: unknown): Promise<RowResult | { ok: false; error: "nickname" }> {
   const current = await getCurrentBroker();
   if (!current || !isRowId(propertyId) || typeof parts !== "object" || parts === null) return { ok: false };
+  if (!may(current, "props") || !propertyInScope(current, propertyId)) return { ok: false };
   const name = typeof nickname === "string" ? nickname.trim().slice(0, 80) : "";
   if (!name) return { ok: false, error: "nickname" };
   const want = parts as Record<string, unknown>;
@@ -304,6 +312,7 @@ export async function duplicateProperty(propertyId: string, nickname: unknown, p
     }
     return property;
   });
+  await addNewPropertyToTeam(current.broker.id, created.id, current.user.id);
   revalidatePath("/broker/properties");
   return { ok: true, id: created.id };
 }
@@ -312,6 +321,7 @@ export async function duplicateProperty(propertyId: string, nickname: unknown, p
 export async function suggestCopyName(propertyId: string): Promise<string> {
   const current = await getCurrentBroker();
   if (!current || !isRowId(propertyId)) return "";
+  if (!may(current, "props") || !propertyInScope(current, propertyId)) return "";
   const own = await prisma.property.findMany({ where: { brokerId: current.broker.id }, select: { id: true, nickname: true } });
   const source = own.find((p) => p.id === propertyId);
   return source ? copyNickname(source.nickname, own.map((p) => p.nickname)) : "";

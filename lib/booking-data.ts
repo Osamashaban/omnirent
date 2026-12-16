@@ -104,6 +104,7 @@ export type BookingView = {
 
 export type RequestView = {
   id: string;
+  propertyId: string | null;
   kind: "req" | "inq" | "alt";
   // A change request: the booking it changes.
   bookingId: string | null;
@@ -285,6 +286,7 @@ export async function loadBookings(brokerId: string, names: { direct: string; de
       const u = r.unitTypeId ? units.get(r.unitTypeId) : undefined;
       return {
         id: r.id,
+        propertyId: r.propertyId ?? u?.propertyId ?? null,
         kind: r.kind === "inq" ? "inq" : r.kind === "alt" ? "alt" : "req",
         bookingId: r.bookingId,
         guest: r.guestName || "-",

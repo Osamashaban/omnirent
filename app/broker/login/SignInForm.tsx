@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { brokerSignIn, type BrokerSignInState } from "@/app/actions/broker-auth";
 import { BROKER_DICTS } from "@/lib/broker-i18n";
+import { TEAM_DICTS } from "@/lib/team-i18n";
 import type { Lang } from "@/lib/i18n";
 import { Spinner } from "@/components/ops/icons";
 import {
@@ -16,9 +17,13 @@ import {
 } from "@/components/broker/BrokerAuthShell";
 import { EyeButton } from "@/components/broker/PasswordFields";
 
-export function SignInForm({ lang, initialEmail }: { lang: Lang; initialEmail: string }) {
+export function SignInForm({ lang, initialEmail, closed = false }: { lang: Lang; initialEmail: string; closed?: boolean }) {
   const b = BROKER_DICTS[lang];
-  const [state, action, pending] = useActionState<BrokerSignInState, FormData>(brokerSignIn, { email: initialEmail, keep: true });
+  const [state, action, pending] = useActionState<BrokerSignInState, FormData>(brokerSignIn, {
+    email: initialEmail,
+    keep: true,
+    ...(closed ? { alert: { kind: "closed" as const } } : {}),
+  });
   const [visible, setVisible] = useState(false);
   const alert = state.alert;
   const alertText = !alert
@@ -29,7 +34,9 @@ export function SignInForm({ lang, initialEmail }: { lang: Lang; initialEmail: s
         ? b.lockedOut
         : alert.kind === "deactivated"
           ? b.deactivated
-          : b.notActivated;
+          : alert.kind === "closed"
+            ? TEAM_DICTS[lang].closedSignIn
+            : b.notActivated;
 
   return (
     <>

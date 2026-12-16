@@ -9,6 +9,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { linksInScope, may, notAllowed, scopeOf, unitTypesInScope } from "@/lib/team-access";
 import { getCurrentBroker, type CurrentBroker } from "@/lib/broker-auth";
 import { isRowId } from "@/lib/action-args";
 import { getLang } from "@/lib/lang";
@@ -35,7 +36,7 @@ import {
   type SyncOutcome,
 } from "@/lib/channel-data";
 
-type Fail = { ok: false; error: "signedOut" | "failed" };
+type Fail = { ok: false; error: "signedOut" | "failed" | "noRole" };
 const signedOut: Fail = { ok: false, error: "signedOut" };
 const failed: Fail = { ok: false, error: "failed" };
 
@@ -56,6 +57,7 @@ function readIds(raw: unknown, max = 500): string[] | null {
 export async function refreshChannels(): Promise<{ ok: true; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan", "view")) return notAllowed;
   return { ok: true, data: await fresh(current) };
 }
 
@@ -71,6 +73,7 @@ export async function connectPlatform(input: {
 }): Promise<{ ok: true; result: ConnectResult; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
   const p = platformOf(input?.platform);
   const fields = readFields(input?.fields ?? {});
   if (!p || !fields || p.how === "na" || p.id === "abb") return failed;
@@ -102,9 +105,10 @@ export async function connectPlatform(input: {
   return { ok: true, result, data: await fresh(current) };
 }
 
-export async function startAirbnb(): Promise<{ ok: true; url: string } | { ok: false; error: "signedOut" | "failed" | "noProperty" }> {
+export async function startAirbnb(): Promise<{ ok: true; url: string } | { ok: false; error: "signedOut" | "failed" | "noProperty" | "noRole" }> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
   const r = await airbnbStart(current.broker.id);
   return "url" in r ? { ok: true, url: r.url } : { ok: false, error: r.error };
 }
@@ -112,6 +116,7 @@ export async function startAirbnb(): Promise<{ ok: true; url: string } | { ok: f
 export async function askHelp(input: { platform: unknown; propertyId?: unknown }): Promise<{ ok: true } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
   const p = platformOf(input?.platform);
   if (!p) return failed;
   const propertyId = isRowId(input.propertyId) ? input.propertyId : null;
@@ -125,6 +130,7 @@ export async function askHelp(input: { platform: unknown; propertyId?: unknown }
 export async function linkUnit(input: { unitTypeId: unknown; platform: unknown; listingId: unknown }): Promise<{ ok: true; result: "ok" | "taken" | "failed"; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan") || !(await unitTypesInScope(current, input?.unitTypeId))) return notAllowed;
   const p = platformOf(input?.platform);
   if (!p || !isRowId(input.unitTypeId) || !isRowId(input.listingId)) return failed;
   const result = await linkListing(current.broker.id, input.unitTypeId, p.id, input.listingId);
@@ -134,6 +140,7 @@ export async function linkUnit(input: { unitTypeId: unknown; platform: unknown; 
 export async function unlinkUnit(input: { unitTypeId: unknown; platform: unknown }): Promise<{ ok: true; result: "ok" | "blocked" | "failed"; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan") || !(await unitTypesInScope(current, input?.unitTypeId))) return notAllowed;
   const p = platformOf(input?.platform);
   if (!p || !isRowId(input.unitTypeId)) return failed;
   const result = await unlink(current.broker.id, input.unitTypeId, p.id);
@@ -143,6 +150,7 @@ export async function unlinkUnit(input: { unitTypeId: unknown; platform: unknown
 export async function notThis(input: { unitTypeId: unknown; listingId: unknown }): Promise<{ ok: true; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan") || !(await unitTypesInScope(current, input?.unitTypeId))) return notAllowed;
   if (!isRowId(input?.unitTypeId) || !isRowId(input.listingId)) return failed;
   if (!(await dismissSuggestion(current.broker.id, input.unitTypeId, input.listingId))) return failed;
   return { ok: true, data: await fresh(current) };
@@ -152,6 +160,7 @@ export async function notThis(input: { unitTypeId: unknown; listingId: unknown }
 export async function confirmMatches(input: { unitTypeIds: unknown }): Promise<{ ok: true; n: number; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan") || (input?.unitTypeIds === null ? scopeOf(current) !== null : !(await unitTypesInScope(current, input?.unitTypeIds)))) return notAllowed;
   const ids = input?.unitTypeIds === null ? null : readIds(input?.unitTypeIds);
   if (input?.unitTypeIds !== null && !ids) return failed;
   const n = await confirmSuggestions(current.broker.id, ids);
@@ -161,6 +170,7 @@ export async function confirmMatches(input: { unitTypeIds: unknown }): Promise<{
 export async function saveRates(input: { unitTypeId: unknown; platform: unknown; plans: unknown }): Promise<{ ok: true; result: "ok" | "none" | "failed"; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan") || !current.access.seesMoney || !(await unitTypesInScope(current, input?.unitTypeId))) return notAllowed;
   const p = platformOf(input?.platform);
   if (!p || !isRowId(input.unitTypeId)) return failed;
   const result = await saveRatePlans(current.broker.id, input.unitTypeId, p.id, input.plans);
@@ -171,6 +181,7 @@ export async function saveRates(input: { unitTypeId: unknown; platform: unknown;
 export async function setSyncing(input: { linkIds: unknown; on: unknown }): Promise<{ ok: true; outcomes: SyncOutcome[]; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan") || !(await linksInScope(current, input?.linkIds))) return notAllowed;
   const ids = readIds(input?.linkIds, 200);
   if (!ids || typeof input.on !== "boolean") return failed;
   const brokerId = current.broker.id;
@@ -189,6 +200,7 @@ export async function setSyncing(input: { linkIds: unknown; on: unknown }): Prom
 export async function savePrice(input: { platform: unknown; mode: unknown; pct: unknown }): Promise<{ ok: true; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan") || !current.access.seesMoney) return notAllowed;
   const p = platformOf(input?.platform);
   const m = checkMarkup(input?.mode, input?.pct);
   if (!p || !m || p.how === "na") return failed;
@@ -199,6 +211,7 @@ export async function savePrice(input: { platform: unknown; mode: unknown; pct: 
 export async function disconnect(input: { platform: unknown }): Promise<{ ok: true; result: "ok" | "blocked"; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
   const p = platformOf(input?.platform);
   if (!p) return failed;
   const result = await disconnectPlatform(current.broker.id, p.id);
@@ -208,6 +221,7 @@ export async function disconnect(input: { platform: unknown }): Promise<{ ok: tr
 export async function pullListings(input: { listingIds: unknown }): Promise<{ ok: true; n: number; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
   const ids = readIds(input?.listingIds, 100);
   if (!ids || !ids.length) return failed;
   const n = await pullAirbnb(current.broker.id, current.user.id, ids, await getLang());
@@ -221,6 +235,7 @@ export async function pullListings(input: { listingIds: unknown }): Promise<{ ok
 export async function markRead(input: { ids: unknown }): Promise<{ ok: true } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan", "view")) return notAllowed;
   const ids = input?.ids === null ? null : readIds(input?.ids, 100);
   if (input?.ids !== null && !ids) return failed;
   await prisma.channelNotice.updateMany({ where: { brokerId: current.broker.id, readAt: null, ...(ids ? { id: { in: ids } } : {}) }, data: { readAt: new Date() } });
@@ -230,6 +245,7 @@ export async function markRead(input: { ids: unknown }): Promise<{ ok: true } | 
 export async function dismissIssue(input: { id: unknown }): Promise<{ ok: true; data: ChannelsData } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
   if (!isRowId(input?.id)) return failed;
   await prisma.channelIssue.updateMany({ where: { id: input.id, brokerId: current.broker.id, dismissedAt: null }, data: { dismissedAt: new Date() } });
   return { ok: true, data: await fresh(current) };

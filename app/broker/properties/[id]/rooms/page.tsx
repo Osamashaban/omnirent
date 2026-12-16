@@ -1,3 +1,5 @@
+import { NoAccessPage } from "@/components/broker/NoAccess";
+import { propertyVisible } from "@/lib/team-rules";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireBroker } from "@/lib/broker-auth";
@@ -19,6 +21,8 @@ type Props = { params: Promise<{ id: string }> };
 export default async function RoomsPage({ params }: Props) {
   const current = await requireBroker();
   const [{ id }, lang] = await Promise.all([params, getLang()]);
+  if (!propertyVisible(current.access, id)) notFound();
+  if (current.access.areas.props !== "edit") return <NoAccessPage current={current} lang={lang} title={PROPERTY_DICTS[lang].properties} section="properties" />;
   const data = await loadRooms(current.broker.id, id, lang);
   if (!data) notFound();
   return (

@@ -164,7 +164,8 @@ export async function setBrokerActive(brokerId: string, active: boolean): Promis
   if (!found) return { ok: false };
   await prisma.broker.update({
     where: { id: found.broker.id },
-    data: active ? { status: "ACTIVE", deactivatedAt: null } : { status: "DEACTIVATED", deactivatedAt: new Date() },
+    // Reactivating a closed account (Account settings v103) reopens it.
+    data: active ? { status: "ACTIVE", deactivatedAt: null, closedAt: null, closedByName: null } : { status: "DEACTIVATED", deactivatedAt: new Date() },
   });
   if (!active) await signOutBrokerEverywhere(found.broker.id);
   revalidatePath("/brokers");

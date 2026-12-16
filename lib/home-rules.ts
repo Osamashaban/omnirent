@@ -15,6 +15,7 @@ export function num(n: number): string {
 }
 
 export function money(n: number, lang: HomeLang, currency = "EGP"): string {
+  if (!Number.isFinite(n)) return "–";
   const v = num(Math.round(n));
   if (currency === "EGP") return lang === "ar" ? `${v} ج.م` : `EGP ${v}`;
   return lang === "ar" ? `${v} ${currency}` : `${currency} ${v}`;
