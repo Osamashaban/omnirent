@@ -286,11 +286,8 @@ export function BookingDetail({
           <span className="text-[14px]">
             {b.propertyName} · {unit}
           </span>
-          {isDir ? (
-            <span className="text-[13px] text-[#6B7280]">{t.sourceTxt(t.sources[b.source as keyof typeof t.sources] ?? t.sources.other)}</span>
-          ) : (
-            <span className="text-[13px] text-[#6B7280]">{t.otaEdit(b.platformName)}</span>
-          )}
+          {/* The source shows once, at the top (design v106). */}
+          {!isDir && <span className="text-[13px] text-[#6B7280]">{t.otaEdit(b.platformName)}</span>}
           {move && (
             <button type="button" onClick={() => setDlg({ k: "move" })} className={`${bbtn.secondary} mt-1 self-start text-[14px] min-[900px]:hidden`}>
               <Swap size={16} />

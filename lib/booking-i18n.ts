@@ -739,7 +739,7 @@ const en: BookingDict = {
   ratePerNight: (c: string) => `Price per night (${c})`,
   totalFor: (a: string, n: string) => `Total ${a} for ${n}`,
   status: "Status",
-  pendTitle: "Confirmation pending",
+  pendTitle: "Awaiting confirmation",
   pendBody: "Dates are closed. Confirms automatically when a payment is recorded.",
   confTitle: "Confirmed",
   confBody: "You agreed with the guest and aren’t waiting on anything.",
