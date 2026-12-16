@@ -15,6 +15,7 @@ import { deliverCode } from "./signup-codes";
 import { CODE_LOCK_MS, CODE_MAX_WRONG, CODE_TTL_MS, newCode, sendDecision, CODE_SEND_WINDOW_MS } from "./signup-rules";
 import { getSiteSettings } from "./site-settings";
 import { whatsappDisplay, whatsappLinkFor } from "./trial-plans-rules";
+import { MODULES, accountModules, teamFull, type AccountModules } from "./plan-modules";
 import { stopLink } from "./channel-data";
 import { TEAM_DICTS, fill, type TeamDict, type TeamLang } from "./team-i18n";
 import {
@@ -168,7 +169,15 @@ export type SettingsData = {
   properties: { id: string; name: string }[];
   log: { when: string; who: string; text: string }[];
   admins: { id: string; name: string }[];
-  billing: { plan: string; units: string; status: string; receipts: ReceiptView[]; whatsappLink: string } | null;
+  billing: {
+    plan: string;
+    units: string;
+    status: string;
+    receipts: ReceiptView[];
+    whatsappLink: string;
+    // What the plan includes (design v105): one line per module.
+    includes: { id: string; name: string; state: "included" | "extra" | "soon" | "off"; text: string }[];
+  } | null;
   whatsappLink: string;
 };
 
@@ -182,7 +191,11 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-export async function loadSettings(current: { user: BrokerUser; broker: { id: string; planId: string | null; trialEndsAt: Date | null; paidUntil: Date | null }; access: TeamAccess }, lang: TeamLang, now = new Date()): Promise<SettingsData> {
+export async function loadSettings(
+  current: { user: BrokerUser; broker: { id: string; planId: string | null; propertyKind?: string | null; trialEndsAt: Date | null; paidUntil: Date | null }; access: TeamAccess },
+  lang: TeamLang,
+  now = new Date(),
+): Promise<SettingsData> {
   const t = TEAM_DICTS[lang];
   const brokerId = current.broker.id;
   const canTeam = allows(current.access.areas, "team", "view");
@@ -286,6 +299,12 @@ export async function loadSettings(current: { user: BrokerUser; broker: { id: st
       units,
       status,
       whatsappLink,
+      includes: planIncludes(
+        accountModules(site, { id: brokerId, planId: current.broker.planId, propertyKind: current.broker.propertyKind ?? null }, now),
+        users.filter((u) => u.role?.kind !== "owner" && u.status !== "DEACTIVATED").length,
+        t,
+        lang,
+      ),
       receipts: payments.map((p) => ({
         id: p.id,
         date: longDate(p.paidOn, lang),
@@ -322,6 +341,43 @@ export async function loadSettings(current: { user: BrokerUser; broker: { id: st
     billing,
     whatsappLink,
   };
+}
+
+// "What your plan includes": every module, and whether this account has it.
+export function planIncludes(m: AccountModules, inUse: number, t: TeamDict, lang: TeamLang) {
+  return MODULES.map((mod) => {
+    const name = t.incNames[mod.id];
+    if (mod.status === "soon") return { id: mod.id, name, state: "soon" as const, text: t.incSoon };
+    if (mod.core) return { id: mod.id, name, state: "included" as const, text: t.incIncluded };
+    if (mod.id === "team") {
+      const text = m.team === 0 ? t.incTeamAny : m.team === 1 ? t.incTeamOne : t.incTeamUpTo;
+      return { id: mod.id, name, state: "included" as const, text: fill(text, { n: m.team, u: inUse }) };
+    }
+    const k = mod.id as "waAlerts" | "reviews";
+    if (!m[k]) return { id: mod.id, name, state: "off" as const, text: t.incNotIn };
+    const until = m.fromExtra[k];
+    if (until === undefined) return { id: mod.id, name, state: "included" as const, text: t.incIncluded };
+    return {
+      id: mod.id,
+      name,
+      state: "extra" as const,
+      text: until ? fill(t.incExtraUntil, { d: longDate(new Date(until + "T12:00:00Z"), lang) }) : t.incExtra,
+    };
+  });
+}
+
+// The plan's team limit and how many of the team count against it (everyone
+// besides the owner who is invited or active).
+async function teamRoom(brokerId: string, t: TeamDict): Promise<string | null> {
+  const [broker, inUse, site] = await Promise.all([
+    prisma.broker.findUnique({ where: { id: brokerId }, select: { planId: true, propertyKind: true } }),
+    prisma.brokerUser.count({ where: { brokerId, status: { not: "DEACTIVATED" }, role: { kind: { not: "owner" } } } }),
+    getSiteSettings(),
+  ]);
+  if (!broker) return t.failed;
+  const m = accountModules(site, { id: brokerId, planId: broker.planId, propertyKind: broker.propertyKind }, new Date());
+  if (!teamFull(m.team, inUse)) return null;
+  return m.team === 1 ? t.ePlanLimitOne : fill(t.ePlanLimit, { n: m.team });
 }
 
 function order(kind: string): number {
@@ -389,6 +445,8 @@ export async function inviteMember(actor: Actor, f: MemberForm, lang: TeamLang):
   const email = f.email.trim().toLowerCase();
   const elsewhere = email ? await prisma.brokerUser.findUnique({ where: { email }, select: { brokerId: true } }) : null;
   const errors = checkMember(f, { isNew: true, ...ctx, takenElsewhere: !!elsewhere && elsewhere.brokerId !== actor.brokerId }, t);
+  const full = await teamRoom(actor.brokerId, t);
+  if (full && !errors.name) errors.name = full;
   if (Object.keys(errors).length) return { ok: false, errors };
   const role = ctx.roles.find((r) => r.id === f.roleId)!;
   const mobile = egyptMobile(f.mobile) || "";
@@ -454,6 +512,8 @@ export async function setMemberActive(actor: Actor, id: unknown, active: boolean
   if (!u) return { ok: false, error: t.failed };
   if (active ? u.status !== "DEACTIVATED" : u.status !== "ACTIVE") return { ok: false, error: t.failed };
   if (active) {
+    const full = await teamRoom(actor.brokerId, t);
+    if (full) return { ok: false, error: full };
     // Someone who never set a password goes back to "Invited".
     await prisma.brokerUser.update({ where: { id: u.id }, data: { status: u.passwordHash ? "ACTIVE" : "INVITED", deactivatedAt: null } });
     await log(actor.brokerId, actor.user.name, "reactivated", { n: u.name });

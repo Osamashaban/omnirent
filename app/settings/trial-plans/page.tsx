@@ -34,7 +34,7 @@ export default async function TrialPlansPage() {
   }
   return (
     <AppShell {...shell}>
-      <TrialPlansView lang={lang} initial={data} loadError={!data} />
+      <TrialPlansView lang={lang} initial={data} loadError={!data} meName={me.name} />
     </AppShell>
   );
 }

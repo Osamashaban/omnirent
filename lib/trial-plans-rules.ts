@@ -13,6 +13,16 @@
 //   are strings until they are checked.
 
 import { TRIAL_PLANS_DICTS, type TrialPlansDict, type TrialPlansLang } from "./trial-plans-i18n.ts";
+import {
+  EXTRA_MODULES,
+  NEW_PLAN_MODULES,
+  isTeamLimit,
+  readExtras,
+  readPlanModules,
+  type ExtraModule,
+  type PlanModules,
+  type StoredExtra,
+} from "./plan-modules.ts";
 
 export type Unit = "apartment" | "bed";
 
@@ -25,6 +35,8 @@ export type StoredPlan = {
   status: "live" | "soon";
   hidden?: boolean;
   include: string[];
+  // What the plan includes beyond the core modules (design v105).
+  modules: PlanModules;
   // Fields the landing page uses that this page doesn't edit (who the plan
   // is for, unit range, highlight, button). Kept as they are.
   [extra: string]: unknown;
@@ -45,6 +57,8 @@ export type SiteSettings = {
   whatsappCountry: string;
   // As Ops typed it, without the country code (e.g. "0100 555 0199").
   whatsappNumber: string;
+  // Modules Ops gave single accounts outside their plan (design v105).
+  extras: StoredExtra[];
   // Everything else in site-config.json (platform lists, currency...).
   [extra: string]: unknown;
 };
@@ -58,7 +72,11 @@ export type PlanForm = {
   status: "live" | "soon";
   hidden: boolean;
   inc: string[];
+  // Team as text so the chips compare simply: "1", "3", "10" or "0" (no limit).
+  mods: { waAlerts: boolean; team: string; reviews: boolean };
 };
+// `acc` is the broker id; `until` the last day (YYYY-MM-DD) or "".
+export type ExtraForm = { id: string; acc: string; mod: ExtraModule; until: string; by: string; note: string; at: string };
 export type FeatureForm = { id: string; ar: string; en: string; for: "both" | "apt" | "bed" };
 export type TrialPlansForm = {
   trial: { days: string; aptPlan: string; hostelPlan: string; reminders: number[]; readOnly: string };
@@ -66,6 +84,7 @@ export type TrialPlansForm = {
   plans: PlanForm[];
   features: FeatureForm[];
   wa: { cc: string; num: string };
+  extras: ExtraForm[];
 };
 
 export const COUNTRY_CODES = ["+20", "+966", "+971"] as const;
@@ -73,6 +92,7 @@ export const MAX_PLANS = 20;
 export const MAX_FEATURES = 40;
 export const MAX_REMINDERS = 5;
 export const MAX_PRICE = 1_000_000;
+export const MAX_EXTRAS = 200;
 
 export function fill(s: string, o: Record<string, string | number>): string {
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (o[k] != null ? String(o[k]) : m));
@@ -116,6 +136,7 @@ export function normalize(raw: unknown, defaults: SiteSettings): SiteSettings {
     features,
     whatsappCountry: str(r.whatsappCountry, defaults.whatsappCountry || "+20"),
     whatsappNumber: str(r.whatsappNumber, defaults.whatsappNumber),
+    extras: readExtras(r.extras),
   };
 }
 
@@ -131,6 +152,7 @@ function storedPlan(p: Record<string, unknown>): StoredPlan | null {
     status: p.status === "soon" ? "soon" : "live",
     hidden: p.hidden === true,
     include: Array.isArray(p.include) ? p.include.filter((k): k is string => typeof k === "string") : [],
+    modules: readPlanModules(p.id, p.modules),
   };
 }
 
@@ -156,9 +178,11 @@ export function whatsappLinkFor(cc: string, number: string): string {
 
 // What the landing page and sign-up get: hidden plans left out, and the
 // WhatsApp number ready to show.
-export function publicSettings(s: SiteSettings): Omit<SiteSettings, "whatsappCountry"> {
-  const { whatsappCountry: _cc, ...rest } = s;
+export function publicSettings(s: SiteSettings): Omit<SiteSettings, "whatsappCountry" | "extras"> {
+  // Extras name customer accounts: never on the public site.
+  const { whatsappCountry: _cc, extras: _x, ...rest } = s;
   void _cc;
+  void _x;
   return {
     ...rest,
     plans: s.plans.filter((p) => !p.hidden).map(({ hidden: _h, ...p }) => (void _h, p as StoredPlan)),
@@ -193,9 +217,11 @@ export function toForm(s: SiteSettings): TrialPlansForm {
       status: p.status,
       hidden: !!p.hidden,
       inc: p.include.filter((k) => s.features.some((f) => f.key === k)),
+      mods: { waAlerts: p.modules.waAlerts, team: String(p.modules.team), reviews: p.modules.reviews },
     })),
     features: s.features.map((f) => ({ id: f.key, ar: f.ar, en: f.en, for: f.for === "apartment" ? "apt" : f.for === "bed" ? "bed" : "both" })),
     wa: { cc: s.whatsappCountry || "+20", num: s.whatsappNumber },
+    extras: s.extras.map((x) => ({ id: x.id, acc: x.brokerId, mod: x.module, until: x.until, by: x.byName, note: x.note, at: x.createdAt })),
   };
 }
 
@@ -227,6 +253,7 @@ export function applyForm(f: TrialPlansForm, base: SiteSettings): SiteSettings {
         hidden: p.hidden,
         // Features in the feature list's order, only those that fit the unit.
         include: f.features.filter((ft) => p.inc.includes(ft.id) && fits(ft.for, p.unit)).map((ft) => ft.id),
+        modules: formModules(p.mods),
       };
     }),
     features: f.features.map((ft) => {
@@ -236,7 +263,14 @@ export function applyForm(f: TrialPlansForm, base: SiteSettings): SiteSettings {
     }),
     whatsappCountry: f.wa.cc,
     whatsappNumber: f.wa.num.trim(),
+    extras: f.extras.map((x) => ({ id: x.id, brokerId: x.acc, module: x.mod, until: x.until, byName: x.by, note: x.note.trim(), createdAt: x.at })),
   };
+}
+
+export function formModules(m: PlanForm["mods"] | undefined): PlanModules {
+  if (!m) return { ...NEW_PLAN_MODULES };
+  const team = Number(m.team);
+  return { waAlerts: !!m.waAlerts, team: isTeamLimit(team) ? team : NEW_PLAN_MODULES.team, reviews: !!m.reviews };
 }
 
 export function fits(forWhom: FeatureForm["for"], unit: PlanForm["unit"]): boolean {
@@ -282,7 +316,18 @@ export function checkForm(v: unknown): v is TrialPlansForm {
     if (p.unit !== "apt" && p.unit !== "bed") return false;
     if (p.status !== "live" && p.status !== "soon") return false;
     if (typeof p.hidden !== "boolean" || !Array.isArray(p.inc) || !p.inc.every((k) => typeof k === "string" && fIds.includes(k))) return false;
+    const m = p.mods;
+    if (!isObj(m) || typeof m.waAlerts !== "boolean" || typeof m.reviews !== "boolean" || !["1", "3", "10", "0"].includes(m.team as string)) return false;
     pIds.push(p.id);
+  }
+  if (!Array.isArray(v.extras) || v.extras.length > MAX_EXTRAS) return false;
+  const xIds: string[] = [];
+  for (const x of v.extras) {
+    if (!isObj(x) || typeof x.id !== "string" || !ID.test(x.id) || xIds.includes(x.id)) return false;
+    if (!isText(x.acc, 40) || !x.acc || !EXTRA_MODULES.includes(x.mod as ExtraModule)) return false;
+    if (!isText(x.until, 10) || (x.until !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(x.until))) return false;
+    if (!isText(x.by, 200) || !isText(x.note, 200) || !isText(x.at, 40)) return false;
+    xIds.push(x.id);
   }
   return true;
 }
@@ -387,7 +432,11 @@ export type Change = { pub: boolean; t: string };
 // Everything that differs between the saved settings and the page, in the
 // viewer's language. Public = shows on the landing page, sign-up or Home;
 // reminder days and read-only days are internal.
-export function changes(a: TrialPlansForm, b: TrialPlansForm, lang: TrialPlansLang): Change[] {
+// What the change list needs beyond the forms: how many accounts are on each
+// plan, and account names for extras.
+export type ChangeContext = { onPlan?: Record<string, number>; accounts?: Record<string, { name: string }> };
+
+export function changes(a: TrialPlansForm, b: TrialPlansForm, lang: TrialPlansLang, ctx: ChangeContext = {}): Change[] {
   const t = TRIAL_PLANS_DICTS[lang];
   const out: Change[] = [];
   const name = (p: { ar: string; en: string }) => (lang === "ar" ? p.ar : p.en);
@@ -418,6 +467,12 @@ export function changes(a: TrialPlansForm, b: TrialPlansForm, lang: TrialPlansLa
     if (o.status !== p.status) bits.push(p.status === "live" ? t.cNowLive : t.cNowSoon);
     if (o.hidden !== p.hidden) bits.push(p.hidden ? t.cHidden : t.cShown);
     if ([...o.inc].sort().join() !== [...p.inc].sort().join()) bits.push(t.cFeatures);
+    const om = o.mods ?? { waAlerts: true, team: "1", reviews: false };
+    const pm = p.mods ?? om;
+    const n = num(ctx.onPlan?.[p.id] ?? 0);
+    if (om.reviews !== pm.reviews) bits.push(fill(pm.reviews ? t.cRevAdded : t.cRevRemoved, { n }));
+    if (om.waAlerts !== pm.waAlerts) bits.push(pm.waAlerts ? t.cWaAdded : fill(t.cWaRemoved, { n }));
+    if (om.team !== pm.team) bits.push(fill(t.cTeam, { a: t.team[om.team] ?? om.team, b: t.team[pm.team] ?? pm.team }));
     if (bits.length) out.push({ pub: true, t: fill(t.cPlan, { n: name(p), b: bits.join(t.cSep) }) });
   }
   const kept = (x: TrialPlansForm, y: TrialPlansForm) => x.plans.filter((p) => y.plans.some((q) => q.id === p.id)).map((p) => p.id).join();
@@ -430,6 +485,15 @@ export function changes(a: TrialPlansForm, b: TrialPlansForm, lang: TrialPlansLa
   for (const ft of a.features) if (!b.features.some((x) => x.id === ft.id)) out.push({ pub: true, t: fill(t.cFeatureRemoved, { n: name(ft) }) });
   const keptF = (x: TrialPlansForm, y: TrialPlansForm) => x.features.filter((p) => y.features.some((q) => q.id === p.id)).map((p) => p.id).join();
   if (keptF(a, b) !== keptF(b, a)) out.push({ pub: true, t: t.cFeatureOrder });
+  const accName = (id: string) => ctx.accounts?.[id]?.name ?? id;
+  const ax = a.extras ?? [];
+  const bx = b.extras ?? [];
+  for (const x of bx) {
+    if (ax.some((y) => y.id === x.id)) continue;
+    const u = x.until ? fill(t.cExtraUntil, { d: x.until }) : t.cExtraNoEnd;
+    out.push({ pub: false, t: fill(t.cExtraAdded, { a: accName(x.acc), m: t.modName[x.mod], u }) });
+  }
+  for (const x of ax) if (!bx.some((y) => y.id === x.id)) out.push({ pub: false, t: fill(t.cExtraRemoved, { a: accName(x.acc), m: t.modName[x.mod] }) });
   if (a.wa.cc !== b.wa.cc || a.wa.num !== b.wa.num)
     out.push({ pub: true, t: fill(t.cWa, { a: waText(a.wa, t), b: waText(b.wa, t) }) });
   return out;
@@ -441,9 +505,9 @@ function waText(wa: { cc: string; num: string }, t: TrialPlansDict): string {
 }
 
 // Both languages, in the same order, for the change history.
-export function changesBoth(a: TrialPlansForm, b: TrialPlansForm): { pub: boolean; en: string; ar: string }[] {
-  const en = changes(a, b, "en");
-  const ar = changes(a, b, "ar");
+export function changesBoth(a: TrialPlansForm, b: TrialPlansForm, ctx: ChangeContext = {}): { pub: boolean; en: string; ar: string }[] {
+  const en = changes(a, b, "en", ctx);
+  const ar = changes(a, b, "ar", ctx);
   return en.map((c, i) => ({ pub: c.pub, en: c.t, ar: ar[i]?.t ?? c.t }));
 }
 

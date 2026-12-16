@@ -252,14 +252,14 @@ test("the change list: public changes need the confirmation, reminder and read-o
   b.wa.num = "0111 222 3333";
   list = changes(a, b, "en");
   assert.equal(list[0].t, "Trial length: 14 → 30 days (new sign-ups only)");
-  assert.ok(list.some((c) => c.pub && c.t === "Plan Solo: price coming soon → EGP 300, features"));
+  assert.ok(list.some((c) => c.pub && c.t === "Plan Solo: price coming soon → EGP 300, card lines"));
   assert.ok(list.some((c) => c.pub && c.t.startsWith("Plan Business: hidden")));
   assert.ok(list.some((c) => c.pub && c.t === "Feature removed: Double-booking alerts"));
   assert.ok(list.some((c) => c.pub && c.t === "WhatsApp number: 0100 555 0199 → 0111 222 3333"));
   const both = changesBoth(a, b);
   assert.equal(both.length, list.length);
   assert.equal(both[0].ar, "مدة التجربة: 14 ← 30 يوماً (للتسجيلات الجديدة فقط)");
-  assert.equal(changes(a, b, "ar").find((c) => c.t.startsWith("باقة فردي")).t, "باقة فردي: السعر قريباً ← 300 ج.م، المزايا");
+  assert.equal(changes(a, b, "ar").find((c) => c.t.startsWith("باقة فردي")).t, "باقة فردي: السعر قريباً ← 300 ج.م، سطور البطاقة");
 });
 
 test("moving plans and features is a change; a new plan is named", () => {
