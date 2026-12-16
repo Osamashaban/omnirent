@@ -97,6 +97,7 @@ export function RetryPublish({ lang, propertyId, counts, full = false }: { lang:
       if (res.ok) setOpen(true);
       else if (res.error === "signedOut") window.location.assign("/broker/login");
       else if (res.error === "incomplete") window.location.assign(`/broker/properties/${propertyId}/edit`);
+      else if (res.error === "checks") window.location.assign(`/broker/properties/${propertyId}/edit?step=8`);
       else setNote(res.error === "busy" ? p.publishBusy : res.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
     } catch {
       setNote(p.saveFailed);
