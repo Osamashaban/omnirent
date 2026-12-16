@@ -381,9 +381,7 @@ function ReviewItem({ r, t, canEdit, onOpen }: { r: ReviewView; t: T; canEdit: b
         <span className="text-[13px] text-[#6B7280]">· {[r.plat, r.prop, r.date].filter(Boolean).join(" · ")}</span>
         <span className="flex-1" />
         <span dir="ltr" className="inline-flex items-center gap-1 text-[15px] font-extrabold">
-          <span className="text-[#F59E0B]">
-            <Star fill />
-          </span>
+          <Star size={15} />
           {r.scoreText}
         </span>
         {r.low && <span className="whitespace-nowrap rounded-full bg-[#FEE2E2] px-2 py-[3px] text-[12px] font-bold text-[#B91C1C]">{t.lowScore}</span>}

@@ -229,6 +229,13 @@ function dayLabel(d: Date, lang: ReviewLang): string {
   return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-US", { timeZone: "Africa/Cairo", month: "short", day: "numeric", numberingSystem: "latn" }).format(d);
 }
 
+// "Mar 16, 2027" / "16 مارس 2027" for an extra's last day (YYYY-MM-DD).
+function longDay(day: string, lang: ReviewLang): string {
+  const d = new Date(day + "T12:00:00Z");
+  if (Number.isNaN(d.getTime())) return day;
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric", numberingSystem: "latn" }).format(d);
+}
+
 // The cheapest live plan with Reviews, for the locked page and the extra
 // banner ("It's part of the Business plan").
 function upgradePlan(settings: Awaited<ReturnType<typeof getSiteSettings>>, lang: ReviewLang): string {
@@ -302,7 +309,7 @@ export async function loadReviews(current: Who, lang: ReviewLang, now = new Date
   const extraUntil = mods.fromExtra.reviews;
   return {
     state: "ready",
-    extraUntil: extraUntil === undefined ? null : extraUntil,
+    extraUntil: extraUntil === undefined ? null : extraUntil ? longDay(extraUntil, lang) : "",
     upPlan,
     canEdit: current.access.areas.guests === "edit",
     reviews,
