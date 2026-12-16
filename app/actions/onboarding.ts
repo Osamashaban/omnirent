@@ -8,13 +8,14 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAct } from "@/lib/access";
 import { isRowId } from "@/lib/action-args";
 import { getLang } from "@/lib/lang";
 import { calendarToday } from "@/lib/calendar-data";
 import { ONBOARDING_DICTS } from "@/lib/onboarding-i18n";
-import { EXTENSIONS, checkCheckin, checkPayment, type CheckinErrors, type PaymentErrors } from "@/lib/onboarding-rules";
-import { onboardingPlans, loadOnboarding, saveCheckin, saveExtension, saveOwner, savePayment } from "@/lib/onboarding-data";
+import { EXTENSIONS, checkCheckin, checkPayment, expectedFor, type CheckinErrors, type PaymentErrors } from "@/lib/onboarding-rules";
+import { onboardingPlans, loadOnboarding, saveCheckin, saveExtension, saveOwner, savePayment, voidPayment } from "@/lib/onboarding-data";
+import { getSiteSettings } from "@/lib/site-settings";
 
 export type OnboardingPage = Awaited<ReturnType<typeof loadOnboarding>>;
 type Fail = { ok: false; error: "signedOut" | "failed" };
@@ -23,7 +24,14 @@ const failed: Fail = { ok: false, error: "failed" };
 
 async function manager(): Promise<CurrentUser | null> {
   const user = await getCurrentUser();
-  return user && canAccess(user.moduleKeys, "onboarding") ? user : null;
+  return user && canAct(user.actKeys, "onboarding") ? user : null;
+}
+
+// Design v106: recording and voiding payments is the Payments module, "view
+// and act".
+async function payer(): Promise<CurrentUser | null> {
+  const user = await getCurrentUser();
+  return user && canAct(user.actKeys, "payments") ? user : null;
 }
 
 async function fresh(): Promise<OnboardingPage> {
@@ -58,8 +66,10 @@ export async function recordPayment(input: {
   paidOn: unknown;
   method: unknown;
   ref: unknown;
-}): Promise<{ ok: true; data: OnboardingPage; wasPaused: boolean } | { ok: false; errors: PaymentErrors } | Fail> {
-  const me = await manager();
+  why?: unknown;
+  sendReceipt?: unknown;
+}): Promise<{ ok: true; data: OnboardingPage; wasPaused: boolean; receipt: "sent" | "off" | "failed" } | { ok: false; errors: PaymentErrors } | Fail> {
+  const me = await payer();
   if (!me) return signedOut;
   if (!isRowId(input?.brokerId)) return failed;
   const f = {
@@ -70,12 +80,25 @@ export async function recordPayment(input: {
     paidOn: text(input.paidOn, 10),
     method: text(input.method, 10),
     ref: text(input.ref, 100),
+    why: text(input.why, 500),
   };
-  const errors = checkPayment(f, (await onboardingPlans()).map((p) => p.id), calendarToday(), ONBOARDING_DICTS[await getLang()]);
+  const site = await getSiteSettings();
+  const expected = expectedFor(f, site.plans.map((p) => ({ id: p.id, pricePerUnit: p.pricePerUnit })), site.annualDiscountPercent);
+  const errors = checkPayment(f, (await onboardingPlans()).map((p) => p.id), calendarToday(), ONBOARDING_DICTS[await getLang()], expected);
   if (Object.keys(errors).length) return { ok: false, errors };
-  const saved = await savePayment(input.brokerId, { id: me.id, name: me.name }, f);
+  const saved = await savePayment(input.brokerId, { id: me.id, name: me.name }, { ...f, sendReceipt: input.sendReceipt === true });
   if (!saved) return failed;
-  return { ok: true, data: await fresh(), wasPaused: saved.wasPaused };
+  return { ok: true, data: await fresh(), wasPaused: saved.wasPaused, receipt: saved.receipt };
+}
+
+export async function voidOfflinePayment(input: { brokerId: unknown; paymentId: unknown; reason: unknown }): Promise<{ ok: true; data: OnboardingPage } | { ok: false; errors: { reason: string } } | Fail> {
+  const me = await payer();
+  if (!me) return signedOut;
+  if (!isRowId(input?.brokerId) || !isRowId(input?.paymentId)) return failed;
+  const reason = text(input.reason, 500);
+  if (!reason.trim()) return { ok: false, errors: { reason: ONBOARDING_DICTS[await getLang()].errVoid } };
+  if (!(await voidPayment(input.brokerId, input.paymentId, { id: me.id, name: me.name }, reason))) return failed;
+  return { ok: true, data: await fresh() };
 }
 
 export async function extendTrial(input: { brokerId: unknown; days: unknown }): Promise<{ ok: true; data: OnboardingPage; wasPaused: boolean } | Fail> {

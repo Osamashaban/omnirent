@@ -51,11 +51,11 @@ export function Pill({ st, label }: { st: St; label: string }) {
 const btnBase =
   "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold disabled:cursor-not-allowed disabled:opacity-60";
 export const btn = {
-  primary: `${btnBase} h-11 px-[18px] text-[15px] bg-[#639922] text-white border-0`,
+  primary: `${btnBase} h-11 px-[18px] text-[15px] bg-[#54821C] text-white border-0`,
   secondary: `${btnBase} h-11 px-[18px] text-[15px] bg-white text-[#111827] border border-[#D1D5DB]`,
   danger: `${btnBase} h-11 px-[18px] text-[15px] bg-[#DC2626] text-white border-0`,
   dangerOutline: `${btnBase} h-11 px-[18px] text-[15px] bg-white text-[#B91C1C] border border-[#FCA5A5]`,
-  smallPrimary: `${btnBase} h-9 px-3 text-[13px] bg-[#639922] text-white border-0`,
+  smallPrimary: `${btnBase} h-9 px-3 text-[13px] bg-[#54821C] text-white border-0`,
   smallSecondary: `${btnBase} h-9 px-3 text-[13px] bg-white text-[#374151] border border-[#D1D5DB]`,
   link: "cursor-pointer border-0 bg-transparent p-0 font-semibold text-[#3B6D11]",
 };
@@ -77,7 +77,7 @@ export function Switch({ on, label, onClick, disabled, size = "lg" }: { on: bool
       onClick={onClick}
       className="flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-[12px] font-semibold text-[#374151] disabled:cursor-wait"
     >
-      <span className="relative flex-none rounded-full" style={{ width: w, height: h, background: on ? "#639922" : "#D1D5DB" }}>
+      <span className="relative flex-none rounded-full" style={{ width: w, height: h, background: on ? "#54821C" : "#D1D5DB" }}>
         <span
           className="absolute top-[2px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
           style={{ width: k, height: k, insetInlineStart: on ? w - k - 2 : 2 }}

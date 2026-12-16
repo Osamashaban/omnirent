@@ -4,10 +4,11 @@ import { currencyLabel, firstIncompleteStep, formatMoney, parseNumber, pricedUni
 import { CheckCircle } from "@/components/ops/icons";
 import { AlertTriangle } from "@/components/broker/property-icons";
 import type { StepProps } from "./types";
+import { openChecks, reviewChecks, type ReviewCheck } from "@/lib/review-checks";
 
 // Step 8: what will be published, grouped as in the design, each with an
 // Edit link back to its step.
-export function StepReview({ form, p, lang, options, goTo, ctx }: StepProps & { ctx: StepContext }) {
+export function StepReview({ form, p, lang, options, goTo, ctx, reviewOk = [], setReviewOk }: StepProps & { ctx: StepContext; reviewOk?: string[]; setReviewOk?: (ok: string[]) => void }) {
   const name = (x?: { nameAr: string; nameEn: string }) => (x ? (lang === "ar" ? x.nameAr : x.nameEn) : "");
   const type = options.types.find((t) => t.id === form.typeId);
   const country = options.countries.find((c) => c.id === form.countryId);
@@ -85,8 +86,56 @@ export function StepReview({ form, p, lang, options, goTo, ctx }: StepProps & { 
     },
   ];
 
+  // Design v106: warnings to accept, errors to fix, links to confirm.
+  const checks = reviewChecks(form);
+  const open = openChecks(checks, reviewOk);
+  const checkText = (c: ReviewCheck) =>
+    c.id === "price" ? p.rv.price(money(c.v.w), money(c.v.r)) : c.id === "nr" ? p.rv.nr(c.v.p) : c.id === "cap" ? p.rv.cap(c.v.c, c.v.r) : c.id === "max" ? p.rv.max(c.v.m, c.v.h) : p.rv.links(c.v.n);
+  const accept = (id: string) => setReviewOk?.([...new Set([...reviewOk, id])]);
+
   return (
     <>
+      {checks.length > 0 && (
+        <section aria-labelledby="rv-title" className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-white p-5">
+          <h2 id="rv-title" className={`m-0 text-[16px] font-bold ${open.length ? "text-[#92400E]" : "text-[#15803D]"}`}>
+            {open.length ? p.rv.open(open.length) : p.rv.ready}
+          </h2>
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {checks.map((c) => {
+              const isOpen = open.includes(c);
+              const meant = !isOpen && c.kind === "warn";
+              const tag = meant ? p.rv.intended : !isOpen ? p.rv.done : c.kind === "error" ? p.rv.mustFix : c.kind === "confirm" ? p.rv.needsConfirm : p.rv.warning;
+              const tone = meant ? "bg-[#F3F4F6] text-[#374151]" : !isOpen ? "bg-[#DCFCE7] text-[#15803D]" : c.kind === "error" ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#FEF3C7] text-[#92400E]";
+              return (
+                <li key={c.id} className="flex flex-col gap-2 rounded-lg border border-[#F3F4F6] p-3">
+                  <div className="flex flex-wrap items-start gap-2">
+                    <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-bold ${tone}`}>{tag}</span>
+                    <span className="min-w-0 flex-1 text-[14px] leading-[1.6]">{checkText(c)}</span>
+                  </div>
+                  {isOpen && (
+                    <div className="flex flex-wrap gap-2">
+                      {c.kind === "confirm" ? (
+                        <button type="button" onClick={() => accept(c.id)} className="inline-flex h-9 cursor-pointer items-center rounded-lg border-0 bg-[#54821C] px-3 text-[14px] font-semibold text-white hover:bg-[#466D17]">
+                          {p.rv.confirmLinks}
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => goTo(c.step)} aria-label={`${p.rv.fix}: ${checkText(c)}`} className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-[#D1D5DB] bg-white px-3 text-[14px] font-semibold text-[#111827]">
+                          {p.rv.fix}
+                        </button>
+                      )}
+                      {c.kind === "warn" && (
+                        <button type="button" onClick={() => accept(c.id)} className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-[#D1D5DB] bg-white px-3 text-[14px] font-semibold text-[#374151]">
+                          {p.rv.meant}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {incomplete === null ? (
         <>
           <div className="flex gap-3 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-4 py-3.5">

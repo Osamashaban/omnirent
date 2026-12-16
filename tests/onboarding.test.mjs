@@ -172,11 +172,12 @@ test("the check-in dialog starts on the check-in that is due, and needs a note f
   assert.deepEqual(checkCheckin({ kind: "d5", out: "ok", note: "" }, en), { kind: en.errKind });
 });
 
-test("offline payment: every field is checked, reference needed except for cash", () => {
+test("offline payment: every field is checked, a reference needed for every method (design v106)", () => {
   const plans = ["solo", "growth", "business", "hostel"];
   const ok = { plan: "growth", units: "6", months: "6", amount: "3000", paidOn: TODAY, method: "bank", ref: "TRX-1" };
   assert.deepEqual(checkPayment(ok, plans, TODAY, en), {});
-  assert.deepEqual(checkPayment({ ...ok, method: "cash", ref: "" }, plans, TODAY, en), {});
+  // Design v106 changed this deliberately: cash needs a reference too.
+  assert.deepEqual(checkPayment({ ...ok, method: "cash", ref: "" }, plans, TODAY, en), { ref: en.errRef });
   assert.deepEqual(checkPayment({ ...ok, ref: " " }, plans, TODAY, en), { ref: en.errRef });
   assert.deepEqual(checkPayment({ ...ok, paidOn: "2026-12-10" }, plans, TODAY, en), { paidOn: en.errFuture });
   assert.deepEqual(checkPayment({ ...ok, paidOn: "" }, plans, TODAY, en), { paidOn: en.errPaidOn });
@@ -258,12 +259,15 @@ test("Onboarding is a module, granted to Super Admin by its migration", () => {
 test("every Onboarding action checks the module before doing anything", () => {
   const src = read("app/actions/onboarding.ts");
   assert.match(src, /^"use server";/);
-  assert.match(src, /canAccess\(user\.moduleKeys, "onboarding"\)/);
+  // Design v106: changes need "view and act"; payments are their own module.
+  assert.match(src, /canAct\(user\.actKeys, "onboarding"\)/);
+  assert.match(src, /canAct\(user\.actKeys, "payments"\)/);
   const bodies = src.split(/\nexport async function /).slice(1);
-  assert.equal(bodies.length, 4);
+  assert.equal(bodies.length, 5);
   for (const b of bodies) {
     const name = b.slice(0, b.indexOf("("));
-    assert.match(b, /\): Promise<[^\n]*\{\n\s*const me = await manager\(\);\s*\n\s*if \(!me\) return signedOut;/, name);
+    const who = /^(recordPayment|voidOfflinePayment)$/.test(name) ? "payer" : "manager";
+    assert.match(b, new RegExp(`\\): Promise<[^\\n]*\\{\\n\\s*const me = await ${who}\\(\\);\\s*\\n\\s*if \\(!me\\) return signedOut;`), name);
     assert.match(b, /isRowId\(input\?\.brokerId\)/, `${name} checks the account id`);
   }
   // The checks run again on the server, not only in the browser.

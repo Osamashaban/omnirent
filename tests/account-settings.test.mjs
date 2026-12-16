@@ -373,7 +373,7 @@ test("every broker page closes for a role without its area", () => {
 test("the receipt page needs Plan and billing and the company's own payment", () => {
   const src = read("app/broker/receipt/[id]/page.tsx");
   assert.match(src, /allows\(current\.access\.areas, "bill", "view"\)\) notFound\(\)/);
-  assert.match(read("lib/team-data.ts"), /brokerPayment\.findFirst\(\{ where: \{ id: paymentId, brokerId \}/);
+  assert.match(read("lib/team-data.ts"), /brokerPayment\.findFirst\(\{ where: \{ id: paymentId, brokerId, voidedAt: null \}/);
 });
 
 test("a closed account can't sign in and shows the closed message", () => {

@@ -16,7 +16,7 @@ import { deleteHostelRoom, reloadRooms, saveHostelRoom } from "@/app/actions/roo
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const btn =
   "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-[15px] font-semibold no-underline disabled:cursor-not-allowed disabled:opacity-60";
-const btnPrimary = `${btn} border-0 bg-[#639922] text-white`;
+const btnPrimary = `${btn} border-0 bg-[#54821C] text-white`;
 const btnSecondary = `${btn} border border-[#D1D5DB] bg-white text-[#111827]`;
 const pill = "w-fit whitespace-nowrap rounded-full px-2 py-[3px] text-[12px] font-bold";
 const input =
@@ -469,7 +469,7 @@ function FormDialog({
                   type="button"
                   aria-pressed={f.kind === k.v}
                   onClick={() => (setF((old) => ({ ...old, kind: k.v })), setE({}))}
-                  className="flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border border-[#D1D5DB] bg-white p-3 text-start text-[#111827] [font-family:inherit] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE]"
+                  className="flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border border-[#D1D5DB] bg-white p-3 text-start text-[#111827] [font-family:inherit] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE]"
                 >
                   <span className="text-[15px] font-semibold">{k.l}</span>
                   <span className="text-[13px] text-[#4B5563]">{k.sub}</span>

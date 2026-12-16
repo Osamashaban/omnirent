@@ -20,7 +20,7 @@ function Sw({ on, locked, label, onClick }: { on: boolean; locked: boolean; labe
       aria-disabled={locked}
       aria-label={label}
       onClick={onClick}
-      className={`relative h-6 w-11 flex-none rounded-full border-0 p-0 ${on ? "bg-[#639922]" : "bg-[#D1D5DB]"} ${locked ? "cursor-not-allowed opacity-55" : "cursor-pointer"}`}
+      className={`relative h-6 w-11 flex-none rounded-full border-0 p-0 ${on ? "bg-[#54821C]" : "bg-[#D1D5DB]"} ${locked ? "cursor-not-allowed opacity-55" : "cursor-pointer"}`}
     >
       <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[inset-inline-start] duration-150 ${on ? "start-[23px]" : "start-[3px]"}`} />
     </button>

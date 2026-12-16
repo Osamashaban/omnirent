@@ -1,3 +1,4 @@
+import type { UnitSync } from "@/lib/sync-status";
 // What the Channels page passes around: the open dialog and the page's
 // shared helpers.
 
@@ -35,4 +36,7 @@ export type Ctx = {
   run: <R extends { ok: boolean }>(fn: () => Promise<R>) => Promise<Extract<R, { ok: true }> | null>;
   // Starts or stops syncing for these links and shows the outcome.
   sync: (linkIds: string[], on: boolean, unitName?: string) => Promise<void>;
+  // Design v106: the one sync status per unit, as the page loaded it.
+  unitSync: Record<string, UnitSync>;
+  syncAt: Record<string, string | null>;
 };

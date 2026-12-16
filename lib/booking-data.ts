@@ -10,6 +10,7 @@ import { calendarAri, calendarToday, nightPrices } from "./calendar-data";
 import { pushAvailability } from "./channex-ari";
 import { channexConfigured } from "./channex";
 import { platformById, initials } from "./channel-catalog";
+import { bookingFees, lifeStage, type FeeRow, type LifeStage, canStage, type StageAction } from "./booking-safety";
 import type { Revision } from "./channel-rules";
 import {
   DIRECT,
@@ -49,8 +50,10 @@ import {
   type PayState,
   type Source,
   type Stage,
+  findClash,
 } from "./booking-rules";
 import * as bx from "./booking-channex";
+import { loadSyncBoard } from "./sync-status-data";
 
 export type BookingEventView = { kind: string; params: Record<string, string | number>; by: string; at: string };
 export type PaymentView = { kind: string; amount: number; method: string; date: string };
@@ -100,6 +103,12 @@ export type BookingView = {
   bookedAt: string;
   onPartner: boolean;
   events: BookingEventView[];
+  // Design v106: the booking's stage, why it was saved despite a clash or
+  // cancelled, and the unit's standard nightly rate.
+  life: LifeStage;
+  conflictReason: string;
+  cancelReason: string;
+  unitRate: number | null;
 };
 
 export type RequestView = {
@@ -140,7 +149,19 @@ export type GuestView = {
   dupOf: string | null;
 };
 
-export type UnitOption = { id: string; propertyId: string; name: string; count: number; maxGuests: number; currency: string; link: "whole" | "room" | null };
+export type UnitOption = {
+  id: string;
+  propertyId: string;
+  name: string;
+  count: number;
+  maxGuests: number;
+  currency: string;
+  link: "whole" | "room" | null;
+  // Design v106: the standard rate's nightly price (prefills a manual
+  // booking) and the property's fees added to its total.
+  unitRate: number | null;
+  fees: FeeRow[];
+};
 
 export type BookingsData = {
   today: string;
@@ -150,6 +171,13 @@ export type BookingsData = {
   properties: { id: string; name: string }[];
   units: UnitOption[];
   platforms: { id: string; name: string }[];
+  // The company went live: saves are sent to the channels.
+  live: boolean;
+  // When it went live (bookings from a platform made before that were
+  // imported), as an ISO day.
+  liveSince: string | null;
+  // Channels each property sends to now (design v106 messages).
+  liveOn: Record<string, string[]>;
 };
 
 const bookingInclude = {
@@ -164,7 +192,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const n = (d: Prisma.Decimal | null | undefined) => (d === null || d === undefined ? 0 : Number(d));
 
 function platformInfo(id: string, directName: string) {
-  if (id === DIRECT) return { name: directName, color: "#639922", ini: directName.charAt(0) };
+  if (id === DIRECT) return { name: directName, color: "#54821C", ini: directName.charAt(0) };
   const p = platformById(id);
   return p ? { name: p.name, color: p.color, ini: initials(p.name) } : { name: "-", color: "#6B7280", ini: "?" };
 }
@@ -181,7 +209,7 @@ function paramsOf(raw: Prisma.JsonValue): Record<string, string | number> {
   return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "string" || typeof v === "number")) as Record<string, string | number>;
 }
 
-type UnitInfo = { name: string; count: number; maxGuests: number; propertyName: string; propertyId: string; link: "whole" | "room" | null };
+type UnitInfo = { name: string; count: number; maxGuests: number; propertyName: string; propertyId: string; link: "whole" | "room" | null; unitRate: number | null };
 
 function toView(b: BookingRow, today: string, units: Map<string, UnitInfo>, props: Map<string, string>, directName: string, deletedName: string): BookingView {
   const pl = platformInfo(b.platform, directName);
@@ -238,6 +266,15 @@ function toView(b: BookingRow, today: string, units: Map<string, UnitInfo>, prop
     bookedAt: iso(b.bookedAt),
     onPartner: Boolean(b.channexBookingId),
     events: b.events.map((e) => ({ kind: e.kind, params: paramsOf(e.params), by: e.byName, at: iso(e.createdAt) })),
+    life: lifeStage({
+      status: cancelled ? "canc" : b.pending ? "pend" : "conf",
+      checkedInAt: b.checkedInAt ? b.checkedInAt.toISOString() : null,
+      checkedOutAt: b.checkedOutAt ? b.checkedOutAt.toISOString() : null,
+      noShowAt: b.noShowAt ? b.noShowAt.toISOString() : null,
+    }),
+    conflictReason: b.conflictReason,
+    cancelReason: b.cancelReason,
+    unitRate: unit?.unitRate ?? null,
   };
 }
 
@@ -251,7 +288,11 @@ async function unitMap(brokerId: string) {
       archivedAt: true,
       currency: true,
       rentMode: true,
-      unitTypes: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, count: true, adults: true, children: true, kind: true } },
+      unitTypes: {
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, name: true, count: true, adults: true, children: true, kind: true, rates: { where: { parentId: null }, orderBy: { createdAt: "asc" }, take: 1, select: { price: true } } },
+      },
+      taxes: { where: { kind: "fee" }, orderBy: { sortOrder: "asc" }, select: { name: true, kind: true, logic: true, amount: true, inclusive: true } },
     },
   });
   const units = new Map<string, UnitInfo>();
@@ -259,21 +300,26 @@ async function unitMap(brokerId: string) {
   for (const p of props)
     for (const u of p.unitTypes) {
       const link = p.rentMode === "BOTH" ? (u.kind === "WHOLE" ? "whole" : "room") : null;
-      const info = { name: u.name, count: Math.max(1, u.count), maxGuests: Math.max(1, u.adults + u.children), propertyName: p.nickname, propertyId: p.id, link } as UnitInfo;
+      const price = u.rates[0] ? Number(u.rates[0].price) : 0;
+      const unitRate = price > 0 ? price : null;
+      const info = { name: u.name, count: Math.max(1, u.count), maxGuests: Math.max(1, u.adults + u.children), propertyName: p.nickname, propertyId: p.id, link, unitRate } as UnitInfo;
       units.set(u.id, info);
-      if (!p.archivedAt) options.push({ id: u.id, propertyId: p.id, name: u.name, count: info.count, maxGuests: info.maxGuests, currency: p.currency, link });
+      const fees = p.taxes.map((x) => ({ name: x.name, kind: x.kind, logic: x.logic, amount: Number(x.amount), inclusive: x.inclusive }));
+      if (!p.archivedAt) options.push({ id: u.id, propertyId: p.id, name: u.name, count: info.count, maxGuests: info.maxGuests, currency: p.currency, link, unitRate, fees });
     }
   return { props, units, options };
 }
 
 export async function loadBookings(brokerId: string, names: { direct: string; deleted: string }): Promise<BookingsData> {
   const today = calendarToday();
-  const [{ props, units, options }, rows, reqs, guests] = await Promise.all([
+  const [{ props, units, options }, rows, reqs, guests, broker] = await Promise.all([
     unitMap(brokerId),
     prisma.channelBooking.findMany({ where: { brokerId }, include: bookingInclude, orderBy: { arrival: "asc" } }),
     prisma.bookingRequest.findMany({ where: { brokerId, status: "open", expiresAt: { gt: new Date() } }, orderBy: { expiresAt: "asc" } }),
     prisma.guest.findMany({ where: { brokerId, mergedIntoId: null }, orderBy: { createdAt: "asc" } }),
+    prisma.broker.findUnique({ where: { id: brokerId }, select: { liveAt: true } }),
   ]);
+  const board = await loadSyncBoard(brokerId).catch(() => null);
   const propNames = new Map(props.map((p) => [p.id, p.nickname]));
   const bookings = rows.map((b) => toView(b, today, units, propNames, names.direct, names.deleted));
   const keys = new Map<string, string[]>();
@@ -323,6 +369,9 @@ export async function loadBookings(brokerId: string, names: { direct: string; de
     properties: props.filter((p) => !p.archivedAt).map((p) => ({ id: p.id, name: p.nickname })),
     units: options,
     platforms: [...used].map((id) => ({ id, name: platformById(id)?.name ?? id })).concat([{ id: DIRECT, name: names.direct }]),
+    live: Boolean(broker?.liveAt),
+    liveSince: broker?.liveAt ? iso(broker.liveAt) : null,
+    liveOn: Object.fromEntries(Object.entries(board?.properties ?? {}).map(([id, x]) => [id, x.live])),
   };
 }
 
@@ -369,7 +418,7 @@ async function propertySlots(brokerId: string, propertyId: string, excludeId: st
     where: { brokerId, unitTypeId: { in: [...linkOf.keys()] }, status: { not: "cancelled" }, id: { not: excludeId } },
     include: { guestProfile: { select: { name: true } } },
   });
-  const slots: (Slot & { guest: string })[] = rows.map((x) => ({
+  const slots: (Slot & { guest: string; code: string })[] = rows.map((x) => ({
     id: x.id,
     unitTypeId: x.unitTypeId,
     apt: x.apt,
@@ -381,6 +430,7 @@ async function propertySlots(brokerId: string, propertyId: string, excludeId: st
     splitAt: x.splitAt ? iso(x.splitAt) : null,
     splitApt: x.splitApt,
     guest: x.guestProfile?.name || x.guest,
+    code: x.code,
   }));
   return { linkOf, slots };
 }
@@ -394,26 +444,40 @@ export async function createDirect(
   brokerId: string,
   byName: string,
   f: DirectFields,
-): Promise<{ ok: true; id: string; code: string } | { ok: false; errors: DirectError[] }> {
+): Promise<{ ok: true; id: string; code: string; conflict: boolean } | { ok: false; errors: DirectError[] }> {
   const today = calendarToday();
   const unit = await prisma.unitType.findFirst({
     where: { id: f.unitTypeId, property: { brokerId, archivedAt: null } },
-    include: { property: { select: { id: true, channexId: true, currency: true } }, rates: { where: { parentId: null }, select: { channexId: true }, take: 1 } },
+    include: {
+      property: { select: { id: true, channexId: true, currency: true, taxes: { where: { kind: "fee" }, orderBy: { sortOrder: "asc" }, select: { name: true, kind: true, logic: true, amount: true, inclusive: true } } } },
+      rates: { where: { parentId: null }, select: { channexId: true }, take: 1 },
+    },
   });
-  const unitCtx = unit ? { id: unit.id, count: Math.max(1, unit.count), maxGuests: Math.max(1, unit.adults + unit.children) } : null;
-  const existing = unit
-    ? await prisma.channelBooking.findMany({
-        where: { brokerId, unitTypeId: unit.id, status: { not: "cancelled" }, departure: { gt: new Date(f.arrival || today) } },
-        include: { guestProfile: { select: { name: true } } },
-      })
-    : [];
-  const slots = existing.map((b) => ({ id: b.id, unitTypeId: b.unitTypeId, apt: b.apt, arrival: iso(b.arrival), departure: iso(b.departure), cancelled: false, guest: b.guestProfile?.name || b.guest }));
+  // Design v106: bookings on linked units count too (the whole apartment and
+  // its rooms close each other).
+  const { linkOf, slots: all } = unit ? await propertySlots(brokerId, unit.property.id, "") : { linkOf: new Map<string, "whole" | "room" | null>(), slots: [] };
+  const unitCtx = unit
+    ? { id: unit.id, count: Math.max(1, unit.count), maxGuests: Math.max(1, unit.adults + unit.children), propertyId: unit.property.id, link: linkOf.get(unit.id) ?? null }
+    : null;
+  const slots = all.filter((b) => b.departure > (f.arrival || today));
   const prices = unit && f.departure > f.arrival ? await nightPrices(unit.id, f.arrival, f.departure) : [];
   const nightly = directNightly(prices, f.rate);
-  const total = round2(nightly.reduce((s, x) => s + x.p, 0));
+  const room = round2(nightly.reduce((s, x) => s + x.p, 0));
+  // The property's fees (cleaning) are part of the total (design v106).
+  const fees = unit
+    ? bookingFees(
+        unit.property.taxes.map((x) => ({ name: x.name, kind: x.kind, logic: x.logic, amount: Number(x.amount), inclusive: x.inclusive })),
+        nightly.length,
+        f.adults + Math.max(0, f.children),
+        room,
+      )
+    : [];
+  const cleaning = round2(fees.reduce((s, x) => s + x.amount, 0));
+  const total = round2(room + cleaning);
   const guest = f.guestMode === "old" && f.guestId ? await ownGuest(brokerId, f.guestId) : null;
   const errors = checkDirect({ ...f, guestId: guest ? guest.id : "" }, { today, unit: unitCtx, bookings: slots, total });
   if (errors.length || !unit) return { ok: false, errors };
+  const clash = findClash(f, { id: unit.id, count: unitCtx!.count, propertyId: unit.property.id, link: unitCtx!.link }, slots.map((x) => ({ ...x, code: x.code })));
 
   const apt = firstFreeApt(slots, unit.id, unitCtx!.count, f) ?? 1;
   const deposit = round2(Math.max(0, f.deposit));
@@ -446,12 +510,15 @@ export async function createDirect(
         source: f.source,
         currency: unit.property.currency,
         nightly,
+        cleaning,
         total,
         collect: "property",
         teamNote: f.note.slice(0, 2000),
+        conflictReason: clash ? (f.overrideReason ?? "").trim().slice(0, 300) : "",
       },
     });
     await tx.bookingEvent.create({ data: { bookingId: b.id, kind: "created", params: { s: f.source }, byName } });
+    if (clash) await tx.bookingEvent.create({ data: { bookingId: b.id, kind: "conflictSaved", params: { c: clash.code, r: (f.overrideReason ?? "").trim().slice(0, 300) }, byName } });
     if (deposit > 0) {
       await tx.bookingPayment.create({ data: { bookingId: b.id, amount: deposit, method: f.depositMethod, paidOn: new Date(today), byName } });
       await tx.bookingEvent.create({ data: { bookingId: b.id, kind: "payment", params: { a: deposit, m: f.depositMethod }, byName } });
@@ -481,7 +548,7 @@ export async function createDirect(
     if (id) await prisma.channelBooking.update({ where: { id: made.b.id }, data: { channexBookingId: id } }).catch(() => undefined);
   }
   await pushNights(unit.property.id, f.arrival, f.departure);
-  return { ok: true, id: made.b.id, code: made.code };
+  return { ok: true, id: made.b.id, code: made.code, conflict: Boolean(clash) };
 }
 
 // Edit a direct booking (design v88): dates, apartment, guests, price per
@@ -600,7 +667,7 @@ export async function changeDirectDates(brokerId: string, byName: string, id: st
   });
 }
 
-export type ActionError = "notFound" | "notAllowed" | PaymentErrorCode | "refund" | "noFree" | "platform" | "clash" | ReportError;
+export type ActionError = "notFound" | "notAllowed" | PaymentErrorCode | "refund" | "noFree" | "platform" | "clash" | "reason" | ReportError;
 type PaymentErrorCode = "zero" | "over" | "date";
 
 export async function recordPayment(brokerId: string, byName: string, id: string, amount: number, method: Method, date: string): Promise<{ ok: true; confirmed: boolean } | { ok: false; error: ActionError; due?: number }> {
@@ -631,6 +698,27 @@ export async function confirmBooking(brokerId: string, byName: string, id: strin
   return { ok: true };
 }
 
+// Design v106 booking stages: check in, check out and no-show, only when the
+// stage allows it. A no-show reopens the remaining nights everywhere.
+export async function setStage(brokerId: string, byName: string, id: string, action: Exclude<StageAction, "confirm" | "cancel">): Promise<{ ok: boolean; error?: ActionError }> {
+  const today = calendarToday();
+  const b = await ownBooking(brokerId, id);
+  if (!b) return { ok: false, error: "notFound" };
+  const stage = lifeStage({
+    status: b.status === "cancelled" ? "canc" : b.pending ? "pend" : "conf",
+    checkedInAt: b.checkedInAt ? b.checkedInAt.toISOString() : null,
+    checkedOutAt: b.checkedOutAt ? b.checkedOutAt.toISOString() : null,
+    noShowAt: b.noShowAt ? b.noShowAt.toISOString() : null,
+  });
+  if (!canStage(action, stage, b.platform, { arrival: iso(b.arrival) }, today)) return { ok: false, error: "notAllowed" };
+  const now = new Date();
+  const data = action === "checkin" ? { checkedInAt: now } : action === "checkout" ? { checkedOutAt: now } : { noShowAt: now, status: "cancelled", cancelledAt: now, cancelledBy: "broker" };
+  const kind = action === "checkin" ? "checkedIn" : action === "checkout" ? "checkedOut" : "noShowMarked";
+  await prisma.$transaction([prisma.channelBooking.update({ where: { id }, data }), event(id, kind, {}, byName)]);
+  if (action === "noshow") await pushNights(b.propertyId, iso(b.arrival) < today ? today : iso(b.arrival), iso(b.departure));
+  return { ok: true };
+}
+
 export async function moveBooking(brokerId: string, byName: string, id: string, apt: number): Promise<{ ok: boolean; error?: ActionError }> {
   const today = calendarToday();
   const b = await ownBooking(brokerId, id);
@@ -650,23 +738,26 @@ export async function moveBooking(brokerId: string, byName: string, id: string, 
   return { ok: true };
 }
 
-export async function cancelDirect(brokerId: string, byName: string, id: string, refund: number, method: Method, wa = false): Promise<{ ok: boolean; error?: ActionError }> {
+export async function cancelDirect(brokerId: string, byName: string, id: string, refund: number, method: Method, wa = false, reason = ""): Promise<{ ok: boolean; error?: ActionError }> {
   const today = calendarToday();
   const b = await ownBooking(brokerId, id);
   if (!b) return { ok: false, error: "notFound" };
-  if (!canCancel({ platform: b.platform, ...viewOf(b, today) })) return { ok: false, error: "notAllowed" };
+  if (!canCancel({ platform: b.platform, ...viewOf(b, today) }) || b.checkedInAt || b.noShowAt) return { ok: false, error: "notAllowed" };
+  // Design v106: a reason is required to cancel.
+  const why = reason.trim().slice(0, 300);
+  if (!why) return { ok: false, error: "reason" };
   const paid = paidOf(b.payments.map((p) => ({ kind: p.kind, amount: n(p.amount) })));
   if (!checkRefund(refund, paid)) return { ok: false, error: "refund" };
   const r = round2(refund);
   await prisma.$transaction([
-    prisma.channelBooking.update({ where: { id }, data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: "broker", pending: false } }),
+    prisma.channelBooking.update({ where: { id }, data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: "broker", pending: false, cancelReason: why } }),
     ...(r > 0
       ? [
           prisma.bookingPayment.create({ data: { bookingId: id, kind: "refund", amount: r, method, paidOn: new Date(today), byName } }),
           event(id, "refund", { a: r, m: method }, byName),
         ]
       : []),
-    event(id, "cancelledBy", {}, byName),
+    event(id, "cancelledBy", { r: why }, byName),
     ...(wa ? [event(id, "waCancel", {}, byName)] : []),
   ]);
   if (b.channexBookingId && b.unitTypeId) {

@@ -282,7 +282,7 @@ export function outlook(rows: StayRow[], totalUnits: number, today: string, days
 
 // Bar colour by occupancy, as on the design.
 export function barColor(v: number): string {
-  return v >= 90 ? "#3B6D11" : v >= 60 ? "#639922" : "#C0DD97";
+  return v >= 90 ? "#3B6D11" : v >= 60 ? "#54821C" : "#C0DD97";
 }
 
 // "2 min ago" and the like, for the sync status.

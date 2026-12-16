@@ -11,7 +11,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAct } from "@/lib/access";
 import type { ModuleKey } from "@/lib/modules";
 import { checkCity, checkCountry, cleanCountry, type CityErrors, type CountryErrors } from "@/lib/geo-rules";
 import {
@@ -25,7 +25,7 @@ import { isFlag, isRowId } from "@/lib/action-args";
 
 async function requireAccess(module: ModuleKey) {
   const user = await getCurrentUser();
-  if (!user || !canAccess(user.moduleKeys, module)) throw new Error("Not allowed");
+  if (!user || !canAct(user.actKeys, module)) throw new Error("Not allowed");
   return user;
 }
 

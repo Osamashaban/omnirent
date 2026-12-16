@@ -469,6 +469,26 @@ const ar = {
     `سيتوقف بيع ${units === 1 ? "الوحدة" : `الوحدات (${units})`} على كل القنوات وتُغلق التواريخ المستقبلية. الحجوزات الحالية تبقى كما هي.`,
   notFound: "هذا العقار غير موجود.",
   backToList: "العودة إلى العقارات",
+  // Design v106: checks before publishing.
+  rv: {
+    title: "مراجعة قبل النشر",
+    ready: "جاهز للنشر",
+    open: (n: number) => (n === 1 ? "شيء واحد للمراجعة قبل النشر" : `${n} أشياء للمراجعة قبل النشر`),
+    price: (w: string, r: string) => `الشقة كاملة (${w}) أرخص من أغلى غرفة فيها (${r}).`,
+    nr: (pct: number) => `خصم السعر غير القابل للاسترداد ${pct}%، وهو أعلى من الحد (30%).`,
+    cap: (c: number, r: number) => `سعة الشقة كاملة ${c}، لكن غرفها تتسع لـ ${r}.`,
+    max: (m: number, h: number) => `أقصى عدد ضيوف للعقار ${m}، والوحدات تتسع لـ ${h} فقط.`,
+    links: (n: number) => `حجز الشقة كاملة يغلق ${n === 1 ? "الغرفة" : `الغرف الـ${n}`}، وحجز أي غرفة يغلق الشقة كاملة.`,
+    fix: "عدّل",
+    meant: "أقصد ذلك",
+    confirmLinks: "أكّد الربط",
+    done: "تم",
+    intended: "مقصود",
+    mustFix: "يجب إصلاحه",
+    needsConfirm: "يحتاج تأكيدك",
+    warning: "تحذير",
+    checkFirst: "راجع البنود المفتوحة أولاً.",
+  },
 };
 
 export type PropertyDict = typeof ar;
@@ -918,6 +938,26 @@ const en: PropertyDict = {
     `${units === 1 ? "The unit stops" : `All ${units} units stop`} selling on every channel and future dates close. Existing bookings stay as they are.`,
   notFound: "This property doesn’t exist.",
   backToList: "Back to properties",
+  // Design v106: checks before publishing.
+  rv: {
+    title: "Checks before publishing",
+    ready: "Ready to publish",
+    open: (n: number) => (n === 1 ? "1 thing to check before publishing" : `${n} things to check before publishing`),
+    price: (w: string, r: string) => `The whole apartment (${w}) costs less than its most expensive room (${r}).`,
+    nr: (pct: number) => `The non-refundable discount is ${pct}%, above the 30% limit.`,
+    cap: (c: number, r: number) => `The whole apartment takes ${c}, but its rooms hold ${r}.`,
+    max: (m: number, h: number) => `Property maximum is ${m} guests, but the units hold ${h}.`,
+    links: (n: number) => `Booking the whole apartment closes ${n === 1 ? "its room" : `its ${n} rooms`}, and booking any room closes the whole apartment.`,
+    fix: "Fix",
+    meant: "I meant it",
+    confirmLinks: "Confirm the links",
+    done: "Done",
+    intended: "Intended",
+    mustFix: "Must fix",
+    needsConfirm: "Needs your confirmation",
+    warning: "Warning",
+    checkFirst: "Check the open items first.",
+  },
 };
 
 export const PROPERTY_DICTS: Record<Lang, PropertyDict> = { ar, en };

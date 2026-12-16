@@ -579,7 +579,7 @@ function SignIn({ ctx, p, re, onClose }: { ctx: Ctx; p: Platform; re: boolean; o
       )}
       {step === "busy" && (
         <div aria-live="polite" className="flex flex-col items-center gap-3 py-6 text-center">
-          <span className="h-7 w-7 animate-spin rounded-full border-[3px] border-[#E5E7EB] border-t-[#639922]" />
+          <span className="h-7 w-7 animate-spin rounded-full border-[3px] border-[#E5E7EB] border-t-[#54821C]" />
           <span className="text-[14px] text-[#374151]">{t.vpBusy}</span>
         </div>
       )}
@@ -749,7 +749,7 @@ function ManageDialog({ ctx, p }: { ctx: Ctx; p: Platform }) {
             <button
               type="button"
               onClick={() => ctx.open({ k: "guide", p: p.id })}
-              className="h-[34px] cursor-pointer self-start rounded-lg border-0 bg-[#639922] px-3 text-[13px] font-semibold text-white"
+              className="h-[34px] cursor-pointer self-start rounded-lg border-0 bg-[#54821C] px-3 text-[13px] font-semibold text-white"
             >
               {t.enterId}
             </button>
@@ -819,7 +819,7 @@ function ManageDialog({ ctx, p }: { ctx: Ctx; p: Platform }) {
               <span className="flex flex-none flex-col items-end gap-1.5">
                 {mi.st && <span className={`rounded-full px-2.5 py-[3px] text-[12px] font-semibold ${{ on: "bg-[#DCFCE7] text-[#15803D]", wait: "bg-[#FEF3C7] text-[#92400E]", attn: "bg-[#FEE2E2] text-[#B91C1C]", rej: "bg-[#FEE2E2] text-[#B91C1C]", off: "bg-[#F3F4F6] text-[#4B5563]", na: "bg-[#F3F4F6] text-[#9CA3AF]" }[mi.st]}`}>{t.st[mi.st]}</span>}
                 {mi.retry && (
-                  <button type="button" onClick={mi.retry} className="h-8 cursor-pointer rounded-md border-0 bg-[#639922] px-2.5 text-[12px] font-semibold text-white">
+                  <button type="button" onClick={mi.retry} className="h-8 cursor-pointer rounded-md border-0 bg-[#54821C] px-2.5 text-[12px] font-semibold text-white">
                     {mi.rLbl}
                   </button>
                 )}
@@ -955,7 +955,7 @@ function PullDialog({ ctx }: { ctx: Ctx }) {
       <p className="m-0 text-[14px] leading-[1.7] text-[#374151]">{t.pullIntro}</p>
       <div className="flex items-center gap-2.5 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2.5">
         <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-[14px] font-semibold">
-          <input type="checkbox" checked={all} onChange={(e) => setSel(e.target.checked ? new Set(fresh.map((l) => l.id)) : new Set())} className="h-[18px] w-[18px] accent-[#639922]" />
+          <input type="checkbox" checked={all} onChange={(e) => setSel(e.target.checked ? new Set(fresh.map((l) => l.id)) : new Set())} className="h-[18px] w-[18px] accent-[#54821C]" />
           {t.selectAllNew}
         </label>
         <span className="text-[13px] text-[#4B5563]">{t.pullCount(listings.length, fresh.length)}</span>
@@ -978,7 +978,7 @@ function PullDialog({ ctx }: { ctx: Ctx }) {
                       return n;
                     })
                   }
-                  className="h-[18px] w-[18px] flex-none accent-[#639922]"
+                  className="h-[18px] w-[18px] flex-none accent-[#54821C]"
                 />
                 <span aria-hidden="true" className="flex h-11 w-14 flex-none items-center justify-center rounded-lg bg-[#FDE2E3] text-[#B42318]">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -1233,7 +1233,7 @@ function ActDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "act" }> }) {
                     type="button"
                     onClick={() => (o.error?.code === "paused" ? ctx.open(p.how === "account" ? { k: "abb", wait: false } : { k: "guide", p: p.id, re: true }) : retry(o.linkId))}
                     disabled={ctx.busy}
-                    className="h-[34px] cursor-pointer self-start rounded-md border-0 bg-[#639922] px-3 text-[13px] font-semibold text-white"
+                    className="h-[34px] cursor-pointer self-start rounded-md border-0 bg-[#54821C] px-3 text-[13px] font-semibold text-white"
                   >
                     {o.error?.code === "paused" ? t.btnReconnect : t.tryAgain}
                   </button>
@@ -1317,7 +1317,7 @@ function CurDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "cur" }> }) {
     const e = afterConnect(ctx, p, res.result, propName, d.fields, d.prop);
     if (e) setErr(e);
   };
-  const choice = (on: boolean) => (on ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white");
+  const choice = (on: boolean) => (on ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white");
   return (
     <Modal
       title={t.curTitle(propName, p.name)}

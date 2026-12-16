@@ -61,7 +61,7 @@ export function SetPasswordForm({
             name="terms"
             aria-invalid={state.termsError || undefined}
             aria-describedby={state.termsError ? "bp_terms_error" : undefined}
-            className="mt-[3px] h-[18px] w-[18px] flex-none accent-[#639922]"
+            className="mt-[3px] h-[18px] w-[18px] flex-none accent-[#54821C]"
           />
           <span>
             {b.agreeBefore}

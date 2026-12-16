@@ -5,6 +5,7 @@
 // unit type to its listing on each platform, and turn syncing on. The bell
 // lists what changed on the platforms; important events also go by email.
 
+import type { UnitSync } from "@/lib/sync-status";
 import { useEffect, useRef, useState } from "react";
 import { Toast } from "@/components/ops/Overlay";
 import { ArrowBack, Bell } from "@/components/broker/property-icons";
@@ -52,10 +53,10 @@ export function PhoneBell({ label, count: initial }: { label: string; count: num
 
 export type Start = { connected?: string; abb?: "failed" | "reconnected" };
 
-export function ChannelsApp({ lang, data: initial, start }: { lang: Lang; data: ChannelsData; start: Start }) {
+export function ChannelsApp({ lang, data: initial, start, unitSync, syncAt }: { lang: Lang; data: ChannelsData; start: Start; unitSync?: Record<string, UnitSync>; syncAt?: Record<string, string | null> }) {
   const t = CHANNEL_DICTS[lang];
   const [tab, setTab] = useState<Tab>("plat");
-  const { ctx, dlg, setDlg, toast, setToast, closeToast } = useChannels(lang, initial, setTab);
+  const { ctx, dlg, setDlg, toast, setToast, closeToast } = useChannels(lang, initial, setTab, unitSync, syncAt);
   const { data } = ctx;
   const [bell, setBell] = useState(false);
   const [phoneNotifs, setPhoneNotifs] = useState(false);
@@ -134,7 +135,7 @@ export function ChannelsApp({ lang, data: initial, start }: { lang: Lang; data: 
             <span>{noticeText(n)}</span>
             <span className="text-[12px] text-[#6B7280]">{timeAgo(t, n.at, now)}</span>
           </span>
-          {!n.read && <span aria-label={t.unread} className="mt-1.5 h-2 w-2 flex-none rounded-full bg-[#639922]" />}
+          {!n.read && <span aria-label={t.unread} className="mt-1.5 h-2 w-2 flex-none rounded-full bg-[#54821C]" />}
         </button>
       </li>
     );
@@ -195,7 +196,7 @@ export function ChannelsApp({ lang, data: initial, start }: { lang: Lang; data: 
             aria-selected={tab === k}
             onClick={() => setTab(k)}
             className={`-mb-px flex h-[46px] cursor-pointer items-center gap-2 border-0 border-b-2 border-solid bg-transparent px-0.5 text-[15px] max-[899px]:h-11 max-[899px]:gap-1.5 ${
-              tab === k ? "border-[#639922] font-bold text-[#27500A]" : "border-transparent font-medium text-[#4B5563]"
+              tab === k ? "border-[#54821C] font-bold text-[#27500A]" : "border-transparent font-medium text-[#4B5563]"
             }`}
           >
             {label}

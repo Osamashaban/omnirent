@@ -94,7 +94,7 @@ export function OpsAlertsView({ lang, initial }: { lang: AlertLang; initial: Ops
               type="button"
               aria-pressed={flt === f}
               onClick={() => setFlt(f)}
-              className="h-9 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]"
+              className="h-9 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]"
             >
               {fLabel[f]}
               {f === "fixed" ? "" : ` (${num(data.open.filter((o) => match(f, o)).length)})`}

@@ -8,6 +8,7 @@ import { scopeChannels } from "@/lib/team-scope";
 import { NoAccessPage } from "@/components/broker/NoAccess";
 import { BrokerMenuBar } from "@/components/broker/BrokerShell";
 import { ChannelsApp, PhoneBell, type Start } from "./ChannelsApp";
+import { loadSyncBoard } from "@/lib/sync-status-data";
 
 export const metadata: Metadata = { title: "Omnirent · Channels" };
 
@@ -22,6 +23,8 @@ export default async function BrokerChannelsPage({ searchParams }: { searchParam
   await Promise.all([recheckWaiting(brokerId).catch(() => undefined), pullFeed(brokerId).catch(() => undefined)]);
   const data = scopeChannels(await loadChannels(brokerId, current.user.name, current.broker.companyName), current.access);
   const t = CHANNEL_DICTS[lang];
+  const board = await loadSyncBoard(brokerId);
+  const syncAt = Object.fromEntries(data.units.map((u) => [u.id, board.lastAt[u.propertyId] ?? null]));
   const q = await searchParams;
   const start: Start = {
     connected: q.connected === "abb" ? "abb" : undefined,
@@ -38,7 +41,7 @@ export default async function BrokerChannelsPage({ searchParams }: { searchParam
         section="channels"
         action={<PhoneBell label={t.bellLabel(unread)} count={unread} />}
       />
-      <ChannelsApp lang={lang} data={data} start={start} />
+      <ChannelsApp lang={lang} data={data} start={start} unitSync={board.units} syncAt={syncAt} />
     </>
   );
 }

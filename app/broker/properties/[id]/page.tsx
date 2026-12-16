@@ -23,6 +23,9 @@ import { loadChannels } from "@/lib/channel-data";
 import { ManageAllLink, PropertyChannels } from "../../channels/PropertyChannels";
 import { RetryPublish, SyncWatcher } from "../Publish";
 import { SyncLines, failureText, timeAgo } from "../sync-list";
+import { loadSyncBoard } from "@/lib/sync-status-data";
+import { SYNC_DICTS } from "@/lib/sync-status";
+import { SyncBlock, SyncPill } from "@/components/broker/SyncPill";
 
 export const metadata: Metadata = { title: "Omnirent · Property" };
 
@@ -61,6 +64,18 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   const counts = { units: units.length, rates: rates.length };
   const syncError = readSyncError(property.syncError);
   const now = new Date();
+  // The one channel sync status (design v106): once published, the property,
+  // each unit and its rates show what the channels really accepted.
+  const board = await loadSyncBoard(current.broker.id, [property.id]);
+  const st = SYNC_DICTS[lang];
+  const propSync = board.properties[property.id];
+  const lastAt = board.lastAt[property.id] ?? null;
+  const unitChip = (unitId: string) =>
+    rowStatus === "synced" && board.units[unitId] ? (
+      <SyncPill sync={board.units[unitId]} t={st} at={lastAt} now={now} />
+    ) : (
+      <StatusChip status={rowStatus} label={p.status[rowStatus]} />
+    );
   // Units and rates show the property's publish state.
   const rowStatus = status === "synced" || status === "syncing" || status === "failed" ? status : "draft";
   const policyName = (c: string) => (c ? (p.policies[c]?.[0] ?? c) : p.sameAsPropertyShort);
@@ -95,7 +110,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
               <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="m-0 text-[28px] font-bold tracking-[-0.01em] max-[899px]:hidden">{property.nickname}</h1>
-                  <StatusChip status={status} label={p.status[status]} />
+                  {status === "synced" && propSync ? <SyncPill sync={propSync} t={st} at={lastAt} now={now} /> : <StatusChip status={status} label={p.status[status]} />}
                 </div>
                 <span className="text-[14px] text-[#4B5563]">{subtitle}</span>
               </div>
@@ -115,7 +130,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
               key={t}
               href={t === "overview" ? `/broker/properties/${property.id}` : `/broker/properties/${property.id}?tab=${t}`}
               aria-current={tab === t ? "page" : undefined}
-              className="flex h-11 flex-none items-center border-b-2 border-transparent px-0.5 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:border-[#639922] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A]"
+              className="flex h-11 flex-none items-center border-b-2 border-transparent px-0.5 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:border-[#54821C] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A]"
             >
               {p.tabs[t]}
             </a>
@@ -155,6 +170,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
             <div className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 max-[899px]:hidden">
               <section className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-white p-5">
                 <h2 className="m-0 text-[18px] font-bold">{p.channelSync}</h2>
+                {status === "synced" && propSync && <SyncBlock sync={propSync} t={st} at={lastAt} now={now} />}
                 <SyncLines p={p} states={stageStates(property.status, property.syncStage)} counts={counts} />
                 {property.status === "SYNCED" && property.syncedAt && (
                   <span className="text-[13px] text-[#15803D]">{p.lastSynced(timeAgo(property.syncedAt, now, lang, p))}</span>
@@ -212,9 +228,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                       <td className={`${td} tabular-nums`}>{u.count}</td>
                       <td className={td}>{p.capacity(u.adults, u.children, u.infants)}</td>
                       <td className={td}>{p.roomsLine(u.bedrooms, u.beds, u.bathrooms)}</td>
-                      <td className={td}>
-                        <StatusChip status={rowStatus} label={p.status[rowStatus]} />
-                      </td>
+                      <td className={td}>{unitChip(u.id)}</td>
                       <td className={`${td} text-end`}>
                         {status !== "archived" && (
                           <Link
@@ -265,9 +279,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                         <td className={`${td} tabular-nums`}>{Number(r.price) > 0 ? money(Number(r.price)) : "-"}</td>
                         <td className={td}>{p.nightsCount(r.minStay)}</td>
                         <td className={td}>{policyName(r.cancellationPolicy)}</td>
-                        <td className={td}>
-                          <StatusChip status={rowStatus} label={p.status[rowStatus]} />
-                        </td>
+                        <td className={td}>{unitChip(r.unit.id)}</td>
                         <td className={`${td} text-end`}>
                           {status !== "archived" && (
                             <Link href={`/broker/properties/${property.id}/edit?step=4`} aria-label={p.editRate(r.name)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4B5563] hover:bg-[#F3F4F6]">
@@ -296,9 +308,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                           <td className={`${td} tabular-nums`}>{Number(r.price) > 0 ? money(derivedPrice(Number(r.price), child.adjustment ?? "", value)) : "-"}</td>
                           <td className={td}>{p.nightsCount(r.minStay)}</td>
                           <td className={td}>{policyName(child.cancellationPolicy)}</td>
-                          <td className={td}>
-                            <StatusChip status={rowStatus} label={p.status[rowStatus]} />
-                          </td>
+                          <td className={td}>{unitChip(r.unit.id)}</td>
                           <td className={`${td} text-end`}>
                             {status !== "archived" && (
                               <Link href={`/broker/properties/${property.id}/edit?step=4`} aria-label={p.editRate(child.name)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4B5563] hover:bg-[#F3F4F6]">

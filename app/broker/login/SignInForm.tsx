@@ -81,7 +81,7 @@ export function SignInForm({ lang, initialEmail, closed = false }: { lang: Lang;
         </div>
         <div className="flex items-center gap-3">
           <label className="flex flex-1 cursor-pointer items-center gap-2 text-[14px]">
-            <input type="checkbox" name="keep" defaultChecked={state.keep ?? true} key={String(state.keep)} className="h-[18px] w-[18px] accent-[#639922]" />
+            <input type="checkbox" name="keep" defaultChecked={state.keep ?? true} key={String(state.keep)} className="h-[18px] w-[18px] accent-[#54821C]" />
             {b.keepSignedIn}
           </label>
           <Link href="/broker/forgot-password" className={`${brokerLinkButtonClass} max-[899px]:underline`}>

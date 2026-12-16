@@ -37,6 +37,7 @@ export default async function RolesPage() {
           isProtected: roleIsProtected(r.id),
           userCount: r._count.users,
           moduleIds: r.modules.map((g) => g.moduleId),
+          levels: Object.fromEntries(r.modules.map((g) => [g.moduleId, g.level === "view" ? "view" : "act"])),
           moduleNames: r.modules.map((g) => moduleName(t, g.module)),
         }))}
         modules={modules.map((m) => ({ id: m.id, name: moduleName(t, m), description: moduleDescription(t, m) }))}

@@ -111,7 +111,7 @@ export function StepPricing({ form, update, errors, p, lang }: StepProps) {
                       <label
                         key={day}
                         className={`flex h-9 min-w-11 cursor-pointer items-center justify-center rounded-lg px-2 text-[13px] font-semibold ${
-                          on ? "border-[1.5px] border-[#639922] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
+                          on ? "border-[1.5px] border-[#54821C] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
                         }`}
                       >
                         <input

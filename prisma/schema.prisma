@@ -71,10 +71,16 @@ model User {
   lastFailedLoginAt DateTime?
   lockedUntil       DateTime?
 
-  invitedAt   DateTime?
+  invitedAt       DateTime?
+  // Design v106: an invite to an email outside @getomnirent.com waits until a
+  // different Super Admin approves it; nothing is sent before that.
+  approvalNeeded  Boolean   @default(false)
+  requestedById   String?
+  requestedByName String    @default("")
+
   invitedById String?
-  invitedBy   User?     @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  invited     User[]    @relation("InvitedBy")
+  invitedBy   User?   @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invited     User[]  @relation("InvitedBy")
 
   brokersInvited     Broker[] @relation("BrokerInvitedBy")
   // Ops › Onboarding: accounts this person looks after.
@@ -126,6 +132,10 @@ model RoleModule {
   role     Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
   moduleId String
   module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  // Design v106: "view" (sees the page only) or "act" (records payments,
+  // suspends accounts, edits). Rows from before v106 are "act".
+  level String @default("act")
 
   createdAt DateTime @default(now())
 
@@ -596,6 +606,11 @@ model Property {
   // wizard reopens where they left off.
   stepsDone Int @default(0)
 
+  // Design v106 review checks: warnings the broker marked "I meant it", and
+  // "links" once they confirmed how the whole apartment and its rooms close
+  // each other.
+  reviewOk String[] @default([])
+
   status     PropertyStatus @default(DRAFT)
   // Archived properties stay in the list (status "Archived") and keep all data.
   archivedAt DateTime?
@@ -1028,6 +1043,15 @@ model ChannelBooking {
   // Design v89: when an invalid card was reported to Booking.com (the guest
   // then has 24 hours to update it before the booking can be cancelled).
   cardReportedAt DateTime?
+  // Design v106 booking stages: request -> confirmed -> checked in -> checked
+  // out, plus cancelled and no-show.
+  checkedInAt    DateTime?
+  checkedOutAt   DateTime?
+  noShowAt       DateTime?
+  cancelReason   String    @default("")
+  // A manual booking saved over taken nights: why. It shows under Needs
+  // attention until the conflict is gone.
+  conflictReason String    @default("")
 
   payments BookingPayment[]
   events   BookingEvent[]
@@ -1306,21 +1330,30 @@ model OnboardingNote {
 // An offline payment Ops recorded (bank transfer, InstaPay, Vodafone Cash or
 // cash). Amounts are in whole piastres so nothing is lost to rounding.
 model BrokerPayment {
-  id           String   @id @default(cuid())
-  brokerId     String
-  broker       Broker   @relation(fields: [brokerId], references: [id], onDelete: Restrict)
-  planId       String
-  units        Int
-  months       Int
-  amountCents  Int
-  currency     String   @default("EGP")
-  paidOn       DateTime @db.Date
-  method       String // "bank", "instapay", "vcash" or "cash"
-  reference    String   @default("")
-  activeFrom   DateTime @db.Date
-  activeUntil  DateTime @db.Date
-  recordedById String?
-  recordedBy   String   @default("")
+  id            String    @id @default(cuid())
+  brokerId      String
+  broker        Broker    @relation(fields: [brokerId], references: [id], onDelete: Restrict)
+  planId        String
+  units         Int
+  months        Int
+  amountCents   Int
+  currency      String    @default("EGP")
+  paidOn        DateTime  @db.Date
+  method        String // "bank", "instapay", "vcash" or "cash"
+  reference     String    @default("")
+  activeFrom    DateTime  @db.Date
+  activeUntil   DateTime  @db.Date
+  recordedById  String?
+  recordedBy    String    @default("")
+  // Design v106: what the plan price said it should be (plan price x units x
+  // months, less the annual discount), and why the amount differs.
+  expectedCents Int?
+  diffReason    String    @default("")
+  receiptSent   Boolean   @default(false)
+  // Voided payments stay in the history; paid-until is recalculated.
+  voidedAt      DateTime?
+  voidReason    String    @default("")
+  voidedBy      String    @default("")
 
   createdAt DateTime @default(now())
 
@@ -1484,4 +1517,23 @@ model Review {
   updatedAt DateTime @updatedAt
 
   @@index([brokerId, receivedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Ops activity log (design v106, Ops_Access_Payments): every invite, role
+// change, payment and void. Text comes from `kind` and `params` in the
+// reader's language (lib/ops-log.ts).
+// ---------------------------------------------------------------------------
+model OpsLog {
+  id        String   @id @default(cuid())
+  kind      String
+  params    Json     @default("{}")
+  byId      String?
+  byName    String   @default("")
+  // The account it concerns, for payments.
+  brokerId  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([brokerId, createdAt])
 }

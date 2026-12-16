@@ -189,7 +189,7 @@ export function PropertyChannels({ lang, data: initial, propertyId }: { lang: La
               const s = rowSyncOf(ctx, cols, u);
               const on = sel.has(u.id);
               return (
-                <li key={u.id} className={`flex flex-col gap-1.5 rounded-xl border bg-white p-3 ${on ? "border-[#639922]" : "border-[#E5E7EB]"}`}>
+                <li key={u.id} className={`flex flex-col gap-1.5 rounded-xl border bg-white p-3 ${on ? "border-[#54821C]" : "border-[#E5E7EB]"}`}>
                   <div className="flex items-start gap-2.5">
                     <button
                       type="button"
@@ -197,7 +197,7 @@ export function PropertyChannels({ lang, data: initial, propertyId }: { lang: La
                       aria-checked={on}
                       aria-label={t.select(u.name)}
                       onClick={() => toggle(u.id)}
-                      className={`flex h-5 w-5 flex-none cursor-pointer items-center justify-center rounded-[5px] text-[12px] font-bold text-white ${on ? "border-0 bg-[#639922]" : "border-[1.5px] border-[#9CA3AF] bg-white"}`}
+                      className={`flex h-5 w-5 flex-none cursor-pointer items-center justify-center rounded-[5px] text-[12px] font-bold text-white ${on ? "border-0 bg-[#54821C]" : "border-[1.5px] border-[#9CA3AF] bg-white"}`}
                     >
                       {on ? "✓" : ""}
                     </button>
@@ -243,7 +243,7 @@ export function PropertyChannels({ lang, data: initial, propertyId }: { lang: La
               <button type="button" onClick={confirmSel} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-white px-2.5 text-[12px] font-semibold text-[#111827]">
                 {t.confirmSugg}
               </button>
-              <button type="button" onClick={syncSel} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-[#639922] px-2.5 text-[12px] font-semibold text-white">
+              <button type="button" onClick={syncSel} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-[#54821C] px-2.5 text-[12px] font-semibold text-white">
                 {t.startSync}
               </button>
             </div>

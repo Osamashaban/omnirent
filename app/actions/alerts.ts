@@ -7,7 +7,7 @@
 
 import { getCurrentBroker, type CurrentBroker } from "@/lib/broker-auth";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getLang } from "@/lib/lang";
 import { ALERT_DICTS } from "@/lib/alert-i18n";
 import { fill, noteOk } from "@/lib/alert-rules";
@@ -85,7 +85,7 @@ type OpsAnswer = { ok: boolean; toast: string; field?: string; data?: OpsData } 
 async function withOps(fn: (me: { id: string; name: string }, t: (typeof ALERT_DICTS)["en"]) => Promise<{ ok: boolean; toast: string; field?: string }>): Promise<OpsAnswer> {
   const me = await getCurrentUser();
   if (!me) return signedOut;
-  if (!canAccess(me.moduleKeys, "alerts")) return { ok: false, error: "failed", toast: "" };
+  if (!canAct(me.actKeys, "alerts")) return { ok: false, error: "failed", toast: "" };
   const lang = await getLang();
   const r = await fn(me, ALERT_DICTS[lang]);
   return { ...r, data: await loadOpsAlerts(me, lang) };

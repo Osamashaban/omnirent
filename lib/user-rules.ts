@@ -42,3 +42,37 @@ export function roleIsProtected(roleId: string): boolean {
 export function roleCanBeDeleted(roleId: string, userCount: number): boolean {
   return !roleIsProtected(roleId) && userCount === 0;
 }
+
+// ---------------------------------------------------------------------------
+// Design v106 (Ops_Access_Payments, Samer's audit)
+//
+// - Internal users use @getomnirent.com. Only a Super Admin can invite an
+//   outside email, and that invite waits until a DIFFERENT Super Admin
+//   approves it.
+// - Only a Super Admin grants Super Admin; nobody grants a role with more
+//   access than their own (roleWithinAccess in lib/access.ts).
+// - A pending invite can be cancelled; real users are disabled, never deleted.
+// ---------------------------------------------------------------------------
+
+export const COMPANY_DOMAIN = "getomnirent.com";
+
+export function isCompanyEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(`@${COMPANY_DOMAIN}`);
+}
+
+export type InviteCheck = "ok" | "needsApproval" | "outsideDomain";
+
+export function checkInviteEmail(email: string, actorIsSuperAdmin: boolean): InviteCheck {
+  if (isCompanyEmail(email)) return "ok";
+  return actorIsSuperAdmin ? "needsApproval" : "outsideDomain";
+}
+
+export function canApproveInvite(actor: { id: string; isSuperAdmin: boolean }, invite: { approvalNeeded: boolean; requestedById: string | null; status: string }): boolean {
+  return actor.isSuperAdmin && invite.approvalNeeded && invite.status === "INVITED" && !!invite.requestedById && invite.requestedById !== actor.id;
+}
+
+// Only an invite nobody accepted yet can be cancelled (and so removed): it
+// has no history. Anyone who ever set a password is disabled instead.
+export function canCancelInvite(target: { status: string; hasPassword: boolean }): boolean {
+  return target.status === "INVITED" && !target.hasPassword;
+}

@@ -35,7 +35,7 @@ export function SetPasswordForm({
   const matches = confirm.length > 0 && confirm === password;
   const strength = password.length === 0 ? 0 : allPass ? (password.length >= 12 ? 4 : 3) : Math.max(1, passed);
   const strengthLabel = strength >= 3 ? t.strengthStrong : strength === 2 ? t.strengthOk : t.strengthWeak;
-  const strengthColor = strength >= 3 ? "#639922" : strength === 2 ? "#D97706" : "#DC2626";
+  const strengthColor = strength >= 3 ? "#54821C" : strength === 2 ? "#D97706" : "#DC2626";
 
   const rules: { ok: boolean | null; label: string }[] = [
     { ok: checks.length, label: t.ruleLength },

@@ -44,6 +44,7 @@ export default async function EditPropertyPage({ params, searchParams }: Props) 
           startStep={startStep}
           canPublish={channexConfigured()}
           ratesSaved={property.stepsDone >= 4}
+          reviewOk={property.reviewOk}
         />
       </BrokerMain>
     </>

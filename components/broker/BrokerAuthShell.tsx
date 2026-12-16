@@ -55,7 +55,7 @@ export function BrokerAuthShell({
           </span>
         </footer>
       </section>
-      <aside className="m-4 hidden min-w-0 flex-[1_1_460px] flex-col justify-start gap-4 rounded-3xl bg-[#1A2E0A] bg-[radial-gradient(circle_at_80%_10%,rgba(99,153,34,0.35),transparent_55%)] px-12 pb-14 pt-[104px] text-[#F0ECE4] min-[900px]:flex">
+      <aside className="m-4 hidden min-w-0 flex-[1_1_460px] flex-col justify-start gap-4 rounded-3xl bg-[#1A2E0A] bg-[radial-gradient(circle_at_80%_10%,rgba(84,130,28,0.35),transparent_55%)] px-12 pb-14 pt-[104px] text-[#F0ECE4] min-[900px]:flex">
         <span className="text-[12px] font-bold tracking-[0.08em] text-[#97C459]">{b.panelEyebrow}</span>
         <h2 className="m-0 text-[42px] font-bold leading-[1.2] text-white">
           {b.panelTitle1}
@@ -140,10 +140,10 @@ export function BrokerFieldError({ id, children }: { id: string; children: React
 }
 
 export const brokerInputClass =
-  "h-12 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] [direction:ltr] text-start focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25 aria-[invalid=true]:border-[1.5px] aria-[invalid=true]:border-[#DC2626]";
+  "h-12 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] [direction:ltr] text-start focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25 aria-[invalid=true]:border-[1.5px] aria-[invalid=true]:border-[#DC2626]";
 
 export const brokerPrimaryButtonClass =
-  "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-0 bg-[#639922] px-[18px] text-[15px] font-semibold text-white no-underline shadow-[0_4px_16px_rgba(99,153,34,0.30)] hover:bg-[#4E8F20] hover:text-white disabled:cursor-not-allowed disabled:opacity-70";
+  "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-0 bg-[#54821C] px-[18px] text-[15px] font-semibold text-white no-underline shadow-[0_4px_16px_rgba(84,130,28,0.30)] hover:bg-[#466D17] hover:text-white disabled:cursor-not-allowed disabled:opacity-70";
 
 export const brokerSecondaryButtonClass =
   "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#D1D5DB] bg-white px-[18px] text-[15px] font-semibold text-[#111827] no-underline hover:bg-[#F9FAFB]";

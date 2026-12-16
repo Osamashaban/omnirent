@@ -16,6 +16,7 @@ import { DECLINE_REASONS, DOC_TYPES, METHODS, REPORTS, SOURCES, isIso, type Decl
 import {
   answerRequest as answer,
   cancelDirect,
+  setStage,
   confirmBooking,
   createDirect,
   deleteGuestData,
@@ -67,7 +68,7 @@ export async function refreshBookings(force?: unknown): Promise<Done | Fail> {
 // ---------------------------------------------------------------------------
 // Direct bookings
 
-export async function addDirectBooking(input: Record<string, unknown>): Promise<{ ok: true; id: string; code: string; data: BookingsData } | { ok: false; errors: DirectError[] } | Fail> {
+export async function addDirectBooking(input: Record<string, unknown>): Promise<{ ok: true; id: string; code: string; conflict: boolean; data: BookingsData } | { ok: false; errors: DirectError[] } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
   if (!may(current, "book") || !(await unitTypesInScope(current, input?.unitTypeId))) return notAllowed;
@@ -116,6 +117,8 @@ export async function addDirectBooking(input: Record<string, unknown>): Promise<
     status: f.status,
     depositMethod: f.depositMethod as Method,
     note,
+    override: f.override === true,
+    overrideReason: text(f.overrideReason ?? "", 300) ?? "",
   });
   if (!r.ok) return r;
   return { ...r, data: await fresh(current) };
@@ -155,6 +158,17 @@ export async function confirmDirect(id: unknown): Promise<Done | Fail> {
   return { ok: true, data: await fresh(current) };
 }
 
+// Design v106: check in, check out, no-show.
+export async function changeStage(id: unknown, action: unknown): Promise<Done | Fail> {
+  const current = await getCurrentBroker();
+  if (!current) return signedOut;
+  if (!may(current, "book") || !(await bookingInScope(current, id))) return notAllowed;
+  if (!isRowId(id) || !oneOf(["checkin", "checkout", "noshow"] as const, action)) return failed;
+  const r = await setStage(current.broker.id, current.user.name, id, action);
+  if (!r.ok) return { ok: false, error: r.error ?? "failed" };
+  return { ok: true, data: await fresh(current) };
+}
+
 export async function moveToApartment(id: unknown, apt: unknown): Promise<Done | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
@@ -166,13 +180,14 @@ export async function moveToApartment(id: unknown, apt: unknown): Promise<Done |
   return { ok: true, data: await fresh(current) };
 }
 
-export async function cancelDirectBooking(id: unknown, refund: unknown, method: unknown, wa?: unknown): Promise<Done | Fail> {
+export async function cancelDirectBooking(id: unknown, refund: unknown, method: unknown, wa?: unknown, reason?: unknown): Promise<Done | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
   if (!may(current, "book") || !(await bookingInScope(current, id))) return notAllowed;
   const r0 = money(refund);
-  if (!isRowId(id) || r0 === null || !oneOf(METHODS, method) || (wa !== undefined && !isFlag(wa))) return failed;
-  const r = await cancelDirect(current.broker.id, current.user.name, id, r0, method, wa === true);
+  const why = text(reason ?? "", 300);
+  if (!isRowId(id) || r0 === null || !oneOf(METHODS, method) || (wa !== undefined && !isFlag(wa)) || why === null) return failed;
+  const r = await cancelDirect(current.broker.id, current.user.name, id, r0, method, wa === true, why);
   if (!r.ok) return { ok: false, error: r.error ?? "failed" };
   return { ok: true, data: await fresh(current) };
 }

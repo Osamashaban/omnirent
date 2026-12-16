@@ -125,7 +125,7 @@ export function PropertiesView({ lang, initial, canOnboarding }: { lang: OpsProp
           type="button"
           aria-pressed={issues}
           onClick={() => setIssues(!issues)}
-          className="h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#639922] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]"
+          className="h-10 cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[14px] font-medium text-[#111827] aria-pressed:border-[#54821C] aria-pressed:bg-[#EAF3DE] aria-pressed:font-semibold aria-pressed:text-[#27500A]"
         >
           {t.issuesOnly}
         </button>
@@ -264,7 +264,7 @@ function PropertyDrawer({ t, p, canOnboarding, onClose }: { t: OpsPropsDict; p: 
         </div>
         <div className="flex gap-3 border-t border-[#E5E7EB] px-5 py-4">
           {p.mobile ? (
-            <a href={whatsappLink(p.mobile)} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 flex-1 bg-[#639922] text-[15px] text-white`}>
+            <a href={whatsappLink(p.mobile)} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 flex-1 bg-[#54821C] text-[15px] text-white`}>
               <Chat />
               {t.messageOwner}
             </a>

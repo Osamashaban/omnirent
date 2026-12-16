@@ -180,7 +180,7 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
               aria-pressed={tab === k}
               onClick={() => setTab(k)}
               className={`-mb-px flex h-11 cursor-pointer items-center gap-2 border-b-2 bg-transparent px-0.5 text-[14px] ${
-                tab === k ? "border-[#639922] font-semibold text-[#27500A]" : "border-transparent font-medium text-[#4B5563]"
+                tab === k ? "border-[#54821C] font-semibold text-[#27500A]" : "border-transparent font-medium text-[#4B5563]"
               }`}
             >
               {label}
@@ -286,7 +286,7 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
             type="button"
             aria-label={t.addType}
             onClick={() => openAdd()}
-            className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#639922] text-white"
+            className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white"
           >
             <Plus />
           </button>
@@ -411,12 +411,12 @@ function RadioCard({
       aria-checked={on}
       onClick={onPick}
       className={`flex cursor-pointer gap-2.5 rounded-[10px] p-3 text-start text-[15px] font-semibold text-[#111827] ${alignTop ? "items-start" : "items-center"} ${
-        on ? "border-[1.5px] border-[#639922] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
+        on ? "border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "border border-[#E5E7EB] bg-white"
       }`}
     >
       <span
         className={`box-border h-[18px] w-[18px] flex-none rounded-full bg-white ${alignTop ? "mt-0.5" : ""} ${
-          on ? "border-[6px] border-[#639922]" : "border-[1.5px] border-[#9CA3AF]"
+          on ? "border-[6px] border-[#54821C]" : "border-[1.5px] border-[#9CA3AF]"
         }`}
       />
       {children}
@@ -626,7 +626,7 @@ function TypeDrawer({
                         maxLength={80}
                         onChange={(e) => setNames((n) => ({ ...n, [c.id]: e.target.value }))}
                         aria-label={t.nameOnChannel(c.name)}
-                        className="h-10 min-w-0 flex-1 rounded-lg border border-[#D1D5DB] px-2.5 text-start text-[14px] outline-none focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25 disabled:bg-[#F3F4F6]"
+                        className="h-10 min-w-0 flex-1 rounded-lg border border-[#D1D5DB] px-2.5 text-start text-[14px] outline-none focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25 disabled:bg-[#F3F4F6]"
                       />
                       {isEdited ? (
                         <button
@@ -694,7 +694,7 @@ function TypeDrawer({
                 name="visible"
                 checked={visible}
                 onChange={(e) => setVisible(e.target.checked)}
-                className="m-0 h-5 w-5 flex-none accent-[#639922]"
+                className="m-0 h-5 w-5 flex-none accent-[#54821C]"
               />
               <span className="flex flex-col gap-0.5">
                 <span className="text-[14px] font-medium">{t.shownWhenAdding}</span>

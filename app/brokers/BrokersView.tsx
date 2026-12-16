@@ -204,7 +204,7 @@ function FilterBar({ b, counts, filters, onAdd }: { b: BrokerDict; counts: Count
   ];
   const chipClass = (on: boolean) =>
     `inline-flex h-9 flex-none cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold min-[900px]:px-3 ${
-      on ? "border-[1.5px] border-[#639922] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
+      on ? "border-[1.5px] border-[#54821C] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
     }`;
 
   return (
@@ -237,14 +237,14 @@ function FilterBar({ b, counts, filters, onAdd }: { b: BrokerDict; counts: Count
             onChange={(e) => setQ(e.target.value)}
             aria-label={b.searchBrokers}
             placeholder={phone ? b.searchBrokersPhone : b.searchBrokers}
-            className="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25 min-[900px]:ps-10"
+            className="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25 min-[900px]:ps-10"
           />
         </label>
         <button
           type="button"
           onClick={onAdd}
           aria-label={b.addBroker}
-          className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#639922] text-white hover:bg-[#4E8F20] min-[900px]:hidden"
+          className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white hover:bg-[#466D17] min-[900px]:hidden"
         >
           <Plus size={20} />
         </button>
@@ -692,7 +692,7 @@ function BrokerForm({
               name="notes"
               defaultValue={values.notes}
               placeholder={b.callNotesPlaceholder}
-              className="min-h-[84px] w-full resize-y rounded-lg border border-[#D1D5DB] px-3 py-2.5 text-[14px] leading-[1.6] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#639922] focus:ring-2 focus:ring-[#639922]/25"
+              className="min-h-[84px] w-full resize-y rounded-lg border border-[#D1D5DB] px-3 py-2.5 text-[14px] leading-[1.6] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25"
             />
           </div>
           {!editing && (

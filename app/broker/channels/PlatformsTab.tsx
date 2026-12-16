@@ -84,7 +84,7 @@ export function cardOf(ctx: Ctx, p: Platform): Card {
 
 const cardBtn: Record<Card["btnKind"], string> = {
   na: "bg-[#F3F4F6] text-[#9CA3AF] border-0 cursor-not-allowed",
-  primary: "bg-[#639922] text-white border-0",
+  primary: "bg-[#54821C] text-white border-0",
   secondary: "bg-white text-[#111827] border border-[#D1D5DB]",
 };
 
@@ -177,7 +177,7 @@ export function Issues({ ctx }: { ctx: Ctx }) {
                 <button
                   type="button"
                   onClick={i.fix}
-                  className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#639922] px-2 text-center text-[13px] font-semibold text-white"
+                  className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#54821C] px-2 text-center text-[13px] font-semibold text-white"
                 >
                   {i.fixLbl}
                 </button>
@@ -295,7 +295,7 @@ export function PlatformsTab({ ctx }: { ctx: Ctx }) {
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
               className={`h-[34px] cursor-pointer rounded-full px-3 text-[13px] font-semibold ${
-                filter === f ? "border-[1.5px] border-[#639922] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
+                filter === f ? "border-[1.5px] border-[#54821C] bg-[#EAF3DE] text-[#27500A]" : "border border-[#D1D5DB] bg-white text-[#374151]"
               }`}
             >
               {label} {counts[f]}
@@ -371,7 +371,7 @@ export function PlatformsTab({ ctx }: { ctx: Ctx }) {
                     onClick={c.act}
                     disabled={c.btnKind === "na"}
                     className={`inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold disabled:opacity-100 ${
-                      c.st === "off" ? "border border-[#639922] bg-white text-[#3B6D11]" : cardBtn[c.btnKind]
+                      c.st === "off" ? "border border-[#54821C] bg-white text-[#3B6D11]" : cardBtn[c.btnKind]
                     }`}
                   >
                     {c.btn}

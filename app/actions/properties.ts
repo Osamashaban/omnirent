@@ -4,6 +4,7 @@
 // the signed-in broker again and only ever touches that broker company's own
 // properties: an id from another company is treated as not found.
 
+import { cleanOk, openChecks, reviewChecks } from "@/lib/review-checks";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
@@ -167,7 +168,10 @@ export type SyncState = {
 // "Save and publish": sends the property to Channex in the background. The
 // broker can stay and watch (syncState), or leave. A property is only
 // published once every step is complete, and one publish runs at a time.
-export async function publishProperty(propertyId: string): Promise<{ ok: true } | { ok: false; error: "signedOut" | "noRole" | "notFound" | "incomplete" | "busy" | "unavailable" }> {
+export async function publishProperty(
+  propertyId: string,
+  reviewOk?: unknown,
+): Promise<{ ok: true } | { ok: false; error: "signedOut" | "noRole" | "notFound" | "incomplete" | "checks" | "busy" | "unavailable" }> {
   const current = await getCurrentBroker();
   if (!current) return { ok: false, error: "signedOut" };
   if (!may(current, "props") || !propertyInScope(current, propertyId)) return notAllowed;
@@ -176,7 +180,13 @@ export async function publishProperty(propertyId: string): Promise<{ ok: true } 
   const property = await prisma.property.findFirst({ where: { id: propertyId, brokerId: current.broker.id, archivedAt: null }, include: loadPropertyInclude });
   if (!property) return { ok: false, error: "notFound" };
   const names = await defaultNames();
-  if (firstIncompleteStep(formFromStored(property, names), await stepContext(property.propertyTypeId)) !== null) return { ok: false, error: "incomplete" };
+  const stored = formFromStored(property, names);
+  if (firstIncompleteStep(stored, await stepContext(property.propertyTypeId)) !== null) return { ok: false, error: "incomplete" };
+  // Design v106: warnings accepted, links confirmed and no errors left.
+  const checks = reviewChecks(stored);
+  const ok = cleanOk(checks, reviewOk === undefined ? property.reviewOk : reviewOk);
+  if (reviewOk !== undefined) await prisma.property.update({ where: { id: property.id }, data: { reviewOk: ok } });
+  if (openChecks(checks, ok).length) return { ok: false, error: "checks" };
 
   // Only one publish at a time; one that went quiet long ago may be replaced.
   const now = new Date();
