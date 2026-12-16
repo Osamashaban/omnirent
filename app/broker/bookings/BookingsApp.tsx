@@ -19,6 +19,7 @@ import { altInfo, datesText, download, nightsCount, payLabel, unitLabel } from "
 import { BookingDetail } from "./BookingDetail";
 import { RequestPanel, hoursTo } from "./RequestPanel";
 import { DeclineDialog, NewBookingPanel, OfferDialog, type NewPreset } from "./BookingDialogs";
+import { attentionOf } from "./BookingStage";
 
 export type Dlg =
   | { k: "new"; guestId?: string; preset?: NewPreset }
@@ -402,9 +403,10 @@ function BookingTable({ ctx, rows, openId, onOpen }: { ctx: BookingsCtx; rows: B
                 </td>
                 <td className={td}>
                   <div className="flex flex-col items-start gap-1">
-                    <Pill tone={b.status}>{t.st[b.status]}</Pill>
+                    <Pill tone={b.status}>{b.life === "in" || b.life === "out" || b.life === "noshow" ? t.v106.st[b.life] : t.st[b.status]}</Pill>
                     {b.changed && <Pill tone="changed">{t.changed}</Pill>}
                     {over.has(b.id) && <Pill tone="over">{t.doubleBooked}</Pill>}
+                    {!over.has(b.id) && attentionOf(ctx, b).length > 0 && <Pill tone="over">{t.v106.needsAttention}</Pill>}
                   </div>
                 </td>
                 <td className={td}>
@@ -448,10 +450,11 @@ function BookingCards({ ctx, rows, onOpen }: { ctx: BookingsCtx; rows: BookingVi
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <Pill tone={b.status}>{t.st[b.status]}</Pill>
+              <Pill tone={b.status}>{b.life === "in" || b.life === "out" || b.life === "noshow" ? t.v106.st[b.life] : t.st[b.status]}</Pill>
               {b.payState !== "none" && <Pill tone={b.payState}>{payLabel(t, b)}</Pill>}
               {b.changed && <Pill tone="changed">{t.changed}</Pill>}
               {over.has(b.id) && <Pill tone="over">{t.doubleBooked}</Pill>}
+                    {!over.has(b.id) && attentionOf(ctx, b).length > 0 && <Pill tone="over">{t.v106.needsAttention}</Pill>}
               {b.guestRequest && <Pill tone="request">{t.ph.guestRequestTag}</Pill>}
             </div>
           </button>

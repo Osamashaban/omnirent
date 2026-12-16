@@ -9,6 +9,9 @@ import { moveToApartment } from "@/app/actions/bookings";
 import { clashWith, plusDays, segmentsOf, type Slot } from "@/lib/booking-rules";
 import type { CalBooking, CalendarData, CalTypeView } from "@/lib/calendar-data";
 import { CALENDAR_DICTS, type CalendarDict } from "@/lib/calendar-i18n";
+import { SYNC_DICTS, saveLabel, savedMessage } from "@/lib/sync-status";
+
+export type CalendarChannels = { live: boolean; sent: string[]; failed: string[] };
 import type { Lang } from "@/lib/i18n";
 import {
   GRID_SPAN,
@@ -70,8 +73,13 @@ const secondary = `${btn} border border-[#D1D5DB] bg-white text-[#111827] hover:
 const square =
   "flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D1D5DB] bg-white text-[#111827] disabled:cursor-not-allowed disabled:opacity-40";
 
-export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: CalendarData; focus?: string | null }) {
-  const t = CALENDAR_DICTS[lang];
+export function CalendarApp({ lang, data, focus = null, channels = null }: { lang: Lang; data: CalendarData; focus?: string | null; channels?: CalendarChannels | null }) {
+  // Design v106: "Save" before go-live, "Save and send to channels" after,
+  // and the message names only the channels that receive the update.
+  const live = Boolean(channels?.live && channels.sent.length + channels.failed.length > 0);
+  const st = SYNC_DICTS[lang];
+  const t: CalendarDict = useMemo(() => ({ ...CALENDAR_DICTS[lang], save: saveLabel(live, st) }), [lang, live, st]);
+  const sentLine = " " + savedMessage({ live, sent: channels?.sent ?? [], failed: channels?.failed ?? [], lang }, st);
   const router = useRouter();
   const [, startTransition] = useTransition();
   const { today, properties, types } = data;
@@ -415,7 +423,7 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
     }
     closeAll();
     if (action === "edit") {
-      say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedFull(t.nights(r.skipped)) : ""), false, r.changeId);
+      say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedFull(t.nights(r.skipped)) : "") + sentLine, false, r.changeId);
     } else if (action === "block") {
       say(t.blockedToast(t.nights(r.done), t.reasons[reason ?? "other"]));
     } else {
@@ -1051,7 +1059,7 @@ export function CalendarApp({ lang, data, focus = null }: { lang: Lang; data: Ca
             const r = await send({ action: "bulk", ...input });
             if (!r.ok) return errorText(r);
             setBulk(false);
-            say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedBooked(t.nights(r.skipped)) : ""), false, r.changeId);
+            say(t.updated(t.nights(r.done), t.unitTypes(r.types)) + (r.skipped ? " " + t.skippedBooked(t.nights(r.skipped)) : "") + sentLine, false, r.changeId);
             refresh();
             return null;
           }}

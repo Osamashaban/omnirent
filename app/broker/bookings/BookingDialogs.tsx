@@ -27,6 +27,9 @@ import {
   type Source,
 } from "@/lib/booking-rules";
 import type { BookingDict } from "@/lib/booking-i18n";
+import { bookingFees, farFromRate } from "@/lib/booking-safety";
+import { findClash } from "@/lib/booking-rules";
+import { joinNames } from "@/lib/sync-status";
 import { addDirectBooking, addPayment, answerBookingRequest, cancelDirectBooking, moveToApartment, quoteNights, reportBooking } from "@/app/actions/bookings";
 import { Ban } from "@/components/broker/booking-icons";
 import { Dialog, Field, SidePanel, bbtn, fieldBase, fieldBorder, textareaClass } from "@/components/broker/booking-ui";
@@ -45,7 +48,7 @@ function directError(t: BookingDict, e: DirectError): string {
     case "past":
       return t.err.past;
     case "taken":
-      return t.err.taken(e.guest, t.day(e.from), t.day(e.to));
+      return t.v106.clashErr;
     case "noGuests":
       return t.err.noGuests;
     case "tooMany":
@@ -60,6 +63,8 @@ function directError(t: BookingDict, e: DirectError): string {
       return t.err.badRate;
     case "badDeposit":
       return t.err.badDeposit;
+    case "noReason":
+      return t.v106.reasonErr;
   }
 }
 
@@ -102,6 +107,8 @@ export function NewBookingPanel({
     dep: "",
     depm: "cash" as Method,
     note: "",
+    over: false,
+    why: "",
   });
   const [errs, setErrs] = useState<Partial<Record<DirectError["field"], string>>>({});
   const [quote, setQuote] = useState<{ d: string; p: number }[]>([]);
@@ -113,6 +120,12 @@ export function NewBookingPanel({
   }, [f.p]); // eslint-disable-line react-hooks/exhaustive-deps
   const unit = data.units.find((u) => u.id === f.u);
   const cur = unit?.currency ?? "EGP";
+  // Design v106: the nightly price starts at the unit's standard rate.
+  useEffect(() => {
+    if (unit?.unitRate) set({ rate: String(unit.unitRate) });
+  }, [f.u]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveNames = (unit && data.liveOn[unit.propertyId]) || [];
+  const roomsOf = (id: string, propertyId: string) => data.units.filter((x) => x.propertyId === propertyId && x.id !== id && x.link === "room").length;
 
   const nights = f.ci && f.co && f.co > f.ci ? Math.round((Date.parse(f.co) - Date.parse(f.ci)) / 86_400_000) : 0;
   useEffect(() => {
@@ -127,7 +140,12 @@ export function NewBookingPanel({
   }, [f.u, f.ci, f.co, nights]);
   const est = quote.length ? Math.round(quote.reduce((a, n) => a + n.p, 0) / quote.length) : 0;
   const rate = num(f.rate);
-  const total = nights ? (rate > 0 ? rate * nights : quote.reduce((a, n) => a + n.p, 0)) : 0;
+  const room = nights ? (rate > 0 ? rate * nights : quote.reduce((a, n) => a + n.p, 0)) : 0;
+  const guestsN = (Number.isFinite(num(f.adults)) ? num(f.adults) : 0) + (Number.isFinite(num(f.children)) ? num(f.children) : 0);
+  const fees = unit ? bookingFees(unit.fees, nights, guestsN, room) : [];
+  const total = room + fees.reduce((a, x) => a + x.amount, 0);
+  const overCap = Boolean(unit && guestsN > unit.maxGuests);
+  const offRate = Boolean(unit && rate > 0 && farFromRate(rate, unit.unitRate));
 
   const sel = f.gid ? data.guests.find((g) => g.id === f.gid) : undefined;
   const matches = useMemo(() => {
@@ -147,14 +165,28 @@ export function NewBookingPanel({
             ((phoneKey(f.gphone).length >= 8 && phoneKey(g.phone) === phoneKey(f.gphone)) || (f.gname.trim() && g.name.trim().toLowerCase() === f.gname.trim().toLowerCase())),
         );
 
-  // Shown as soon as the dates clash with every identical apartment.
+  // Shown as soon as the dates clash with every identical apartment, or
+  // with a linked unit (the whole apartment and its rooms, design v106).
   const clash = useMemo(() => {
     if (!unit || !nights) return null;
-    const range = { arrival: f.ci, departure: f.co };
-    const busyApts = Array.from({ length: Math.max(1, unit.count) }, (_, i) =>
-      data.bookings.find((b) => b.unitTypeId === unit.id && b.status !== "canc" && b.apt === i + 1 && overlapsB(b, range)),
+    return findClash(
+      { arrival: f.ci, departure: f.co },
+      { id: unit.id, count: unit.count, propertyId: unit.propertyId, link: unit.link },
+      data.bookings.map((b) => ({
+        id: b.id,
+        unitTypeId: b.unitTypeId,
+        apt: b.apt,
+        arrival: b.arrival,
+        departure: b.departure,
+        cancelled: b.status === "canc",
+        propertyId: b.propertyId,
+        link: b.link,
+        splitAt: b.split?.at ?? null,
+        splitApt: b.split?.apt ?? null,
+        guest: b.guestName,
+        code: b.code,
+      })),
     );
-    return busyApts.every(Boolean) ? busyApts[0]! : null;
   }, [unit, nights, f.ci, f.co, data.bookings]);
 
   const save = async () => {
@@ -175,11 +207,20 @@ export function NewBookingPanel({
         status: f.status,
         depositMethod: f.depm,
         note: f.note,
+        override: f.over,
+        overrideReason: f.why,
       }),
     );
     if (!r) return;
     if (r.ok) {
-      ctx.say(t.toast.saved(r.code));
+      const live = data.live && liveNames.length > 0;
+      ctx.say(
+        r.conflict
+          ? t.v106.savedConflict
+          : live
+            ? t.v106.savedLive(datesText(t, f.ci, f.co), joinNames(liveNames, ctx.lang))
+            : `${t.toast.saved(r.code)} ${t.v106.savedNotLive}`,
+      );
       onSaved(r.id);
       return;
     }
@@ -190,7 +231,7 @@ export function NewBookingPanel({
     } else if (r.error === "failed") setErrs({});
   };
 
-  const err = { ...errs, ...(clash && !errs.dates ? { dates: t.err.taken(clash.guestName, t.day(clash.arrival), t.day(clash.departure)) } : {}) };
+  const err = { ...errs, ...(overCap && unit && !errs.adults ? { adults: t.v106.overCap(guestsN, unit.maxGuests) } : {}) };
   const select = (bad = false) => `${fieldBase} ${fieldBorder(bad)}`;
 
   return (
@@ -212,7 +253,7 @@ export function NewBookingPanel({
       footer={
         <>
           <button type="button" disabled={busy} onClick={save} className={`${bbtn.primary} flex-1`}>
-            {t.saveBooking}
+            {f.status === "conf" ? t.v106.saveConf : t.v106.savePend}
           </button>
           <button type="button" onClick={onClose} className={bbtn.secondary}>
             {t.cancel}
@@ -241,7 +282,8 @@ export function NewBookingPanel({
             <option value="">{t.chooseApartment}</option>
             {units.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.count > 1 ? `${u.name} · ${t.identical(u.count)}` : u.name}
+                {(u.count > 1 ? `${u.name} · ${t.identical(u.count)}` : u.name) +
+                  (u.link === "whole" && roomsOf(u.id, u.propertyId) > 0 ? t.v106.inclRooms(roomsOf(u.id, u.propertyId)) : u.link === "room" ? t.v106.partOfWhole : "")}
               </option>
             ))}
           </select>
@@ -255,13 +297,28 @@ export function NewBookingPanel({
           <input id="nco" type="date" dir="ltr" min={f.ci || data.today} value={f.co} onChange={(e) => set({ co: e.target.value })} className={`${select(Boolean(err.dates))} text-start`} />
         </Field>
       </div>
-      {err.dates ? (
+      {err.dates && !clash && (
         <span role="alert" className="text-[13px] text-[#B91C1C]">
           {err.dates}
         </span>
+      )}
+      {clash ? (
+        <div role="alert" className="flex flex-col gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[13px] leading-[1.6] text-[#7F1D1D]">
+          <b>{t.v106.notFree}</b>
+          <span>{t.v106.clashLine(clash.linked ? t.v106.closedLinked : t.v106.booked, clash.code, clash.guest, t.day(clash.from), t.day(clash.to))}</span>
+          {err.dates && <span className="font-semibold text-[#B91C1C]">{err.dates}</span>}
+          <CheckBox checked={f.over} onChange={(v) => set({ over: v })}>
+            {t.v106.saveAnyway}
+          </CheckBox>
+          {f.over && (
+            <Field id="nwhy" label={t.v106.reasonLbl} error={err.reason}>
+              <input id="nwhy" type="text" maxLength={300} value={f.why} onChange={(e) => set({ why: e.target.value })} className={select(Boolean(err.reason))} />
+            </Field>
+          )}
+        </div>
       ) : (
         nights > 0 &&
-        total > 0 && <span className="text-[13px] text-[#15803D] min-[900px]:hidden">{t.ph.available(t.nights(nights), t.money(total, cur))}</span>
+        !err.dates && <span className="text-[13px] text-[#15803D]">{data.live && liveNames.length ? t.v106.freeLive : t.v106.freeNotLive}</span>
       )}
       <div className="flex gap-3">
         <Field id="nad" label={t.adults} error={err.adults}>
@@ -271,6 +328,7 @@ export function NewBookingPanel({
           <input id="nch" type="number" inputMode="numeric" min={0} value={f.children} onChange={(e) => set({ children: e.target.value })} className={select()} />
         </Field>
       </div>
+      {unit && !err.adults && <span className="text-[13px] text-[#4B5563]">{t.v106.takes(unit.maxGuests)}</span>}
 
       <div className="flex flex-col gap-2">
         <span className="text-[13px] font-medium min-[900px]:text-[14px]">{t.guest}</span>
@@ -358,7 +416,30 @@ export function NewBookingPanel({
           <input id="nrate" type="number" inputMode="decimal" dir="ltr" min={0} placeholder={est ? String(est) : ""} value={f.rate} onChange={(e) => set({ rate: e.target.value })} className={`${select(Boolean(err.rate))} text-start`} />
         </Field>
       </div>
-      {nights > 0 && total > 0 && <span className="text-[13px] text-[#1D4ED8] max-[899px]:hidden">{t.totalFor(t.money(total, cur), t.nights(nights))}</span>}
+      {unit?.unitRate ? <span className="text-[13px] text-[#4B5563]">{t.v106.unitRate(t.money(unit.unitRate, cur))}</span> : null}
+      {offRate && unit?.unitRate && (
+        <span role="status" className="rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-[13px] text-[#92400E]">
+          {t.v106.offRate(t.money(unit.unitRate, cur))}
+        </span>
+      )}
+      {nights > 0 && total > 0 && (
+        <div className="flex flex-col gap-1.5 rounded-lg bg-[#F9FAFB] px-3 py-2.5 text-[14px]">
+          <span className="flex justify-between gap-3">
+            <span>{rate > 0 ? t.v106.nightsLine(nights, t.money(rate, cur)) : t.nights(nights)}</span>
+            <span className="tabular-nums">{t.money(room, cur)}</span>
+          </span>
+          {fees.map((x) => (
+            <span key={x.name} className="flex justify-between gap-3">
+              <span>{x.name}</span>
+              <span className="tabular-nums">{t.money(x.amount, cur)}</span>
+            </span>
+          ))}
+          <span className="flex justify-between gap-3 border-t border-[#E5E7EB] pt-1.5 font-bold">
+            <span>{t.v106.total}</span>
+            <span className="tabular-nums">{t.money(total, cur)}</span>
+          </span>
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         <span className="text-[13px] font-medium min-[900px]:text-[14px]">{t.status}</span>
@@ -591,23 +672,31 @@ export function CancelDialog({ ctx, b, onClose }: { ctx: BookingsCtx; b: Booking
   const phone = g?.phone ?? "";
   const [ref, setRef] = useState(paid ? String(paid) : "0");
   const [m, setM] = useState<Method>("cash");
-  // Design v88: on by default when the guest has a mobile number. WhatsApp
-  // opens with the message ready; the broker presses send there.
-  const [wa, setWa] = useState(Boolean(phone));
+  // Design v106: the WhatsApp message is off by default; turn it on only to
+  // message the guest now. WhatsApp opens with the message ready.
+  const [wa, setWa] = useState(false);
+  const [why, setWhy] = useState("");
+  const [whyErr, setWhyErr] = useState("");
   const [err, setErr] = useState("");
+  const live = data.live && (b.propertyId ? (data.liveOn[b.propertyId] ?? []) : []).length > 0;
+  const reopen = live
+    ? t.v106.reopenLive(datesText(t, b.arrival, b.departure), joinNames(data.liveOn[b.propertyId ?? ""] ?? [], ctx.lang))
+    : t.v106.reopenNotLive(datesText(t, b.arrival, b.departure));
   const go = async () => {
     const r0 = paid ? num(ref) : 0;
+    if (!why.trim()) return setWhyErr(t.v106.cancelReasonErr);
     if (!(r0 >= 0) || r0 > paid) return setErr(t.err.ref(t.money(paid, b.currency)));
     // Opened now, while the tap still counts, so the browser doesn't block it.
     const win = wa && phone ? window.open("", "_blank") : null;
-    const r = await ctx.run(() => cancelDirectBooking(b.id, r0, m, Boolean(win)));
+    const r = await ctx.run(() => cancelDirectBooking(b.id, r0, m, Boolean(win), why));
     if (!r || !r.ok) win?.close();
     if (!r) return;
     if (r.ok) {
       if (win) win.location.href = waMessageLink(phone, t.v90.waMsg(b.guestName, b.code, datesText(t, b.arrival, b.departure), b.propertyName));
-      ctx.say(win ? t.v90.toast.cancelledWa : t.toast.cancelled);
+      ctx.say(win ? t.v106.tCancelledWa : t.v106.tCancelledNoMsg);
       onClose();
-    } else setErr(r.error === "refund" ? t.err.ref(t.money(paid, b.currency)) : t.err.gone);
+    } else if (r.error === "reason") setWhyErr(t.v106.cancelReasonErr);
+    else setErr(r.error === "refund" ? t.err.ref(t.money(paid, b.currency)) : t.err.gone);
   };
   const cur = b.currency === "EGP" ? (ctx.lang === "ar" ? "ج.م" : "EGP") : b.currency;
   return (
@@ -621,12 +710,26 @@ export function CancelDialog({ ctx, b, onClose }: { ctx: BookingsCtx; b: Booking
             {t.cancelBooking}
           </button>
           <button type="button" onClick={onClose} className={bbtn.secondary}>
-            {t.back}
+            {t.v106.goBack}
           </button>
         </>
       }
     >
       <p className="m-0 text-[15px] leading-[1.7] text-[#374151]">{t.cancelTxt(b.code, datesText(t, b.arrival, b.departure), t.money(paid, b.currency))}</p>
+      <p className="m-0 text-[14px] leading-[1.7] text-[#4B5563]">{reopen}</p>
+      <Field id="cwhy" label={t.v106.cancelReason} error={whyErr}>
+        <input
+          id="cwhy"
+          type="text"
+          maxLength={300}
+          value={why}
+          onChange={(e) => {
+            setWhy(e.target.value);
+            setWhyErr("");
+          }}
+          className={`${fieldBase} ${fieldBorder(Boolean(whyErr))}`}
+        />
+      </Field>
       {paid > 0 && (
         <>
           <div className="flex gap-3">
@@ -652,9 +755,12 @@ export function CancelDialog({ ctx, b, onClose }: { ctx: BookingsCtx; b: Booking
         </span>
       )}
       {phone && (
-        <CheckBox checked={wa} onChange={setWa}>
-          {t.v90.waToggle}
-        </CheckBox>
+        <div className="flex flex-col gap-1">
+          <CheckBox checked={wa} onChange={setWa}>
+            {t.v106.waOpt}
+          </CheckBox>
+          <span className="text-[12px] text-[#6B7280]">{t.v106.waOptHelp}</span>
+        </div>
       )}
     </Dialog>
   );

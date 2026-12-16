@@ -7,16 +7,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BookingView } from "@/lib/booking-data";
-import { canCancel, canEdit, canMove, canReport, dueOf, telLink, waLink } from "@/lib/booking-rules";
+import { canEdit, canMove, canReport, dueOf, telLink, waLink } from "@/lib/booking-rules";
 import { countryName, type BookingDict } from "@/lib/booking-i18n";
-import { confirmDirect, saveTeamNote } from "@/app/actions/bookings";
-import { Alert, Ban, Calendar, Chat, Check, MenuDots, Pencil, Phone, Swap, Wallet } from "@/components/broker/booking-icons";
+import { saveTeamNote } from "@/app/actions/bookings";
+import { Alert, Ban, Calendar, Chat, MenuDots, Pencil, Phone, Swap, Wallet } from "@/components/broker/booking-icons";
 import { Banner, Dialog, Pill, SidePanel, Tile, bbtn, textareaClass } from "@/components/broker/booking-ui";
 import type { BookingsCtx } from "./useBookings";
 import { clashOf, datesText, nightsCount, payLabel, priceLines, unitLabel } from "./view";
 import type { Dlg } from "./BookingsApp";
 import { CancelDialog, MoveDialog, PayDialog, ReportDialog } from "./BookingDialogs";
 import { EditPanel } from "./BookingEdit";
+import { StagePanel } from "./BookingStage";
 
 function logLine(t: BookingDict, kind: string, p: Record<string, string | number>, by: string, b: BookingView): string {
   const s = (k: string) => String(p[k] ?? "");
@@ -58,6 +59,14 @@ function logLine(t: BookingDict, kind: string, p: Record<string, string | number
       return t.v90.log.split(t.day(s("d")), n("a"));
     case "unsplit":
       return t.v90.log.unsplit;
+    case "checkedIn":
+      return t.v106.log.checkedIn(by);
+    case "checkedOut":
+      return t.v106.log.checkedOut(by);
+    case "noShowMarked":
+      return t.v106.log.noShow(by);
+    case "conflictSaved":
+      return t.v106.log.conflictSaved(by, s("c"), s("r"));
     case "waCancel":
       return t.v90.log.waCancel;
     case "noShowWaived":
@@ -96,7 +105,6 @@ export function BookingDetail({
   const rule = { platform: b.platform, cancelled, stage: b.stage };
   const move = canMove(rule, b.count) && !b.split;
   const report = canReport(rule);
-  const cancel = canCancel(rule);
   const edit = canEdit(rule);
   const phone = g && !g.deleted ? g.phone : "";
   const { other, free } = over.has(b.id) ? clashOf(b, data.bookings) : { other: null, free: null };
@@ -104,11 +112,6 @@ export function BookingDetail({
   const due = dueOf(b);
   const unit = unitLabel(t, b, true);
 
-  const confirm = async () => {
-    const r = await ctx.run(() => confirmDirect(b.id));
-    if (r?.ok) ctx.say(t.toast.confirmed);
-    else if (r) ctx.say(t.err.gone);
-  };
   const saveNote = async () => {
     const r = await ctx.run(() => saveTeamNote(b.id, note));
     if (r?.ok) ctx.say(t.toast.note);
@@ -125,12 +128,6 @@ export function BookingDetail({
 
   const secondary = (
     <>
-      {b.status === "pend" && (
-        <button type="button" disabled={ctx.busy} onClick={confirm} className={bbtn.sPrimary}>
-          <Check size={15} />
-          {t.confirmBooking}
-        </button>
-      )}
       {canPay && (
         <button type="button" onClick={() => setDlg({ k: "pay" })} className={`${bbtn.sSecondary} max-[899px]:hidden`}>
           <Wallet />
@@ -157,11 +154,6 @@ export function BookingDetail({
         <button type="button" onClick={() => setDlg({ k: "edit" })} className={bbtn.sSecondary}>
           <Pencil />
           {t.v90.editBooking}
-        </button>
-      )}
-      {cancel && (
-        <button type="button" onClick={() => setDlg({ k: "cancel" })} className={bbtn.sDanger}>
-          {t.cancelBooking}
         </button>
       )}
     </>
@@ -217,6 +209,8 @@ export function BookingDetail({
             <MenuDots />
           </button>
         </div>
+
+        <StagePanel ctx={ctx} b={b} setDlg={setDlg} canEditGuests={edit} />
 
         {other && (
           <div role="alert" className="flex flex-col gap-2 rounded-[10px] border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 py-3 text-[14px] leading-[1.6] text-[#7F1D1D] max-[899px]:text-[13px]">
@@ -417,7 +411,7 @@ function Badges({ t, b }: { t: BookingDict; b: BookingView }) {
       <span className="text-[13px] text-[#4B5563]">
         {b.platformName} · <span dir="ltr">{b.code}</span>
       </span>
-      <Pill tone={b.status}>{t.st[b.status]}</Pill>
+      <Pill tone={b.status}>{b.life === "in" || b.life === "out" || b.life === "noshow" ? t.v106.st[b.life] : t.st[b.status]}</Pill>
       {b.changed && <Pill tone="changed">{t.changed}</Pill>}
       <Pill tone="stage">{t.stage[b.stage]}</Pill>
       {b.payState !== "none" && <Pill tone={b.payState}>{payLabel(t, b)}</Pill>}

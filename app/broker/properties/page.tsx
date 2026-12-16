@@ -17,6 +17,9 @@ import { RowMenu } from "./PropertyActions";
 import { FlashToast } from "./FlashToast";
 import { CHANNEL_DICTS } from "@/lib/channel-i18n";
 import { connectedCounts } from "@/lib/channel-data";
+import { loadSyncBoard } from "@/lib/sync-status-data";
+import { SYNC_DICTS } from "@/lib/sync-status";
+import { SyncPill } from "@/components/broker/SyncPill";
 
 export const metadata: Metadata = { title: "Omnirent · Properties" };
 
@@ -31,7 +34,17 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
   const [lang, params] = await Promise.all([getLang(), searchParams]);
   const p = PROPERTY_DICTS[lang];
   if (current.access.areas.props === "none") return <NoAccessPage current={current} lang={lang} title={p.properties} section="properties" />;
-  const [everything, connected] = await Promise.all([listProperties(current.broker.id, lang), connectedCounts(current.broker.id)]);
+  const [everything, connected, board] = await Promise.all([listProperties(current.broker.id, lang), connectedCounts(current.broker.id), loadSyncBoard(current.broker.id)]);
+  const st = SYNC_DICTS[lang];
+  const now = new Date();
+  // Published properties show the one channel sync status (design v106):
+  // "Synced" only when a channel accepted the last update.
+  const chip = (r: (typeof everything)[number]) =>
+    r.status === "synced" && board.properties[r.id] ? (
+      <SyncPill sync={board.properties[r.id]} t={st} at={board.lastAt[r.id] ?? null} now={now} />
+    ) : (
+      <StatusChip status={r.status} label={p.status[r.status]} />
+    );
   const all = everything.filter((r) => propertyVisible(current.access, r.id));
   const ct = CHANNEL_DICTS[lang];
 
@@ -150,7 +163,7 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
                             </a>
                           </td>
                           <td className="px-4 py-3">
-                            <StatusChip status={r.status} label={p.status[r.status]} />
+                            {chip(r)}
                           </td>
                           <td className="px-4 py-3 text-end">
                             <RowMenu lang={lang} id={r.id} nickname={r.nickname} units={r.units} archived={r.status === "archived"} />
@@ -179,7 +192,7 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
                           <span className="truncate text-[15px] font-bold">{r.nickname}</span>
                           <span className="truncate text-[13px] text-[#4B5563]">{r.location || "-"}</span>
                           <span className="flex flex-wrap items-center gap-2 text-[13px] text-[#374151]">
-                            <StatusChip status={r.status} label={p.status[r.status]} />
+                            {chip(r)}
                             <span>{p.phoneLine(r.price ?? "-", r.units)}</span>
                           </span>
                         </span>

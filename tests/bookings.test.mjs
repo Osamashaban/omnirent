@@ -202,7 +202,22 @@ test("direct booking checks", () => {
   assert.deepEqual(codes({ rate: 0 }), ["badRate"]);
   assert.deepEqual(codes({ deposit: 2500 }), ["badDeposit"]);
   const taken = checkDirect(base, { ...ctx, bookings: [slot("Ahmed", 1, "2026-11-26", "2026-11-29")] });
-  assert.deepEqual(taken, [{ field: "dates", code: "taken", guest: "Ahmed", from: "2026-11-26", to: "2026-11-29" }]);
+  // Design v106: the clash also says which booking (ref) and whether it's a
+  // linked unit, so the form can show "Booked" or "Closed by a linked booking".
+  assert.deepEqual(taken, [{ field: "dates", code: "taken", guest: "Ahmed", from: "2026-11-26", to: "2026-11-29", ref: "", linked: false }]);
+  // Save anyway needs a reason; with one, the clash no longer blocks.
+  const busy = { ...ctx, bookings: [slot("Ahmed", 1, "2026-11-26", "2026-11-29", { code: "OM-1005" })] };
+  assert.deepEqual(codes({ override: true }, busy), ["noReason"]);
+  assert.deepEqual(codes({ override: true, overrideReason: "  " }, busy), ["noReason"]);
+  assert.deepEqual(codes({ override: true, overrideReason: "Guest moves to room 2" }, busy), []);
+  // A room is closed by a booking on the whole apartment of the same property.
+  const room = { ...unit, id: "r1", propertyId: "p1", link: "room" };
+  const whole = slot("Ahmed", 1, "2026-11-26", "2026-11-29", { unitTypeId: "w1", propertyId: "p1", link: "whole", code: "OM-1005" });
+  assert.deepEqual(checkDirect(base, { ...ctx, unit: room, bookings: [whole] }), [
+    { field: "dates", code: "taken", guest: "Ahmed", from: "2026-11-26", to: "2026-11-29", ref: "OM-1005", linked: true },
+  ]);
+  // Another property's whole apartment doesn't close it.
+  assert.deepEqual(checkDirect(base, { ...ctx, unit: room, bookings: [{ ...whole, propertyId: "p2" }] }), []);
   // A second identical apartment is free, so it isn't taken.
   assert.deepEqual(checkDirect(base, { ...ctx, unit: { ...unit, count: 2 }, bookings: [slot("Ahmed", 1, "2026-11-26", "2026-11-29")] }), []);
   assert.deepEqual(directNightly([{ d: "2026-11-25", p: 900 }], null), [{ d: "2026-11-25", p: 900 }]);
