@@ -351,6 +351,23 @@ export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { l
                 </div>
                 <p className="m-0 text-[13px] leading-[1.6] text-[#6B7280]">{t.billingNote}</p>
               </section>
+              <section aria-labelledby="hinc" className={card}>
+                <h2 id="hinc" className="m-0 text-[18px] font-bold">
+                  {t.incTitle}
+                </h2>
+                <ul className="m-0 p-0">
+                  {data.billing.includes.map((m) => {
+                    const color = m.state === "included" ? "text-[#15803D]" : m.state === "extra" ? "text-[#5B21B6]" : "text-[#6B7280]";
+                    return (
+                      <li key={m.id} className="flex list-none items-center gap-2.5 border-t border-[#F3F4F6] py-2.5">
+                        <span className={`flex ${color}`}>{m.state === "soon" ? <IncClock /> : m.state === "off" ? <IncLock /> : <IncCheck />}</span>
+                        <span className="flex-1 text-[14px] font-semibold">{m.name}</span>
+                        <span className={`text-[13px] font-semibold ${color}`}>{m.text}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
               <section aria-labelledby="hrc" className={card}>
                 <h2 id="hrc" className="m-0 text-[18px] font-bold">
                   {t.receipts}
@@ -1166,3 +1183,24 @@ function RoleDialog({ t, f, errs, busy, setF, onClose, onSave }: { t: TeamDict; 
     </Dialog>
   );
 }
+
+const incSvg = (children: React.ReactNode) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+    {children}
+  </svg>
+);
+const IncCheck = () => incSvg(<path d="M20 6 9 17l-5-5" />);
+const IncClock = () =>
+  incSvg(
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </>,
+  );
+const IncLock = () =>
+  incSvg(
+    <>
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </>,
+  );

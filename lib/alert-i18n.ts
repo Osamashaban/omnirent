@@ -177,6 +177,21 @@ const en = {
       risk: "",
       fix: "Open booking",
     },
+    review: {
+      t: "New review from {guest}: {score}",
+      tLow: "Low score from {guest}: {score}",
+      d: "{p}: “{msg}”",
+      dNoText: "{p}: a score without a written review.",
+      risk: "",
+      fix: "Open reviews",
+    },
+    guestrev: {
+      t: "Review {guest} on Airbnb: {n} days left",
+      tOne: "Review {guest} on Airbnb: 1 day left",
+      d: "After 14 days from checkout you can’t review this guest any more.",
+      risk: "",
+      fix: "Review the guest",
+    },
     missed: {
       t: "Booking we didn’t receive within 30 minutes",
       d: "Channex sent booking {code} and our system didn’t confirm it. The owner can’t see it yet.",
@@ -473,6 +488,21 @@ const ar: AlertDict = {
       d: "{dates}. فتحنا الليالي من جديد على كل المنصات.",
       risk: "",
       fix: "افتح الحجز",
+    },
+    review: {
+      t: "تقييم جديد من {guest}: {score}",
+      tLow: "تقييم منخفض من {guest}: {score}",
+      d: "{p}: «{msg}»",
+      dNoText: "{p}: درجة بدون تقييم مكتوب.",
+      risk: "",
+      fix: "افتح التقييمات",
+    },
+    guestrev: {
+      t: "قيّم {guest} على Airbnb: يتبقى {n} أيام",
+      tOne: "قيّم {guest} على Airbnb: يتبقى يوم واحد",
+      d: "بعد 14 يوماً من المغادرة لا يمكنك تقييم هذا الضيف.",
+      risk: "",
+      fix: "قيّم الضيف",
     },
     missed: {
       t: "حجز لم نستلمه خلال 30 دقيقة",

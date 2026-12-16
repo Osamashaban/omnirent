@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { sweep } from "@/lib/alert-data";
+import { reviewSweep } from "@/lib/review-data";
 
 // The scheduled job behind Alerts (design v104): sends the 30-minute
 // reminders and clears fixed alerts after 90 days. Called every few minutes
@@ -20,5 +21,7 @@ function allowed(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!allowed(req)) return NextResponse.json({ ok: false }, { status: 401 });
   const r = await sweep(new Date(), true);
-  return NextResponse.json({ ok: true, ...r });
+  // Airbnb guests still to review with 2 days left (design v105).
+  const reviewAccounts = await reviewSweep(new Date()).catch(() => 0);
+  return NextResponse.json({ ok: true, ...r, reviewAccounts });
 }

@@ -7,7 +7,8 @@
 import { cache } from "react";
 import { prisma } from "./db";
 import defaultsJson from "./site-config.json";
-import { changesBoth, normalize, toForm, type SiteSettings, type TrialPlansForm } from "./trial-plans-rules";
+import { changesBoth, normalize, toForm, type ChangeContext, type SiteSettings, type TrialPlansForm } from "./trial-plans-rules";
+import { accountModules } from "./plan-modules";
 
 const ROW = "site";
 
@@ -29,6 +30,7 @@ export const DEFAULT_SETTINGS: SiteSettings = normalize(
     features: [],
     whatsappCountry: "+20",
     whatsappNumber: "",
+    extras: [],
   },
 );
 
@@ -53,18 +55,53 @@ export type HistoryRow = { at: Date; byName: string; textEn: string; textAr: str
 // What the Ops page needs. Unlike getSiteSettings, a database error is not
 // hidden here: the page shows its error state instead of the wrong values.
 export async function loadTrialPlans(now = new Date()) {
-  const [row, history, onTrial] = await Promise.all([
+  const [row, history, onTrial, accounts] = await Promise.all([
     readRow(),
     prisma.siteSettingChange.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
     accountsOnTrial(now),
+    planAccounts(),
   ]);
   const settings = row ? normalize(row.data, DEFAULT_SETTINGS) : DEFAULT_SETTINGS;
   return {
     form: toForm(settings),
     version: row?.version ?? 0,
     onTrial,
+    accounts: accounts.map((a) => ({ ...a, plan: accountModules(settings, a, now).planId })),
     history: history.map((h) => ({ at: h.createdAt, byName: h.byName, textEn: h.textEn, textAr: h.textAr })),
   };
+}
+
+// Open accounts and their units, for the plan list's account counts and
+// Account extras (design v105). Units = the apartments, rooms and beds the
+// owner added; before that, what they said at sign-up.
+export async function planAccounts() {
+  const brokers = await prisma.broker.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: { companyName: "asc" },
+    select: {
+      id: true,
+      companyName: true,
+      planId: true,
+      propertyKind: true,
+      approxUnits: true,
+      properties: { select: { unitTypes: { select: { count: true } } } },
+    },
+  });
+  return brokers.map((b) => {
+    const added = b.properties.reduce((n, p) => n + p.unitTypes.reduce((m, u) => m + u.count, 0), 0);
+    return { id: b.id, name: b.companyName, planId: b.planId, propertyKind: b.propertyKind, units: added || b.approxUnits || 0 };
+  });
+}
+
+// The change list's account counts and names.
+export function changeContext(accounts: { id: string; name: string; plan: string }[]): ChangeContext {
+  const onPlan: Record<string, number> = {};
+  const names: Record<string, { name: string }> = {};
+  for (const a of accounts) {
+    onPlan[a.plan] = (onPlan[a.plan] ?? 0) + 1;
+    names[a.id] = { name: a.name };
+  }
+  return { onPlan, accounts: names };
 }
 
 // Owners on a free trial right now: trial not over and not paid.
@@ -82,12 +119,13 @@ export async function saveTrialPlans(
   nextForm: TrialPlansForm,
   version: number,
   by: { id: string; name: string },
+  ctx: ChangeContext = {},
 ): Promise<"saved" | "unchanged" | "stale"> {
   return prisma.$transaction(async (tx) => {
     const row = await tx.siteSettings.findUnique({ where: { id: ROW } });
     if ((row?.version ?? 0) !== version) return "stale";
     const before = row ? normalize(row.data, DEFAULT_SETTINGS) : DEFAULT_SETTINGS;
-    const list = changesBoth(toForm(before), nextForm);
+    const list = changesBoth(toForm(before), nextForm, ctx);
     if (list.length === 0) return "unchanged";
     const data = JSON.parse(JSON.stringify(next));
     if (row) {
