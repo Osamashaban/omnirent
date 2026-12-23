@@ -21,7 +21,7 @@ export default async function BrokerAlertsPage({ searchParams }: { searchParams:
   return (
     <>
       <BrokerMenuBar current={current} lang={lang} p={PROPERTY_DICTS[lang]} title={ALERT_DICTS[lang].title} section="alerts" />
-      <AlertsApp lang={lang} initial={data} openId={typeof open === "string" && open.length <= 40 ? open : null} />
+      <AlertsApp lang={lang} initial={data} live={Boolean(current.broker.liveAt)} openId={typeof open === "string" && open.length <= 40 ? open : null} />
     </>
   );
 }

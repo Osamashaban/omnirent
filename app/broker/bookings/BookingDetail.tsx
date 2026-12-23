@@ -410,7 +410,7 @@ function Badges({ t, b }: { t: BookingDict; b: BookingView }) {
       </span>
       <Pill tone={b.status}>{b.life === "in" || b.life === "out" || b.life === "noshow" ? t.v106.st[b.life] : t.st[b.status]}</Pill>
       {b.changed && <Pill tone="changed">{t.changed}</Pill>}
-      <Pill tone="stage">{t.stage[b.stage]}</Pill>
+      {!((b.life === "in" && b.stage === "stay") || (b.life === "out" && b.stage === "past")) && <Pill tone="stage">{t.stage[b.stage]}</Pill>}
       {b.payState !== "none" && <Pill tone={b.payState}>{payLabel(t, b)}</Pill>}
     </div>
   );

@@ -9,9 +9,13 @@ import { moveToApartment } from "@/app/actions/bookings";
 import { clashWith, plusDays, segmentsOf, type Slot } from "@/lib/booking-rules";
 import type { CalBooking, CalendarData, CalTypeView } from "@/lib/calendar-data";
 import { CALENDAR_DICTS, type CalendarDict } from "@/lib/calendar-i18n";
-import { SYNC_DICTS, saveLabel, savedMessage } from "@/lib/sync-status";
+import { SYNC_DICTS, saveLabel, savedMessage, type UnitSync } from "@/lib/sync-status";
+import { SyncPill as TrustSyncPill } from "@/components/broker/SyncPill";
 
-export type CalendarChannels = { live: boolean; sent: string[]; failed: string[] };
+// overall: the v106 sync state of everything on this calendar. Before
+// go-live the header shows it (Not connected, Waiting, Connected not live)
+// instead of "All changes live on channels", which would not be true yet.
+export type CalendarChannels = { live: boolean; sent: string[]; failed: string[]; overall?: UnitSync };
 import type { Lang } from "@/lib/i18n";
 import {
   GRID_SPAN,
@@ -80,6 +84,7 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
   const st = SYNC_DICTS[lang];
   const t: CalendarDict = useMemo(() => ({ ...CALENDAR_DICTS[lang], save: saveLabel(live, st) }), [lang, live, st]);
   const sentLine = " " + savedMessage({ live, sent: channels?.sent ?? [], failed: channels?.failed ?? [], lang }, st);
+  const notLivePill = !live && channels?.overall ? <TrustSyncPill sync={channels.overall} t={st} at={null} now={new Date()} /> : null;
   const router = useRouter();
   const [, startTransition] = useTransition();
   const { today, properties, types } = data;
@@ -588,7 +593,7 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
       {/* ------------------------------ Desktop ------------------------------ */}
       <div className="flex items-start justify-between gap-4 max-[899px]:hidden">
         <Heading t={t} />
-        <SyncPill sync={sync} t={t} onRetry={retry} />
+        {notLivePill ?? <SyncPill sync={sync} t={t} onRetry={retry} />}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 max-[899px]:hidden min-[1280px]:flex-nowrap">
@@ -994,6 +999,7 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
         money={money}
         currency={propById.get(mType.propertyId)?.currency ?? "EGP"}
         sync={sync}
+        notLivePill={notLivePill}
         onRetry={retry}
         onBulk={() => setBulk(true)}
         selection={sel?.month && si ? si : null}
@@ -1230,6 +1236,7 @@ function PhoneCalendar({
   money,
   currency,
   sync,
+  notLivePill,
   onRetry,
   onBulk,
   selection,
@@ -1256,6 +1263,7 @@ function PhoneCalendar({
   money: (n: number, type?: CalTypeView) => string;
   currency: string;
   sync: SyncState;
+  notLivePill: React.ReactNode;
   onRetry: () => void;
   onBulk: () => void;
   selection: SelInfo | null;
@@ -1322,7 +1330,7 @@ function PhoneCalendar({
             <span className="text-[15px] font-bold">
               {t.day(days[0])} – {t.day(days[days.length - 1])}
             </span>
-            <SyncPill sync={sync} t={t} onRetry={onRetry} phone />
+            {notLivePill ?? <SyncPill sync={sync} t={t} onRetry={onRetry} phone />}
           </div>
           {sync.kind === "failed" ? (
             <FailedBanner t={t} onRetry={onRetry} />

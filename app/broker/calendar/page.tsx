@@ -9,6 +9,7 @@ import { NoAccessPage } from "@/components/broker/NoAccess";
 import { BrokerMenuBar } from "@/components/broker/BrokerShell";
 import { CalendarApp } from "./CalendarApp";
 import { loadSyncBoard } from "@/lib/sync-status-data";
+import { combineSync } from "@/lib/sync-status";
 
 export const metadata: Metadata = { title: "Omnirent · Calendar" };
 
@@ -33,7 +34,7 @@ export default async function BrokerCalendarPage({ searchParams }: { searchParam
   return (
     <>
       <BrokerMenuBar current={current} lang={lang} p={PROPERTY_DICTS[lang]} title={t.calendar} section="calendar" />
-      <CalendarApp key={focus ?? ""} lang={lang} data={data} focus={focus} channels={{ live: board.live, sent, failed }} />
+      <CalendarApp key={focus ?? ""} lang={lang} data={data} focus={focus} channels={{ live: board.live, sent, failed, overall: combineSync(props) }} />
     </>
   );
 }
