@@ -183,7 +183,7 @@ export async function publishProperty(
   const stored = formFromStored(property, names);
   if (firstIncompleteStep(stored, await stepContext(property.propertyTypeId)) !== null) return { ok: false, error: "incomplete" };
   // Design v106: warnings accepted, links confirmed and no errors left.
-  const checks = reviewChecks(stored);
+  const checks = reviewChecks(stored, property.photos.length);
   const ok = cleanOk(checks, reviewOk === undefined ? property.reviewOk : reviewOk);
   if (reviewOk !== undefined) await prisma.property.update({ where: { id: property.id }, data: { reviewOk: ok } });
   if (openChecks(checks, ok).length) return { ok: false, error: "checks" };

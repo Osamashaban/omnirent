@@ -3,26 +3,20 @@
 import { useState } from "react";
 import { FACILITIES } from "@/lib/property-rules";
 import { Check } from "@/components/ops/icons";
-import { ImageIcon } from "@/components/broker/property-icons";
 import { Card, Field, TextInput, fieldInput } from "./fields";
 import type { StepProps } from "./types";
+import { PhotosCard } from "./PhotosCard";
 
 // Step 7: photos, description, guest information, facilities and website.
-// Photo upload waits for the storage decision, so the photos card only says
-// so. The design's "+ More" facilities list isn't designed yet.
-export function StepContent({ form, update, errors, p }: StepProps) {
+// The design's "+ More" facilities list isn't designed yet.
+export function StepContent({ form, update, errors, p, lang, propertyId, photos, setPhotos, photosReady }: StepProps) {
   const set = (patch: Partial<typeof form>) => update((f) => ({ ...f, ...patch }));
   const [tab, setTab] = useState<"en" | "ar">("en");
   const tabClass = (on: boolean) =>
     `h-10 cursor-pointer border-b-2 px-0.5 text-[14px] ${on ? "border-[#54821C] font-semibold text-[#27500A]" : "border-transparent font-medium text-[#4B5563]"}`;
   return (
     <>
-      <Card title={p.photos}>
-        <div className="flex items-center gap-3 rounded-[10px] border border-dashed border-[#D1D5DB] bg-[#F9FAFB] px-4 py-4 text-[14px] text-[#4B5563]">
-          <ImageIcon className="flex-none text-[#6B7280]" />
-          {p.photosLater}
-        </div>
-      </Card>
+      <PhotosCard p={p} lang={lang} propertyId={propertyId} photos={photos} setPhotos={setPhotos} ready={photosReady} />
 
       <Card title={p.description}>
         <div role="tablist" aria-label={p.description} className="flex gap-5 border-b border-[#E5E7EB]">

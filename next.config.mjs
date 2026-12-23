@@ -5,6 +5,10 @@ const nextConfig = {
   typescript: { ignoreBuildErrors: false },
   eslint: { ignoreDuringBuilds: false },
 
+  // Property photos are sent to a server action, already shrunk in the
+  // browser to at most 4 MB (Vercel takes 4.5 MB per request).
+  experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
+
   // Basic browser protections on every page:
   // - no other site can show our pages inside a frame (stops click-jacking
   //   on the sign-in and password pages);

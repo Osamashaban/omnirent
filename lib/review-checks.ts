@@ -9,7 +9,7 @@ import { parseNumber, pricedUnits, type PropertyForm, type UnitForm } from "./pr
 // A non-refundable discount above this needs "I meant it".
 export const NR_LIMIT_PCT = 30;
 
-export type ReviewCheckId = "price" | "nr" | "cap" | "max" | "links";
+export type ReviewCheckId = "price" | "nr" | "cap" | "max" | "links" | "photos";
 export type ReviewKind = "warn" | "error" | "confirm";
 export type ReviewCheck = {
   id: ReviewCheckId;
@@ -41,7 +41,10 @@ export function nrPercent(u: UnitForm): number | null {
   return v;
 }
 
-export function reviewChecks(form: PropertyForm): ReviewCheck[] {
+// photoCount: the property's saved photos, when known. With none, a warning
+// the broker can accept ("I meant it"), since guests and the platforms expect
+// photos.
+export function reviewChecks(form: PropertyForm, photoCount?: number): ReviewCheck[] {
   const out: ReviewCheck[] = [];
   const both = form.rentMode === "BOTH";
   if (both && form.units.length) {
@@ -59,6 +62,7 @@ export function reviewChecks(form: PropertyForm): ReviewCheck[] {
   const hold = unitsHold(form);
   if (max !== null && max > 0 && hold > 0 && max > hold) out.push({ id: "max", kind: "error", step: 5, v: { m: max, h: hold } });
   if (both && form.units.length) out.push({ id: "links", kind: "confirm", step: 3, v: { n: form.units.length } });
+  if (photoCount === 0) out.push({ id: "photos", kind: "warn", step: 7, v: { n: 0 } });
   return out;
 }
 
