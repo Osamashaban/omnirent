@@ -633,6 +633,7 @@ model Property {
   unitTypes          UnitType[]
   taxes              PropertyTax[]
   channelConnections ChannelConnection[]
+  photos             PropertyPhoto[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1566,4 +1567,23 @@ model OpsLog {
 
   @@index([createdAt])
   @@index([brokerId, createdAt])
+}
+
+// Step 7 photos (Claude Design PropWizContent): up to 30 per property, the
+// first is the cover. The files live in Vercel Blob (public addresses, so
+// Channex can fetch them); this table keeps the order and who added them.
+model PropertyPhoto {
+  id          String   @id @default(cuid())
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  url         String // public Vercel Blob address
+  pathname    String // its path in the store, used to delete it
+  position    Int // 0 = cover
+  width       Int
+  height      Int
+  sizeBytes   Int
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([propertyId, position])
 }

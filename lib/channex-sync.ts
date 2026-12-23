@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { channex, answerId, answerIds, ChannexError } from "@/lib/channex";
 import { pushAvailability, pushRestrictions } from "@/lib/channex-ari";
+import { pushPhotos } from "@/lib/channex-photos";
 import { calendarAri } from "@/lib/calendar-data";
 import {
   contentPayload,
@@ -201,11 +202,11 @@ export async function runPublish(propertyId: string): Promise<void> {
       await prisma.property.update({ where: { id: propertyId }, data: { channexPolicyId: policyId } });
     }
 
-    // 5. Description and important information. Photos come with the photo
-    // upload, which isn't built yet.
+    // 5. Description, important information and photos (cover first).
     stage = "content";
     await startStage(propertyId, "content");
     await channex("PUT", `/properties/${pid}`, { property: contentPayload(p, policyId) });
+    await pushPhotos(propertyId, pid);
 
     await prisma.property.update({
       where: { id: propertyId },

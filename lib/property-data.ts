@@ -35,6 +35,7 @@ export async function stepContext(currentTypeId: string | null): Promise<StepCon
 export const loadPropertyInclude = {
   unitTypes: { include: { rates: { orderBy: { createdAt: "asc" } } }, orderBy: { sortOrder: "asc" } },
   taxes: { orderBy: { sortOrder: "asc" } },
+  photos: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
 } satisfies Prisma.PropertyInclude;
 
 export type PropertyRow = {

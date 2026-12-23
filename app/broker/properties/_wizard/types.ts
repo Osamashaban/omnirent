@@ -1,3 +1,4 @@
+import type { Photo } from "@/app/actions/property-photos";
 import type { Lang } from "@/lib/i18n";
 import type { PropertyDict } from "@/lib/property-i18n";
 import type { FormErrors, PropertyForm } from "@/lib/property-rules";
@@ -19,4 +20,9 @@ export type StepProps = {
   // Rates are saved: the currency can't change any more.
   ratesSaved: boolean;
   goTo: (step: number) => void;
+  // Step 7 photos. The property is saved by then (every step's Next saves).
+  propertyId: string | null;
+  photos: Photo[];
+  setPhotos: (photos: Photo[]) => void;
+  photosReady: boolean;
 };
