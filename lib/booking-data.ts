@@ -1017,9 +1017,15 @@ export async function afterRevision(bookingId: string, rev: Revision, before: { 
   if (cancelledNow) await event(b.id, "cancelledGuest", { p: pl });
   void today;
 
-  // Linked calendars (whole apartment and its rooms): the platform only
-  // lowers the booked unit type, so close or reopen the linked ones here.
-  if (b.propertyId && (await prisma.property.count({ where: { id: b.propertyId, rentMode: "BOTH" } }))) {
+  // The partner lowers availability by itself only for a new booking. A
+  // cancellation or a date change doesn't give the nights back there (its
+  // property settings for that are off by default), so every platform would
+  // keep them closed. Send the nights again from Omnirent's calendar, which
+  // counts every booking. Linked calendars (whole apartment and its rooms):
+  // the platform only lowers the booked unit type, so new bookings close the
+  // linked ones here too.
+  const linked = b.propertyId ? (await prisma.property.count({ where: { id: b.propertyId, rentMode: "BOTH" } })) > 0 : false;
+  if (b.propertyId && (linked || cancelledNow || datesMoved)) {
     await pushNights(b.propertyId, iso(b.arrival), iso(b.departure));
     if (before && (iso(before.arrival) !== iso(b.arrival) || iso(before.departure) !== iso(b.departure))) {
       await pushNights(b.propertyId, iso(before.arrival), iso(before.departure));
