@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { calendarAri, calendarToday, nightPrices } from "./calendar-data";
 import { queueAvailability } from "./ari-queue";
+import { addDays } from "./calendar-rules";
 import { channexConfigured } from "./channex";
 import { platformById, initials } from "./channel-catalog";
 import { bookingFees, lifeStage, type FeeRow, type LifeStage, canStage, type StageAction } from "./booking-safety";
@@ -400,7 +401,8 @@ export async function pushNights(propertyId: string | null, from: string, to: st
   try {
     const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { brokerId: true, channexId: true } });
     if (!property?.channexId) return;
-    const ari = await calendarAri(propertyId, from, to);
+    // `to` is the departure day: its night isn't part of the stay.
+    const ari = await calendarAri(propertyId, from, addDays(to, -1));
     await queueAvailability(property.brokerId, propertyId, ari.availability);
   } catch (e) {
     console.error("[ari-queue] booking nights", e);
