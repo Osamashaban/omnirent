@@ -58,8 +58,12 @@ export function overlaps(a: { arrival: string; departure: string }, b: { arrival
 
 // Where a booking stands today (the design's stage): arriving, departing,
 // staying, upcoming, checked out or cancelled.
-export function stageOf(b: { arrival: string; departure: string; cancelled: boolean }, today: string): Stage {
+// A guest checked in (design v106) is staying, even on their arrival day,
+// and once checked out is past; otherwise the dates decide.
+export function stageOf(b: { arrival: string; departure: string; cancelled: boolean; checkedIn?: boolean; checkedOut?: boolean }, today: string): Stage {
   if (b.cancelled) return "canc";
+  if (b.checkedOut) return "past";
+  if (b.checkedIn) return b.departure <= today ? "dep" : "stay";
   if (b.arrival === today) return "arr";
   if (b.departure === today) return "dep";
   if (b.arrival < today && b.departure > today) return "stay";

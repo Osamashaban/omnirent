@@ -219,7 +219,7 @@ export function NewBookingPanel({
           ? t.v106.savedConflict
           : live
             ? t.v106.savedLive(datesText(t, f.ci, f.co), joinNames(liveNames, ctx.lang))
-            : `${t.toast.saved(r.code)} ${t.v106.savedNotLive}`,
+            : t.v106.savedNotLive,
       );
       onSaved(r.id);
       return;
@@ -262,7 +262,7 @@ export function NewBookingPanel({
       }
       phoneFooter={
         <button type="button" disabled={busy} onClick={save} className={`${bbtn.primary} flex-1`}>
-          {t.ph.saveShort}
+          {f.status === "conf" ? t.v106.saveConf : t.v106.savePend}
         </button>
       }
     >

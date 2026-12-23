@@ -1,3 +1,4 @@
+import { ANSWERS_AR } from "@/lib/leads-i18n";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -78,6 +79,8 @@ export default async function BrokersPage({ searchParams }: Props) {
       cityId: broker.mainCityId ?? "",
       city: broker.mainCity ? (lang === "ar" ? broker.mainCity.nameAr : broker.mainCity.nameEn) : (broker.signupCity ?? ""),
       approxUnits: broker.approxUnits,
+      // Self sign-ups give a range instead ("2 to 5"); shown as picked.
+      unitsRange: broker.unitsRange ? (lang === "ar" ? (ANSWERS_AR[broker.unitsRange] ?? broker.unitsRange) : broker.unitsRange) : "",
       notes: broker.notes ?? "",
       contact: user?.name ?? "",
       email: user?.email ?? "",

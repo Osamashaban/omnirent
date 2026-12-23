@@ -22,6 +22,7 @@ export type BrokerRow = {
   cityId: string;
   city: string;
   approxUnits: number | null;
+  unitsRange?: string;
   notes: string;
   contact: string;
   email: string;
@@ -302,7 +303,7 @@ function BrokersTable({ b, rows, highlight, onPanel, onRowResult }: RowProps & {
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="font-semibold">{row.company}</span>
                     <span className="text-[13px] text-[#6B7280]">
-                      {row.city} · {row.approxUnits ? b.approxUnits(row.approxUnits) : b.unitsNotSet}
+                      {row.city} · {row.approxUnits ? b.approxUnits(row.approxUnits) : row.unitsRange || b.unitsNotSet}
                     </span>
                   </div>
                 </div>
@@ -404,7 +405,7 @@ function BrokerCard({ b, row, highlighted, onRowResult }: { b: BrokerDict; row: 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-[15px] font-bold">{row.company}</span>
           <span className="text-[13px] text-[#6B7280]">
-            {row.contact} · {row.city} · {row.approxUnits ? b.approxUnits(row.approxUnits) : b.unitsNotSet}
+            {row.contact} · {row.city} · {row.approxUnits ? b.approxUnits(row.approxUnits) : row.unitsRange || b.unitsNotSet}
           </span>
         </div>
         <StatusBadge b={b} status={row.status} phone />

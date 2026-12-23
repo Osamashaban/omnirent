@@ -244,7 +244,7 @@ function toView(b: BookingRow, today: string, units: Map<string, UnitInfo>, prop
     adults: b.adults,
     children: b.children,
     status: cancelled ? "canc" : b.pending ? "pend" : "conf",
-    stage: stageOf({ arrival, departure, cancelled }, today),
+    stage: stageOf({ arrival, departure, cancelled, checkedIn: Boolean(b.checkedInAt), checkedOut: Boolean(b.checkedOutAt) }, today),
     changed: b.changedAt && b.prevArrival && b.prevDeparture ? { from: iso(b.prevArrival), to: iso(b.prevDeparture), at: iso(b.changedAt) } : null,
     cancel: cancelled ? { at: iso(b.cancelledAt ?? b.updatedAt), by: b.cancelledBy ?? "guest", fee: n(b.cancelFee) } : null,
     collect: b.collect,

@@ -44,8 +44,8 @@ const ar = {
   colStatus: "الحالة",
   actions: "إجراءات",
   optionsFor: (name: string) => `خيارات ${name}`,
-  listCount: (props: number, units: number) => `${props} ${props === 1 ? "عقار" : props === 2 ? "عقاران" : "عقارات"} · ${units} وحدة`,
-  phoneLine: (price: string, units: number) => `${price} · ${units} وحدة`,
+  listCount: (props: number, units: number) => `${props} ${props === 1 ? "عقار" : props === 2 ? "عقاران" : "عقارات"} · ${units === 1 ? "وحدة واحدة" : units === 2 ? "وحدتان" : units <= 10 ? `${units} وحدات` : `${units} وحدة`}`,
+  phoneLine: (price: string, units: number) => `${price} · ${units === 1 ? "وحدة واحدة" : units === 2 ? "وحدتان" : units <= 10 ? `${units} وحدات` : `${units} وحدة`}`,
   emptyTitle: "لا توجد عقارات بعد",
   emptyBody: "أضف أول عقار مع وحداته وأسعاره، ثم انشره على قنواتك.",
   noResultsTitle: (q: string) => (q ? `لا توجد نتائج لـ "${q}"` : "لا توجد نتائج"),
@@ -332,7 +332,8 @@ const ar = {
 
   // 8. Review
   readyToPublish: "جاهز للنشر",
-  readyBody: (units: number, rates: number) => `كل الحقول المطلوبة مكتملة. سيُنشر العقار و${units} نوع وحدة و${rates} أسعار وسياسة العقار.`,
+  readyBody: (units: number, rates: number) =>
+    `كل الحقول المطلوبة مكتملة. سيُنشر العقار و${units === 1 ? "نوع وحدة واحد" : units === 2 ? "نوعان من الوحدات" : units <= 10 ? `${units} أنواع من الوحدات` : `${units} نوعاً من الوحدات`} و${rates === 1 ? "سعر واحد" : rates === 2 ? "سعران" : rates <= 10 ? `${rates} أسعار` : `${rates} سعراً`} وسياسة العقار.`,
   lockedAfterSync: "لا يمكن تغييرها بعد المزامنة",
   lockedBody: (currency: string) => `العملة (${currency}) وطريقة التسعير (للوحدة) لكل سعر.`,
   notReady: "أكمل الحقول المطلوبة",
@@ -473,7 +474,7 @@ const ar = {
   rv: {
     title: "مراجعة قبل النشر",
     ready: "جاهز للنشر",
-    open: (n: number) => (n === 1 ? "شيء واحد للمراجعة قبل النشر" : `${n} أشياء للمراجعة قبل النشر`),
+    open: (n: number) => (n === 1 ? "شيء واحد للمراجعة قبل النشر" : n === 2 ? "شيئان للمراجعة قبل النشر" : n <= 10 ? `${n} أشياء للمراجعة قبل النشر` : `${n} شيئاً للمراجعة قبل النشر`),
     price: (w: string, r: string) => `الشقة كاملة (${w}) أرخص من أغلى غرفة فيها (${r}).`,
     nr: (pct: number) => `خصم السعر غير القابل للاسترداد ${pct}%، وهو أعلى من الحد (30%).`,
     cap: (c: number, r: number) => `سعة الشقة كاملة ${c}، لكن غرفها تتسع لـ ${r}.`,
