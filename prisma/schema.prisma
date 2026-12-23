@@ -832,8 +832,38 @@ model CalendarChange {
   createdAt DateTime  @default(now())
   sentAt    DateTime?
   undoneAt  DateTime?
+  // Set while a sender is carrying this save to Channex (lib/ari-queue.ts),
+  // so two senders never send the same save.
+  claimedAt DateTime?
 
   @@index([brokerId, status])
+}
+
+// One call that carried prices, rules or availability to Channex, with the
+// task id Channex gave back. Read by the rate limiter (20 calls a minute in
+// total, 10 a minute per property for each kind) and kept as the record of
+// what was sent (Channex certification asks for the task ids).
+model ChannexCall {
+  id                String   @id @default(cuid())
+  // availability | restrictions
+  kind              String
+  channexPropertyId String
+  // calendar | booking | publish | archive | test
+  source            String   @default("")
+  // Channex's answer: 200, 422, 429, ... or 0 when it couldn't be reached.
+  status            Int
+  taskId            String?
+  // How many values the call carried, the values themselves and Channex's
+  // warnings. Prices and rules only, no guest details.
+  valueCount        Int      @default(0)
+  payload           Json?
+  warnings          Json?
+  // The calendar saves (CalendarChange ids) this call carried.
+  changeIds         String[] @default([])
+  createdAt         DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([channexPropertyId, kind, createdAt])
 }
 
 // ---------------------------------------------------------------------------

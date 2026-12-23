@@ -12,7 +12,7 @@ import { may, notAllowed, unitTypesInScope } from "@/lib/team-access";
 import { getCurrentBroker } from "@/lib/broker-auth";
 import { isFlag, isRowId } from "@/lib/action-args";
 import { bookedLookup, brokerTypes, calendarToday, restoreNights, saveNights, saveNotes, type BeforeRow } from "@/lib/calendar-data";
-import { retryFailed, sendChange } from "@/lib/calendar-sync";
+import { retryFailed, sendAfterHold } from "@/lib/ari-queue";
 import {
   BLOCK_REASONS,
   UNDO_GRACE_SECONDS,
@@ -109,7 +109,11 @@ export async function saveCalendar(input: Input): Promise<CalendarResult> {
   if (!targets.length) return { ok: true, changeId: null, done: 0, skipped, types: types.length, sent: true };
   try {
     const saved = await saveNights({ brokerId: current.broker.id, userId: current.user.id }, targets, change);
-    const sent = Object.keys(saved.values).length ? await sendChange(saved.changeId) : true;
+    // Sent to Channex after a short hold, together with the saves made right
+    // after it (lib/ari-queue.ts).
+    const queued = Object.keys(saved.values).length > 0;
+    if (queued) sendAfterHold(current.broker.id);
+    const sent = !queued;
     revalidatePath("/broker/calendar");
     return { ok: true, changeId: saved.changeId, done: targets.length, skipped, types: types.length, sent };
   } catch {
@@ -130,7 +134,9 @@ export async function undoCalendar(changeId: unknown): Promise<{ ok: boolean; se
   const types = await brokerTypes(current.broker.id, [...new Set(before.map((b) => b.unitTypeId))]);
   try {
     const saved = await restoreNights({ brokerId: current.broker.id, userId: current.user.id }, before, types, change.id);
-    const sent = Object.keys(saved.values).length ? await sendChange(saved.changeId) : true;
+    const queued = Object.keys(saved.values).length > 0;
+    if (queued) sendAfterHold(current.broker.id);
+    const sent = !queued;
     revalidatePath("/broker/calendar");
     return { ok: true, sent };
   } catch {

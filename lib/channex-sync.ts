@@ -187,8 +187,9 @@ export async function runPublish(propertyId: string): Promise<void> {
     // changed default price reaches the nights already open, without undoing
     // nights changed in the calendar.
     const ari = await calendarAri(propertyId, window.date_from, window.date_to);
-    await pushAvailability(ari.availability);
-    await pushRestrictions(ari.restrictions);
+    // The full sync: two calls, all room types and all rates.
+    await pushAvailability(ari.availability, { source: "publish" });
+    await pushRestrictions(ari.restrictions, { source: "publish" });
 
     // 4. House policy, kept on the property.
     stage = "policy";
