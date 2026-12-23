@@ -597,7 +597,7 @@ export async function sendTransferCode(actor: Actor, lang: TeamLang): Promise<{ 
     data: { phone, purpose: "transfer", channel: "whatsapp", codeHash: hashSecret(`${phone}:${code}`), expiresAt: new Date(now.getTime() + CODE_TTL_MS), brokerUserId: actor.user.id },
   });
   try {
-    const { testCode } = await deliverCode(phone, "whatsapp", code);
+    const { testCode } = await deliverCode(phone, "whatsapp", code, lang === "ar" ? "ar" : "en");
     return { ok: true, toast: testCode ? fill(t.tCodeTest, { c: testCode }) : t.tCodeSent };
   } catch (error) {
     console.error("[team] could not send transfer code", error);

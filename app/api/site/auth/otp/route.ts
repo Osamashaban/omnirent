@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     data: { phone, channel, codeHash: hashSecret(`${phone}:${code}`), expiresAt: new Date(now.getTime() + CODE_TTL_MS), ip },
   });
   try {
-    const { testCode } = await deliverCode(phone, channel, code);
+    const { testCode } = await deliverCode(phone, channel, code, body.lang === "ar" ? "ar" : "en");
     return json(testCode ? { sent: true, testCode } : { sent: true });
   } catch (error) {
     console.error("[signup] could not send code", error);
