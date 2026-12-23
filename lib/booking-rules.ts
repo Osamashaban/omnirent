@@ -738,3 +738,23 @@ function parseAlteration(id: string, a: Record<string, unknown>, p: Record<strin
     resolved: p.resolved === true,
   };
 }
+
+// Which nights Omnirent sends again to every platform after a booking change
+// arrives from a platform. The partner lowers availability by itself only for
+// a new booking; a cancellation or a date change doesn't give the nights back
+// there (that property setting is off by default), so those are sent from
+// Omnirent's calendar. Linked calendars (whole apartment and its rooms) are
+// sent for every change, since the platform only lowers the booked unit type.
+export type Range = { arrival: string; departure: string };
+export function nightsToResend(
+  now: Range & { cancelled: boolean },
+  before: (Range & { cancelled: boolean }) | null,
+  linked: boolean,
+): Range[] {
+  const cancelledNow = now.cancelled && !!before && !before.cancelled;
+  const moved = !!before && !before.cancelled && !now.cancelled && (before.arrival !== now.arrival || before.departure !== now.departure);
+  if (!linked && !cancelledNow && !moved) return [];
+  const out: Range[] = [{ arrival: now.arrival, departure: now.departure }];
+  if (before && (before.arrival !== now.arrival || before.departure !== now.departure)) out.push({ arrival: before.arrival, departure: before.departure });
+  return out;
+}
