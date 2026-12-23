@@ -540,3 +540,23 @@ test("v90 every new booking action checks the signed-in broker", () => {
     assert.match(body, /current\.broker\.id/, fn);
   }
 });
+
+test("platform cancellations and date changes send the nights again to every platform", async () => {
+  const { nightsToResend } = await import("../lib/booking-rules.ts");
+  const a = { arrival: "2027-01-10", departure: "2027-01-13", cancelled: false };
+  // A new booking: the partner closes the nights itself.
+  assert.deepEqual(nightsToResend(a, null, false), []);
+  // Same booking again with nothing changed: nothing to send.
+  assert.deepEqual(nightsToResend(a, a, false), []);
+  // Cancelled by the guest: the nights reopen.
+  assert.deepEqual(nightsToResend({ ...a, cancelled: true }, a, false), [{ arrival: "2027-01-10", departure: "2027-01-13" }]);
+  // Already cancelled before: not sent twice.
+  assert.deepEqual(nightsToResend({ ...a, cancelled: true }, { ...a, cancelled: true }, false), []);
+  // Dates moved: new nights and old nights.
+  assert.deepEqual(nightsToResend({ ...a, arrival: "2027-01-20", departure: "2027-01-22" }, a, false), [
+    { arrival: "2027-01-20", departure: "2027-01-22" },
+    { arrival: "2027-01-10", departure: "2027-01-13" },
+  ]);
+  // Linked calendars: a new booking is sent too.
+  assert.deepEqual(nightsToResend(a, null, true), [{ arrival: "2027-01-10", departure: "2027-01-13" }]);
+});

@@ -51,6 +51,7 @@ import {
   type Source,
   type Stage,
   findClash,
+  nightsToResend,
 } from "./booking-rules";
 import * as bx from "./booking-channex";
 import { loadSyncBoard } from "./sync-status-data";
@@ -1021,14 +1022,14 @@ export async function afterRevision(bookingId: string, rev: Revision, before: { 
   if (cancelledNow) await event(b.id, "cancelledGuest", { p: pl });
   void today;
 
-  // Linked calendars (whole apartment and its rooms): the platform only
-  // lowers the booked unit type, so close or reopen the linked ones here.
-  if (b.propertyId && (await prisma.property.count({ where: { id: b.propertyId, rentMode: "BOTH" } }))) {
-    await pushNights(b.propertyId, iso(b.arrival), iso(b.departure));
-    if (before && (iso(before.arrival) !== iso(b.arrival) || iso(before.departure) !== iso(b.departure))) {
-      await pushNights(b.propertyId, iso(before.arrival), iso(before.departure));
-    }
-  }
+  // Nights to send again to every platform (see nightsToResend).
+  const linked = b.propertyId ? (await prisma.property.count({ where: { id: b.propertyId, rentMode: "BOTH" } })) > 0 : false;
+  const resend = nightsToResend(
+    { arrival: iso(b.arrival), departure: iso(b.departure), cancelled: rev.status === "cancelled" },
+    before ? { arrival: iso(before.arrival), departure: iso(before.departure), cancelled: before.status === "cancelled" } : null,
+    linked,
+  );
+  for (const r of resend) await pushNights(b.propertyId, r.arrival, r.departure);
 }
 
 // A revision for a direct booking we recorded with the partner ourselves:
