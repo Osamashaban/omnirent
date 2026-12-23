@@ -10,8 +10,17 @@
 // ---------------------------------------------------------------------------
 
 export const MODULES = [
+  { key: "alerts", name: "Alerts" },
   { key: "ops_dashboard", name: "Operations dashboard" },
   { key: "users_roles", name: "Users and roles" },
+  { key: "property_types", name: "Property types" },
+  { key: "countries_cities", name: "Countries and cities" },
+  { key: "brokers", name: "Brokers" },
+  { key: "onboarding", name: "Onboarding" },
+  { key: "trial_plans", name: "Trial and plans" },
+  { key: "leads", name: "Leads" },
+  { key: "properties_view", name: "Properties (view only)" },
+  { key: "payments", name: "Payments" },
 ] as const;
 
 export type ModuleKey = (typeof MODULES)[number]["key"];

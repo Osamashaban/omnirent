@@ -37,14 +37,14 @@ export function AuthShell({
             {children}
           </div>
         </main>
-        <footer className="flex justify-center gap-4 text-[13px] text-[#6B7280] min-[900px]:justify-start">
+        <footer className="flex items-center justify-center gap-4 text-[13px] text-[#6B7280] min-[900px]:justify-start">
           <span>© 2026 Omnirent</span>
           <span>·</span>
-          <a href="https://getomnirent.com" className="text-[#6B7280] hover:text-[#111827]">
+          <a href="https://getomnirent.com" className="inline-flex items-center text-[#6B7280] hover:text-[#111827] max-[899px]:min-h-8">
             {t.help}
           </a>
           <span>·</span>
-          <a href="https://getomnirent.com" className="text-[#6B7280] hover:text-[#111827]">
+          <a href="https://getomnirent.com" className="inline-flex items-center text-[#6B7280] hover:text-[#111827] max-[899px]:min-h-8">
             {t.privacy}
           </a>
         </footer>
@@ -61,7 +61,7 @@ function OpsPanel({ t }: { t: Dict }) {
     { mark: "HW", name: "Hostelworld", color: "#F57C00" },
   ];
   return (
-    <aside className="m-4 hidden min-w-0 flex-1 flex-col justify-center gap-8 rounded-3xl bg-[#1A2E0A] bg-[radial-gradient(circle_at_20%_15%,rgba(99,153,34,0.35),transparent_55%),radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[length:auto,28px_28px] px-8 py-14 text-[#F0ECE4] min-[900px]:flex min-[1100px]:px-12">
+    <aside className="m-4 hidden min-w-0 flex-1 flex-col justify-center gap-8 rounded-3xl bg-[#1A2E0A] bg-[radial-gradient(circle_at_20%_15%,rgba(84,130,28,0.35),transparent_55%),radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[length:auto,28px_28px] px-8 py-14 text-[#F0ECE4] min-[900px]:flex min-[1100px]:px-12">
       <div className="flex flex-col gap-4">
         <span className="text-[12px] font-bold tracking-[0.08em] text-[#97C459]">{t.panelEyebrow}</span>
         <h2 className="m-0 text-[36px] font-bold leading-[1.2] tracking-[-0.01em] text-white min-[1100px]:text-[44px]">

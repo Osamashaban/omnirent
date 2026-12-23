@@ -8,7 +8,8 @@ const compat = new FlatCompat({
 
 const eslintConfig = [
   {
-    ignores: [".next/**", "node_modules/**", "next-env.d.ts"],
+    // public/site is the landing page exactly as Claude Design handed it over.
+    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "public/site/**"],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
 ];

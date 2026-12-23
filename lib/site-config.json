@@ -1,0 +1,291 @@
+{
+  "_note": "Set by Ops in the back office (Trial settings and Plans). The site and sign-up read this file on load. Prices are null until Ops sets them; the page then shows 'Price coming soon'. Plan fields: unit = apartment or bed (sets the price label), status = live or soon (soon shows a Coming soon badge and an early-access button). Feature field for = apartment or bed limits which plans list it. platformCount, featuredPlatforms and platformGroups drive the platforms strip and the full list.",
+  "trialDays": 14,
+  "trialPlan": "growth",
+  "cardRequired": false,
+  "reminderDays": [
+    7,
+    3,
+    1
+  ],
+  "pausedReadOnlyDays": 30,
+  "currency": "EGP",
+  "annualDiscountPercent": 0,
+  "features": [
+    {
+      "key": "calendar",
+      "en": "Calendar for all apartments and platforms",
+      "ar": "تقويم لكل الشقق والمنصات"
+    },
+    {
+      "key": "platforms",
+      "en": "50+ booking platforms, including Airbnb and Booking.com",
+      "ar": "أكثر من 50 منصة حجز، منها Airbnb وBooking.com"
+    },
+    {
+      "key": "bulk",
+      "en": "Prices and rules in bulk",
+      "ar": "الأسعار والقواعد دفعة واحدة"
+    },
+    {
+      "key": "bookings",
+      "en": "Bookings list and Airbnb requests",
+      "ar": "قائمة الحجوزات وطلبات Airbnb"
+    },
+    {
+      "key": "direct",
+      "en": "Direct bookings with cash and Instapay",
+      "ar": "حجوزات مباشرة مع الدفع نقداً وإنستاباي"
+    },
+    {
+      "key": "alerts",
+      "en": "Double-booking alerts",
+      "ar": "تنبيه الحجز المزدوج"
+    },
+    {
+      "key": "identical",
+      "en": "Identical apartments and linked rooms",
+      "ar": "شقق متطابقة وغرف مرتبطة",
+      "for": "apartment"
+    },
+    {
+      "key": "guests",
+      "en": "Guest list and profiles",
+      "ar": "قائمة الضيوف وملفاتهم"
+    },
+    {
+      "key": "support",
+      "en": "Help on WhatsApp",
+      "ar": "مساعدة على واتساب"
+    },
+    {
+      "key": "onboarding",
+      "en": "Set-up done with you",
+      "ar": "نجهّز حسابك معك"
+    },
+    {
+      "key": "beds",
+      "en": "Dorm beds sold one by one",
+      "ar": "بيع الأسرّة في الغرف المشتركة سريراً سريراً",
+      "for": "bed"
+    },
+    {
+      "key": "perperson",
+      "en": "Per-person and occupancy prices",
+      "ar": "أسعار لكل شخص وحسب عدد الضيوف",
+      "for": "bed"
+    },
+    {
+      "key": "groups",
+      "en": "Group bookings across rooms and beds",
+      "ar": "حجوزات المجموعات على عدة غرف وأسرّة",
+      "for": "bed"
+    },
+    {
+      "key": "hostelworld",
+      "en": "Hostelworld connection",
+      "ar": "الربط مع Hostelworld",
+      "for": "bed"
+    }
+  ],
+  "plans": [
+    {
+      "id": "solo",
+      "en": "Solo",
+      "ar": "فردي",
+      "for_en": "One or two apartments",
+      "for_ar": "شقة أو شقتان",
+      "minUnits": 1,
+      "maxUnits": 2,
+      "pricePerUnit": null,
+      "highlight": false,
+      "cta": "trial",
+      "include": [
+        "calendar",
+        "platforms",
+        "bulk",
+        "bookings",
+        "direct",
+        "alerts",
+        "support"
+      ],
+      "unit": "apartment",
+      "status": "live"
+    },
+    {
+      "id": "growth",
+      "en": "Growth",
+      "ar": "نمو",
+      "for_en": "3 to 30 apartments",
+      "for_ar": "من 3 إلى 30 شقة",
+      "minUnits": 1,
+      "maxUnits": 30,
+      "pricePerUnit": null,
+      "highlight": true,
+      "cta": "trial",
+      "include": [
+        "calendar",
+        "platforms",
+        "bulk",
+        "bookings",
+        "direct",
+        "alerts",
+        "identical",
+        "guests",
+        "support"
+      ],
+      "unit": "apartment",
+      "status": "live"
+    },
+    {
+      "id": "business",
+      "en": "Business",
+      "ar": "أعمال",
+      "for_en": "More than 30 apartments",
+      "for_ar": "أكثر من 30 شقة",
+      "minUnits": 31,
+      "maxUnits": null,
+      "pricePerUnit": null,
+      "highlight": false,
+      "cta": "talk",
+      "include": [
+        "calendar",
+        "platforms",
+        "bulk",
+        "bookings",
+        "direct",
+        "alerts",
+        "identical",
+        "guests",
+        "support",
+        "onboarding"
+      ],
+      "unit": "apartment",
+      "status": "live"
+    },
+    {
+      "id": "hostel",
+      "en": "Hostel",
+      "ar": "هوستل",
+      "for_en": "Dorms and private rooms",
+      "for_ar": "أسرّة في غرف مشتركة وغرف خاصة",
+      "unit": "bed",
+      "minUnits": null,
+      "maxUnits": null,
+      "pricePerUnit": null,
+      "highlight": false,
+      "status": "live",
+      "cta": "trial",
+      "include": [
+        "calendar",
+        "platforms",
+        "bulk",
+        "bookings",
+        "direct",
+        "alerts",
+        "beds",
+        "perperson",
+        "groups",
+        "hostelworld",
+        "support",
+        "onboarding"
+      ]
+    }
+  ],
+  "appUrl": "https://app.getomnirent.com",
+  "signInUrl": "https://app.getomnirent.com/login",
+  "apiBase": "",
+  "leadsEndpoint": "",
+  "whatsappNumber": "",
+  "platformCount": 50,
+  "featuredPlatforms": [
+    "Airbnb",
+    "Booking.com",
+    "Expedia",
+    "Agoda",
+    "Vrbo",
+    "Trip.com",
+    "Hostelworld",
+    "Google Vacation Rentals"
+  ],
+  "platformGroups": [
+    {
+      "en": "Global",
+      "ar": "عالمية",
+      "items": [
+        "Airbnb",
+        "Booking.com",
+        "Expedia",
+        "Agoda",
+        "Vrbo",
+        "Trip.com",
+        "Hopper",
+        "HotelTonight",
+        "Google Vacation Rentals"
+      ]
+    },
+    {
+      "en": "Hostels",
+      "ar": "هوستلات",
+      "items": [
+        "Hostelworld",
+        "Hostelhop"
+      ]
+    },
+    {
+      "en": "Middle East and Asia",
+      "ar": "الشرق الأوسط وآسيا",
+      "items": [
+        "Kizan Tourism",
+        "MakeMyTrip",
+        "Yatra",
+        "Traveloka",
+        "Tiket",
+        "Klook"
+      ]
+    },
+    {
+      "en": "Europe",
+      "ar": "أوروبا",
+      "items": [
+        "Check24",
+        "eDreams",
+        "HRS",
+        "Szallas",
+        "Travelminit",
+        "Bed-and-Breakfast.it",
+        "HotelSpecials"
+      ]
+    },
+    {
+      "en": "Americas",
+      "ar": "الأمريكتان",
+      "items": [
+        "Despegar",
+        "PriceTravel"
+      ]
+    },
+    {
+      "en": "Holiday homes and outdoor",
+      "ar": "بيوت العطلات والتخييم",
+      "items": [
+        "Glamping Hub",
+        "Hipcamp",
+        "Pitchup",
+        "Ministry of Villas"
+      ]
+    },
+    {
+      "en": "Travel agents and wholesale",
+      "ar": "وكلاء السفر والجملة",
+      "items": [
+        "Hotelbeds",
+        "WebBeds",
+        "TBO Holidays",
+        "HyperGuest",
+        "Getaroom"
+      ]
+    }
+  ],
+  "hostelTrialPlan": "hostel"
+}

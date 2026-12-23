@@ -18,7 +18,7 @@ export function SettingsHeader({
       href={href}
       aria-current={current ? "page" : undefined}
       className={`flex h-11 items-center gap-2 border-b-2 px-1 text-[15px] no-underline ${
-        current ? "border-[#639922] font-semibold text-[#27500A]" : "border-transparent font-medium text-[#4B5563] hover:text-[#111827]"
+        current ? "border-[#54821C] font-semibold text-[#27500A]" : "border-transparent font-medium text-[#4B5563] hover:text-[#111827]"
       }`}
     >
       {label}

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Omnirent</title>
+    <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      .su-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--n200);
+        background: #fff;
+      }
+      .su {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 440px;
+        max-width: 1100px;
+        width: 100%;
+        margin: 0 auto;
+        gap: 48px;
+        padding: 48px 24px;
+        align-items: start;
+      }
+      .su-card {
+        background: #fff;
+        border: 1px solid var(--n200);
+        border-radius: 18px;
+        padding: 32px;
+        box-shadow: var(--shadow);
+      }
+      .su-card h1 {
+        font-size: 28px;
+        margin-bottom: 8px;
+      }
+      .su-card .lead {
+        color: var(--n600);
+        margin-bottom: 22px;
+      }
+      .prog {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 22px;
+      }
+      .prog i {
+        flex: 1;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--n200);
+      }
+      .prog i.on {
+        background: var(--g600);
+      }
+      .stepn {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--n500);
+        margin-bottom: 6px;
+      }
+      .otp {
+        display: flex;
+        gap: 8px;
+        direction: ltr;
+        justify-content: center;
+      }
+      .otp input {
+        color: var(--ink);
+        background: #fff;
+        width: 48px;
+        height: 56px;
+        text-align: center;
+        font: 700 22px "DM Sans";
+        border: 1px solid var(--n300);
+        border-radius: 10px;
+      }
+      .otp.bad input {
+        border: 1.5px solid var(--red);
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        justify-content: center;
+        font-size: 14px;
+      }
+      .linkbtn {
+        background: none;
+        border: 0;
+        padding: 6px 0;
+        color: var(--g700);
+        font: 600 14px var(--font);
+        cursor: pointer;
+        text-decoration: underline;
+      }
+      .linkbtn:disabled {
+        color: var(--n500);
+        text-decoration: none;
+        cursor: default;
+      }
+      .proto {
+        padding: 10px 12px;
+        border: 1px dashed var(--amber);
+        border-radius: 10px;
+        background: #fffbeb;
+        color: #92400e;
+        font-size: 13px;
+      }
+      .note {
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: var(--g100);
+        color: var(--g900);
+        font-size: 14px;
+      }
+      .warn {
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: var(--red-t);
+        color: #7f1d1d;
+        font-size: 14px;
+      }
+      .side h2 {
+        font-size: clamp(28px, 3vw, 40px);
+        margin: 16px 0;
+      }
+      .side ul {
+        list-style: none;
+        padding: 0;
+        margin: 24px 0 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .side li {
+        display: flex;
+        gap: 12px;
+        font-size: 16px;
+      }
+      .side li svg {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        color: var(--g600);
+      }
+      .pw {
+        position: relative;
+      }
+      .pw button {
+        position: absolute;
+        inset-inline-end: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        min-height: 36px;
+        padding: 0 10px;
+        border: 0;
+        background: none;
+        color: var(--g700);
+        font: 600 13px var(--font);
+        cursor: pointer;
+      }
+      .choice {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .choice button {
+        min-height: 52px;
+        border: 1px solid var(--n300);
+        border-radius: 10px;
+        background: #fff;
+        color: var(--ink);
+        font: 600 15px var(--font);
+        cursor: pointer;
+      }
+      .choice button[aria-pressed="true"] {
+        border: 2px solid var(--g700);
+        background: var(--g100);
+        color: var(--g900);
+      }
+      .cl {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .cl li {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 12px 14px;
+        border: 1px solid var(--n200);
+        border-radius: 12px;
+      }
+      .cl .n {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--g100);
+        color: var(--g800);
+        font: 700 14px "DM Sans";
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .cl b {
+        display: block;
+        font-size: 15px;
+      }
+      .cl small {
+        color: var(--n600);
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      @media (max-width: 600px) {
+        #haveAcc {
+          display: none;
+        }
+        .su-top {
+          padding: 10px 12px;
+        }
+      }
+      @media (max-width: 900px) {
+        .su {
+          grid-template-columns: 1fr;
+          padding: 20px 16px;
+          gap: 20px;
+        }
+        .side {
+          order: 2;
+        }
+        .su-card {
+          padding: 22px 18px;
+        }
+        .side ul {
+          display: none;
+        }
+        .side h2 {
+          font-size: 24px;
+          margin: 8px 0 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="su-top">
+      <a class="logo" href="index.html" aria-label="Omnirent"
+        ><img src="assets/logo-mark.svg" width="30" height="30" alt="" /><span
+          dir="ltr"
+          ><b>Omni</b><i>rent</i></span
+        ></a
+      >
+      <div style="display: flex; gap: 8px; align-items: center">
+        <span id="haveAcc" style="font-size: 14px; color: var(--n600)"></span
+        ><a class="btn btn-ghost btn-sm" id="signin"></a
+        ><button class="lang" type="button" id="langBtn"></button>
+      </div>
+    </div>
+    <main class="su">
+      <aside class="side">
+        <span class="eyebrow" id="sEyebrow"></span>
+        <h2 id="sHead"></h2>
+        <p id="sSub" style="color: var(--n700); font-size: 17px"></p>
+        <ul id="sList"></ul>
+      </aside>
+      <section class="su-card" aria-live="polite" id="card"></section>
+    </main>
+    <script src="signup.js"></script>
+  </body>
+</html>

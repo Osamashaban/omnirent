@@ -13,7 +13,7 @@ export default function SettingsError({ reset }: { error: Error; reset: () => vo
         <button
           type="button"
           onClick={reset}
-          className="mt-2 inline-flex h-11 cursor-pointer items-center rounded-lg bg-[#639922] px-[18px] text-[15px] font-semibold text-white"
+          className="mt-2 inline-flex h-11 cursor-pointer items-center rounded-lg bg-[#54821C] px-[18px] text-[15px] font-semibold text-white"
         >
           إعادة المحاولة · Try again
         </button>

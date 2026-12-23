@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
-import { requireModule } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { canAccess } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { formatLastLogin } from "@/lib/dates";
 import { moduleName } from "@/lib/i18n";
 import { SUPER_ADMIN_ROLE_ID } from "@/lib/modules";
+import { roleWithinAccess, type AccessLevel } from "@/lib/access";
+import { canApproveInvite, canCancelInvite } from "@/lib/user-rules";
+import { readOpsLog } from "@/lib/ops-log";
+import { formatDateTime } from "@/lib/dates";
 import { AppShell } from "@/components/ops/AppShell";
+import { NoAccess } from "@/components/ops/PageStates";
 import { SettingsHeader } from "@/components/ops/SettingsHeader";
 import { UsersView, type UserRow } from "./UsersView";
 
@@ -16,16 +23,34 @@ type Props = { searchParams: Promise<{ q?: string; role?: string; status?: strin
 const STATUSES = ["ACTIVE", "INVITED", "DEACTIVATED"] as const;
 
 export default async function UsersPage({ searchParams }: Props) {
-  const me = await requireModule("users_roles");
+  const me = await getCurrentUser();
+  if (!me) redirect("/login");
   const [{ lang, t }, params] = await Promise.all([getDict(), searchParams]);
 
-  const [users, roles] = await Promise.all([
+  if (!canAccess(me.moduleKeys, "users_roles")) {
+    return (
+      <AppShell user={me} lang={lang} t={t} active="users" back="/settings/users" title={t.usersAndRoles}>
+        <NoAccess t={t} roleName={me.roleName} />
+      </AppShell>
+    );
+  }
+
+  const [users, roles, log] = await Promise.all([
     prisma.user.findMany({ include: { role: true }, orderBy: { name: "asc" } }),
     prisma.role.findMany({
       orderBy: { createdAt: "asc" },
       include: { modules: { include: { module: true }, orderBy: { module: { sortOrder: "asc" } } } },
     }),
+    readOpsLog(lang, { kinds: ["invite", "inviteRequest", "inviteApproved", "inviteCancelled", "userRole", "userDisabled", "userEnabled", "roleSaved", "roleDeleted"] }, 30),
   ]);
+
+  // Design v106: what this person may grant and change.
+  const iAmSuper = me.roleId === SUPER_ADMIN_ROLE_ID;
+  const levelsOf = (r: (typeof roles)[number]) =>
+    Object.fromEntries(r.modules.map((g) => [g.module.key, g.level === "view" ? "view" : "act"])) as Record<string, AccessLevel>;
+  const grantable = new Set(
+    roles.filter((r) => iAmSuper || (r.id !== SUPER_ADMIN_ROLE_ID && roleWithinAccess(levelsOf(r), me.levels, false))).map((r) => r.id),
+  );
 
   const q = (params.q ?? "").trim().toLowerCase();
   const roleFilter = roles.some((r) => r.id === params.role) ? params.role! : "";
@@ -48,11 +73,16 @@ export default async function UsersPage({ searchParams }: Props) {
     lastLogin: formatLastLogin(u.lastLoginAt, lang, t),
     isMe: u.id === me.id,
     isLastSuperAdmin: u.roleId === SUPER_ADMIN_ROLE_ID && u.status === "ACTIVE" && activeSuperAdmins <= 1,
+    approval: u.approvalNeeded && u.status === "INVITED",
+    canApprove: canApproveInvite({ id: me.id, isSuperAdmin: iAmSuper }, u),
+    canCancel: canCancelInvite({ status: u.status, hasPassword: !!u.passwordHash }),
+    canManage: grantable.has(u.roleId),
   }));
   const roleOptions = roles.map((r) => ({
     id: r.id,
     name: r.name,
     modules: r.modules.map((g) => moduleName(t, g.module)).join(lang === "ar" ? "، " : ", "),
+    grantable: grantable.has(r.id),
   }));
 
   const query = new URLSearchParams(Object.entries({ q: params.q ?? "", role: roleFilter, status: statusFilter }).filter(([, v]) => v));
@@ -67,6 +97,8 @@ export default async function UsersPage({ searchParams }: Props) {
         totalUsers={users.length}
         roles={roleOptions}
         filters={{ q: params.q ?? "", role: roleFilter, status: statusFilter }}
+        iAmSuper={iAmSuper}
+        log={log.map((l) => ({ d: formatDateTime(l.at, lang), w: l.by, t: l.text }))}
       />
     </AppShell>
   );

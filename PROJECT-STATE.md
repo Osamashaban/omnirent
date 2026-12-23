@@ -179,3 +179,102 @@ site only; app.* hosts redirect those routes to "/". Arabic is the default
   how staging works until Ossama sets up Resend and verifies getomnirent.com.
 - Assumptions to revisit: dates show in Cairo time; signing in lands on
   Settings > Users because there is no Ops home yet.
+
+## Countries & cities and property types
+
+Added 2026-10-21 (branch `properties-iteration-1`), from Claude Design
+iteration 1, version 55. Release 1 of that design is the two Ops settings pages
+only; the broker (vendor) app screens, the Channex connection and listing cost
+come in later releases, in that order as Ossama decides.
+
+- Countries (with cities) and property types are reference lists that
+  properties will point at. Each page is its own module (`countries_cities`,
+  `property_types`). The ops home sends a signed-in user to the first page their
+  role can open; a page they can't open shows a "no access" card, not a 404.
+- Countries start hidden and are switched on when Omnirent opens there (Egypt is
+  on). Hiding or deleting something used by properties asks first / is blocked;
+  usage counts are 0 until a properties table exists.
+- Property types map to one of Channex's 19 property types. The per-channel
+  names (52 channels) are suggested from `lib/channex-catalog.ts`; only names an
+  admin edits are stored. Types are archived, never deleted.
+- Starting rows (4 countries, 20 cities, 34 property types) are inserted by the
+  migration itself, so staging and production start identical.
+
+## Channel connections (broker Channels page)
+
+Added 2026-10-25 (branch `channel-connections`, PR #17, stacked on `calendar`),
+from Claude Design version 80 ("Channel connections · ready for development").
+On staging since 2026-10-25; production waits on Ossama's "looks good",
+Samer's approval and certification with Channex (production key).
+
+- 77 platforms in `lib/channel-catalog.ts`. Airbnb connects through Channex's
+  Airbnb sign-in; VRBO through an Omnirent sign-in window (email, password,
+  SMS code); property-level platforms (Booking.com, Expedia, Hostelworld...)
+  connect one property at a time; support-type and no-guide platforms use the
+  ready message. Brokers create listings on the platforms themselves; there is
+  no "our team creates it" option. Brokers never see the name Channex except in
+  guide pictures and the ready message.
+- Bookings arrive by the Channex webhook (`/api/channex/webhook`, shared secret
+  `CHANNEX_WEBHOOK_SECRET`, set in Vercel Preview only so far) plus a backup
+  pull when the Channels page opens. Platform bookings take nights out of the
+  Calendar's availability.
+- Platform logins are encrypted with a key derived from `CHANNEX_API_KEY`;
+  changing that key means affected platforms must reconnect.
+- Global test 2026-10-25 on staging (all 77 platforms, made-up IDs): Hipcamp,
+  HeyTrip and HotelREZ accept a made-up ID as connected (Channex's check
+  doesn't verify it). The QA broker on staging keeps the connections that test
+  made (Booking.com and Google waiting, those three connected).
+- Google, currency and help requests are emailed to `CHANNELS_TEAM_EMAIL`; there
+  is no Ops screen for them yet.
+
+## Bookings and Guests (broker Bookings and Guests pages)
+
+Added 2026-11-22 (branch `bookings-guests`, stacked on `channel-connections`),
+from Claude Design version 87 (version id 1795265087-76d5, "Reservations and
+Guests, plus QA fixes"). Waiting on Ossama's "deploy" after the brief.
+
+- One list for platform and direct bookings (tabs, search, filters, CSV
+  export), Airbnb requests and inquiries (accept, pre-approve, decline with a
+  reason), a booking panel (payments, confirm, move between identical
+  apartments, cancel direct bookings, Booking.com no-show / invalid card
+  reports, team note, activity log) and guest profiles (VIP, Don't rent, notes,
+  ID document, merge duplicates by mobile, delete personal data).
+- Direct bookings are sent to Channex as CRS bookings so the dates close on
+  every platform; Channex's own revision for that booking is ignored when it
+  comes back (`ownDirectRevision`). Recording a payment on a pending direct
+  booking confirms it.
+- Airbnb requests come from Channex's live feed, pulled when the page opens and
+  when the webhook says a request arrived. Replying with a message stays on
+  Airbnb in this version.
+- Guest profiles are per broker company and matched by mobile, then email.
+  Deleting a guest's data blanks the profile but keeps the bookings (with
+  "Deleted guest") so payouts and history still add up.
+- Calendar bookings (design App_Calendar v1.1, added 2026-11-22 on Ossama's
+  request): bars per apartment coloured by stay (staying now / upcoming /
+  checked out) with the platform badge, a platform filter, chips in the month
+  and phone views, booking details with the apartment picker, drag a bar to
+  another identical apartment (same rule as Bookings: upcoming stays only),
+  and "In Calendar" opens the booking. Booked nights lower "left", and linked
+  calendars (whole apartment and its rooms) close each other: shown as
+  "Closed by a linked booking" and sent to the channels as availability 0
+  (on calendar saves, publishes, direct bookings, and after a platform
+  booking arrives, changes or is cancelled on a property rented both ways).
+  The platform filter lists the connected platforms.
+- Not built yet: guest messaging, reviews, card details.
+
+## Landing page and owner self sign-up (design "Landing page and sign-up v1")
+
+- Design: Claude Design session, preview page "Omnirent Landing Page" (marked ready 2026-12-07). The site is the design's own static files in `public/site`, served at getomnirent.com / www (production) and staging.getomnirent.com (staging); on preview links at `/site/index.html`. Settings (plans, trial, platforms) are in `lib/site-config.json` until Ops has back-office screens.
+- Sign-up API is under `/api/site/*`. An owner who signs up becomes a broker company (source "self sign-up") with one active user and no password; the "set your password" email (24 h link) opens the same set-password page as broker invites. "Open my dashboard" signs them in once through `/auth/welcome` (5 min token).
+- No WhatsApp or SMS provider yet: outside production the code is shown on screen (test mode). Production sign-up needs a provider before launch.
+- "Talk to us" leads are saved in the Lead table; no Ops screen or CRM for them yet.
+- Not built (not in the design): the app "Get started" checklist and trial banner, back-office settings screens, the card step's payment provider (card is off in the settings), Terms and Privacy pages.
+
+## Ops Leads, Ops Properties and legal pages (design v98)
+
+- Design: Claude Design canvas version 1796993718-9d6b (v98, ready 2026-12-11). Built on top of the `trial-plans` branch.
+- New modules `leads` and `properties_view` (migration 20261211140000_leads_properties). Super Admin gets every module; roles named "Ops manager" / "CS manager" get Onboarding, Leads and Properties when they exist (none exist yet).
+- Ops sidebar order: Onboarding, Leads, Properties, Brokers, Settings. "Listing cost" from the design is not built (no such module).
+- Leads: "Talk to us" leads plus unfinished sign-ups (mobile verified, not finished within 1 hour; only the mobile is known). A lead turns "Signed up" automatically when the same mobile signs up. Leads older than 12 months are deleted. This housekeeping runs when the Leads page opens; there is no background job.
+- Ops Properties is view only: no server actions.
+- Landing: Terms and Privacy pages (AR/EN) in `public/site`, linked from the footer and the sign-up checkbox. Wording still needs a lawyer's review and the real WhatsApp support number before going public.
