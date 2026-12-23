@@ -5,6 +5,7 @@
 // and the Reconnect, Answer the request and Link the room dialogs. Every fix
 // goes through a server action that checks the person's role again.
 
+import { HOME_DICTS } from "@/lib/home-i18n";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AlertCard, AlertsData } from "@/lib/alert-data";
@@ -20,7 +21,9 @@ type Answer = { ok: boolean; toast?: string; still?: boolean; field?: string; da
 
 const card = "flex flex-col gap-2.5 rounded-xl border border-[#E5E7EB] bg-white p-4";
 
-export function AlertsApp({ lang, initial, openId }: { lang: AlertLang; initial: AlertsData; openId: string | null }) {
+// Before go-live no platform is receiving anything, so "All good" must not
+// say every platform is connected: it shows Home's not-live line instead.
+export function AlertsApp({ lang, initial, openId, live = true }: { lang: AlertLang; initial: AlertsData; openId: string | null; live?: boolean }) {
   const t = ALERT_DICTS[lang];
   const router = useRouter();
   const [data, setData] = useState(initial);
@@ -165,7 +168,7 @@ export function AlertsApp({ lang, initial, openId }: { lang: AlertLang; initial:
                     <CheckCircle size={26} />
                   </span>
                   <h2 className="m-0 text-[19px] font-bold">{t.allGoodTitle}</h2>
-                  <p className="m-0 max-w-[460px] text-[15px] leading-[1.6] text-[#4B5563]">{t.allGoodBody}</p>
+                  <p className="m-0 max-w-[460px] text-[15px] leading-[1.6] text-[#4B5563]">{live ? t.allGoodBody : HOME_DICTS[lang].notLive}</p>
                 </div>
               ) : open.length === 0 ? (
                 <div className="rounded-[10px] border border-dashed border-[#D1D5DB] p-6 text-center text-[14px] text-[#4B5563]">{t.noneAtLevel}</div>
