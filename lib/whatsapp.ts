@@ -17,8 +17,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 //   omnirent_payment_receipt body: "{{1}}\n{{2}}\n{{3}}", one URL button
 //                            "View receipt" to https://app.getomnirent.com/receipt/{{1}}
 //                            (design v106: sent only when Ops turns it on)
+//   omnirent_code            category "Authentication" (Meta's fixed text:
+//                            "{{1}} is your verification code."), with the
+//                            security note and a "Copy code" button. Used for
+//                            sign-up and ownership transfer codes.
 
-export const TEMPLATES = { alert: "omnirent_alert", reminder: "omnirent_alert_reminder", receipt: "omnirent_payment_receipt" } as const;
+export const TEMPLATES = { alert: "omnirent_alert", reminder: "omnirent_alert_reminder", receipt: "omnirent_payment_receipt", code: "omnirent_code" } as const;
 
 export type WaResult = { status: "sent"; id: string } | { status: "failed"; error: string } | { status: "notSetUp" };
 
@@ -46,7 +50,7 @@ function clean(s: string): string {
 
 export async function sendTemplate(o: {
   to: string;
-  template: (typeof TEMPLATES)[keyof typeof TEMPLATES];
+  template: Exclude<(typeof TEMPLATES)[keyof typeof TEMPLATES], "omnirent_code">;
   lang: "ar" | "en";
   lines: [string, string, string];
   alertId: string;
@@ -55,23 +59,49 @@ export async function sendTemplate(o: {
   if (o.to.replace(/\D/g, "").length < 8) return { status: "failed", error: "no mobile" };
   const to = deliverTo(o.to);
   if (!to) return { status: "notSetUp" };
+  return post({
+    messaging_product: "whatsapp",
+    to,
+    type: "template",
+    template: {
+      name: o.template,
+      language: { code: o.lang },
+      components: [
+        { type: "body", parameters: o.lines.map((text) => ({ type: "text", text: clean(text) || "-" })) },
+        { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: o.alertId }] },
+      ],
+    },
+  });
+}
+
+// A sign-up / transfer code, as Meta's authentication template: the code
+// fills the body and the "Copy code" button. Same staging rule as alerts.
+export async function sendCodeTemplate(o: { to: string; code: string; lang?: "ar" | "en" }): Promise<WaResult> {
+  if (!whatsappConfigured()) return { status: "notSetUp" };
+  if (o.to.replace(/\D/g, "").length < 8) return { status: "failed", error: "no mobile" };
+  const to = deliverTo(o.to);
+  if (!to) return { status: "notSetUp" };
+  return post({
+    messaging_product: "whatsapp",
+    to,
+    type: "template",
+    template: {
+      name: TEMPLATES.code,
+      language: { code: o.lang ?? "en" },
+      components: [
+        { type: "body", parameters: [{ type: "text", text: o.code }] },
+        { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: o.code }] },
+      ],
+    },
+  });
+}
+
+async function post(payload: unknown): Promise<WaResult> {
   try {
     const res = await fetch(`https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to,
-        type: "template",
-        template: {
-          name: o.template,
-          language: { code: o.lang },
-          components: [
-            { type: "body", parameters: o.lines.map((text) => ({ type: "text", text: clean(text) || "-" })) },
-            { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: o.alertId }] },
-          ],
-        },
-      }),
+      body: JSON.stringify(payload),
     });
     const body = (await res.json().catch(() => null)) as { messages?: { id?: string }[]; error?: { message?: string } } | null;
     const id = body?.messages?.[0]?.id;
