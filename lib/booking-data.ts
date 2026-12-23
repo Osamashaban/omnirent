@@ -51,6 +51,7 @@ import {
   type Source,
   type Stage,
   findClash,
+  nightsToResend,
 } from "./booking-rules";
 import * as bx from "./booking-channex";
 import { loadSyncBoard } from "./sync-status-data";
@@ -1017,20 +1018,14 @@ export async function afterRevision(bookingId: string, rev: Revision, before: { 
   if (cancelledNow) await event(b.id, "cancelledGuest", { p: pl });
   void today;
 
-  // The partner lowers availability by itself only for a new booking. A
-  // cancellation or a date change doesn't give the nights back there (its
-  // property settings for that are off by default), so every platform would
-  // keep them closed. Send the nights again from Omnirent's calendar, which
-  // counts every booking. Linked calendars (whole apartment and its rooms):
-  // the platform only lowers the booked unit type, so new bookings close the
-  // linked ones here too.
+  // Nights to send again to every platform (see nightsToResend).
   const linked = b.propertyId ? (await prisma.property.count({ where: { id: b.propertyId, rentMode: "BOTH" } })) > 0 : false;
-  if (b.propertyId && (linked || cancelledNow || datesMoved)) {
-    await pushNights(b.propertyId, iso(b.arrival), iso(b.departure));
-    if (before && (iso(before.arrival) !== iso(b.arrival) || iso(before.departure) !== iso(b.departure))) {
-      await pushNights(b.propertyId, iso(before.arrival), iso(before.departure));
-    }
-  }
+  const resend = nightsToResend(
+    { arrival: iso(b.arrival), departure: iso(b.departure), cancelled: rev.status === "cancelled" },
+    before ? { arrival: iso(before.arrival), departure: iso(before.departure), cancelled: before.status === "cancelled" } : null,
+    linked,
+  );
+  for (const r of resend) await pushNights(b.propertyId, r.arrival, r.departure);
 }
 
 // A revision for a direct booking we recorded with the partner ourselves:
