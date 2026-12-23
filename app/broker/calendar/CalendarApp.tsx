@@ -10,6 +10,7 @@ import { clashWith, plusDays, segmentsOf, type Slot } from "@/lib/booking-rules"
 import type { CalBooking, CalendarData, CalTypeView } from "@/lib/calendar-data";
 import { CALENDAR_DICTS, type CalendarDict } from "@/lib/calendar-i18n";
 import { SYNC_DICTS, saveLabel, savedMessage } from "@/lib/sync-status";
+import { HOLD_SECONDS } from "@/lib/ari-queue-rules";
 
 export type CalendarChannels = { live: boolean; sent: string[]; failed: string[] };
 import type { Lang } from "@/lib/i18n";
@@ -461,7 +462,16 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
     refresh();
   }
 
-  const sync: SyncState = sending > 0 ? { kind: "sending", count: sending } : data.failed > 0 ? { kind: "failed", count: data.failed } : { kind: "live" };
+  // Saves wait a few seconds in the queue before they go to the platforms
+  // (lib/ari-queue.ts); look again once they should have gone.
+  useEffect(() => {
+    if (!data.queued) return;
+    const id = window.setTimeout(refresh, (HOLD_SECONDS + 4) * 1000);
+    return () => window.clearTimeout(id);
+  }, [data.queued, refresh]);
+
+  const pending = sending + data.queued;
+  const sync: SyncState = pending > 0 ? { kind: "sending", count: pending } : data.failed > 0 ? { kind: "failed", count: data.failed } : { kind: "live" };
 
   // ---------------------------------------------------------------------------
   // Navigation

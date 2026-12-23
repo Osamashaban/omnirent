@@ -436,7 +436,7 @@ test("v90 day notes are saved only on this broker's own unit types and never sen
   const data = readFileSync(new URL("../lib/calendar-data.ts", import.meta.url), "utf8");
   const save = data.slice(data.indexOf("export async function saveNotes"), data.indexOf("\n}\n", data.indexOf("export async function saveNotes")));
   assert.match(save, /property: \{ brokerId \}/, "only the broker's own types");
-  assert.doesNotMatch(save, /sendChange|pushNights|channex/i, "notes stay in OmniRent");
+  assert.doesNotMatch(save, /sendChange|sendAfterHold|queueAvailability|pushNights|channex/i, "notes stay in OmniRent");
   const act = readFileSync(new URL("../app/actions/calendar.ts", import.meta.url), "utf8");
   const note = act.slice(act.indexOf("export async function saveCalendarNote"));
   assert.match(note, /getCurrentBroker\(\)/);
