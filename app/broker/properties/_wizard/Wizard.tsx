@@ -21,6 +21,7 @@ import { StepContent } from "./StepContent";
 import { StepReview } from "./StepReview";
 import { openChecks, reviewChecks } from "@/lib/review-checks";
 import type { StepProps, WizardOptions } from "./types";
+import type { Photo } from "@/app/actions/property-photos";
 import { PublishDialog } from "../Publish";
 
 type Props = {
@@ -35,6 +36,10 @@ type Props = {
   canPublish: boolean;
   // Design v106: review checks the broker already accepted.
   reviewOk?: string[];
+  // Step 7 photos, saved as soon as each is added, moved or removed.
+  photos?: Photo[];
+  // Photo storage is set up on this server.
+  photosReady: boolean;
 };
 
 // The 8-step Add property wizard. "Next" checks the step, saves the whole
@@ -42,7 +47,7 @@ type Props = {
 // "Save as draft" saves without checking (only a nickname is needed). The
 // last step's "Save and publish" saves, then sends the property to Channex
 // and shows the progress.
-export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: initialDone, startStep, ratesSaved: initialRatesSaved, canPublish, reviewOk: initialOk = [] }: Props) {
+export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: initialDone, startStep, ratesSaved: initialRatesSaved, canPublish, reviewOk: initialOk = [], photos: initialPhotos = [], photosReady }: Props) {
   const p = PROPERTY_DICTS[lang];
   const router = useRouter();
   const [form, setForm] = useState(initialForm);
@@ -56,6 +61,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
   const [saving, setSaving] = useState<"next" | "draft" | "publish" | null>(null);
   const [publishing, setPublishing] = useState<string | null>(null);
   const [saved, setSaved] = useState(Boolean(initialId));
+  const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
 
   const ctx: StepContext = useMemo(
     () => ({
@@ -146,7 +152,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
 
   // Saves like "Next", then starts the publish and shows its progress.
   const publish = async () => {
-    if (openChecks(reviewChecks(form), reviewOk).length) {
+    if (openChecks(reviewChecks(form, photos.length), reviewOk).length) {
       setNotice(p.rv.checkFirst);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -185,7 +191,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
   };
 
   const errorCount = Object.keys(errors).length;
-  const stepProps: StepProps = { form, update, errors, p, lang, options, ratesSaved, goTo };
+  const stepProps: StepProps = { form, update, errors, p, lang, options, ratesSaved, goTo, propertyId: id, photos, setPhotos, photosReady };
   const title = id ? p.editTitle : p.addTitle;
   const nextLabel = step === 6 && form.taxes.length === 0 ? p.skip : p.next;
 

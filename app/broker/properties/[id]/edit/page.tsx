@@ -10,6 +10,7 @@ import { defaultNames, loadPropertyInclude, wizardOptions } from "@/lib/property
 import { STEP_COUNT, formFromStored } from "@/lib/property-rules";
 import { BrokerCloseBar, BrokerMain } from "@/components/broker/BrokerShell";
 import { channexConfigured } from "@/lib/channex";
+import { photoStorageConfigured } from "@/lib/photo-storage";
 import { Wizard } from "../../_wizard/Wizard";
 
 export const metadata: Metadata = { title: "Omnirent · Edit property" };
@@ -45,6 +46,8 @@ export default async function EditPropertyPage({ params, searchParams }: Props) 
           canPublish={channexConfigured()}
           ratesSaved={property.stepsDone >= 4}
           reviewOk={property.reviewOk}
+          photos={property.photos.map((ph) => ({ id: ph.id, url: ph.url, width: ph.width, height: ph.height }))}
+          photosReady={photoStorageConfigured()}
         />
       </BrokerMain>
     </>

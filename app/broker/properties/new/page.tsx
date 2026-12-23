@@ -7,6 +7,7 @@ import { defaultNames, wizardOptions } from "@/lib/property-data";
 import { blankForm } from "@/lib/property-rules";
 import { BrokerCloseBar, BrokerMain } from "@/components/broker/BrokerShell";
 import { channexConfigured } from "@/lib/channex";
+import { photoStorageConfigured } from "@/lib/photo-storage";
 import { Wizard } from "../_wizard/Wizard";
 
 export const metadata: Metadata = { title: "Omnirent · Add property" };
@@ -32,6 +33,7 @@ export default async function NewPropertyPage() {
           stepsDone={0}
           startStep={1}
           canPublish={channexConfigured()}
+          photosReady={photoStorageConfigured()}
           ratesSaved={false}
         />
       </BrokerMain>

@@ -8,7 +8,7 @@ import { openChecks, reviewChecks, type ReviewCheck } from "@/lib/review-checks"
 
 // Step 8: what will be published, grouped as in the design, each with an
 // Edit link back to its step.
-export function StepReview({ form, p, lang, options, goTo, ctx, reviewOk = [], setReviewOk }: StepProps & { ctx: StepContext; reviewOk?: string[]; setReviewOk?: (ok: string[]) => void }) {
+export function StepReview({ form, p, lang, options, goTo, photos, ctx, reviewOk = [], setReviewOk }: StepProps & { ctx: StepContext; reviewOk?: string[]; setReviewOk?: (ok: string[]) => void }) {
   const name = (x?: { nameAr: string; nameEn: string }) => (x ? (lang === "ar" ? x.nameAr : x.nameEn) : "");
   const type = options.types.find((t) => t.id === form.typeId);
   const country = options.countries.find((c) => c.id === form.countryId);
@@ -80,6 +80,7 @@ export function StepReview({ form, p, lang, options, goTo, ctx, reviewOk = [], s
       title: p.content,
       step: 7,
       rows: [
+        [p.photosRow, p.photoCount(photos.length)],
         [p.descriptionShort, form.descriptionEn ? (form.descriptionAr ? p.englishArabic : p.englishOnly) : "-"],
         [p.steps[5], form.taxes.length ? form.taxes.map((t) => t.name).join(sep) : p.none],
       ],
@@ -87,10 +88,10 @@ export function StepReview({ form, p, lang, options, goTo, ctx, reviewOk = [], s
   ];
 
   // Design v106: warnings to accept, errors to fix, links to confirm.
-  const checks = reviewChecks(form);
+  const checks = reviewChecks(form, photos.length);
   const open = openChecks(checks, reviewOk);
   const checkText = (c: ReviewCheck) =>
-    c.id === "price" ? p.rv.price(money(c.v.w), money(c.v.r)) : c.id === "nr" ? p.rv.nr(c.v.p) : c.id === "cap" ? p.rv.cap(c.v.c, c.v.r) : c.id === "max" ? p.rv.max(c.v.m, c.v.h) : p.rv.links(c.v.n);
+    c.id === "price" ? p.rv.price(money(c.v.w), money(c.v.r)) : c.id === "nr" ? p.rv.nr(c.v.p) : c.id === "cap" ? p.rv.cap(c.v.c, c.v.r) : c.id === "max" ? p.rv.max(c.v.m, c.v.h) : c.id === "photos" ? p.rv.photos : p.rv.links(c.v.n);
   const accept = (id: string) => setReviewOk?.([...new Set([...reviewOk, id])]);
 
   return (
