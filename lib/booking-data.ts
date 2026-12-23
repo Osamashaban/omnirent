@@ -7,7 +7,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { calendarAri, calendarToday, nightPrices } from "./calendar-data";
-import { pushAvailability } from "./channex-ari";
+import { queueAvailability } from "./ari-queue";
 import { channexConfigured } from "./channex";
 import { platformById, initials } from "./channel-catalog";
 import { bookingFees, lifeStage, type FeeRow, type LifeStage, canStage, type StageAction } from "./booking-safety";
@@ -392,13 +392,17 @@ function event(bookingId: string, kind: string, params: Record<string, string | 
 
 // Send the property's availability again for these nights, so every platform
 // shows what Omnirent knows (direct bookings count as booked nights).
+// Goes through the queue (lib/ari-queue.ts), so it shares the rate limiter
+// and a failed send is kept and tried again.
 export async function pushNights(propertyId: string | null, from: string, to: string): Promise<void> {
   if (!propertyId || !channexConfigured() || to <= from) return;
   try {
+    const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { brokerId: true, channexId: true } });
+    if (!property?.channexId) return;
     const ari = await calendarAri(propertyId, from, to);
-    await pushAvailability(ari.availability);
-  } catch {
-    // The calendar's next send or the platforms' own sync catches up.
+    await queueAvailability(property.brokerId, propertyId, ari.availability);
+  } catch (e) {
+    console.error("[ari-queue] booking nights", e);
   }
 }
 

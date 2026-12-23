@@ -10,7 +10,7 @@ import { whatsappDisplay, type SiteSettings } from "./trial-plans-rules";
 import { channexConfigured } from "./channex";
 import { isPropertyLevel, platformById, initials } from "./channel-catalog";
 import { calendarToday, calendarAri } from "./calendar-data";
-import { pushAvailability } from "./channex-ari";
+import { queueAvailability } from "./ari-queue";
 import { startLink } from "./channel-data";
 import { cancelDirect, createDirect } from "./booking-data";
 import { doubleBooked, validMobile, type Slot } from "./booking-rules";
@@ -661,8 +661,7 @@ export async function createTestBooking(brokerId: string, user: { name: string; 
     if (channexConfigured()) {
       try {
         const ari = await calendarAri(unit.propertyId, night.arrival, night.departure);
-        await pushAvailability(ari.availability);
-        accepted = true;
+        accepted = await queueAvailability(brokerId, unit.propertyId, ari.availability);
       } catch {
         accepted = false;
       }

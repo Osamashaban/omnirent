@@ -11,6 +11,7 @@ import type { CalBooking, CalendarData, CalTypeView } from "@/lib/calendar-data"
 import { CALENDAR_DICTS, type CalendarDict } from "@/lib/calendar-i18n";
 import { SYNC_DICTS, saveLabel, savedMessage, type UnitSync } from "@/lib/sync-status";
 import { SyncPill as TrustSyncPill } from "@/components/broker/SyncPill";
+import { HOLD_SECONDS } from "@/lib/ari-queue-rules";
 
 // overall: the v106 sync state of everything on this calendar. Before
 // go-live the header shows it (Not connected, Waiting, Connected not live)
@@ -466,7 +467,16 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
     refresh();
   }
 
-  const sync: SyncState = sending > 0 ? { kind: "sending", count: sending } : data.failed > 0 ? { kind: "failed", count: data.failed } : { kind: "live" };
+  // Saves wait a few seconds in the queue before they go to the platforms
+  // (lib/ari-queue.ts); look again once they should have gone.
+  useEffect(() => {
+    if (!data.queued) return;
+    const id = window.setTimeout(refresh, (HOLD_SECONDS + 4) * 1000);
+    return () => window.clearTimeout(id);
+  }, [data.queued, refresh]);
+
+  const pending = sending + data.queued;
+  const sync: SyncState = pending > 0 ? { kind: "sending", count: pending } : data.failed > 0 ? { kind: "failed", count: data.failed } : { kind: "live" };
 
   // ---------------------------------------------------------------------------
   // Navigation

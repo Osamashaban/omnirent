@@ -157,6 +157,14 @@ export function nightOf(type: CalType, date: string, o: Override | undefined, bo
   return { price, unitsOpen, minStay, maxStay, cta, ctd, stop, block, booked, linked, left };
 }
 
+// The availability Channex gets for a night: units open minus bookings, 0
+// when blocked or closed by a linked booking. Stop sell is sent as the
+// stop_sell rule on its own, not as availability 0, so turning stop sell on
+// or off is one restrictions call (Channex certification test 6).
+export function channexAvailability(night: Night): number {
+  return night.block || night.linked ? 0 : Math.max(0, night.unitsOpen - night.booked);
+}
+
 export function isEmptyOverride(o: Override): boolean {
   return Object.values(o).every((v) => v === null || v === undefined);
 }
@@ -391,12 +399,14 @@ export type RestrictionValue = {
   rate_plan_id: string;
   date_from: string;
   date_to: string;
-  rate: string;
-  min_stay_arrival: number;
-  max_stay: number;
-  closed_to_arrival: boolean;
-  closed_to_departure: boolean;
-  stop_sell: boolean;
+  // A full send (publish) carries every rule; a calendar save carries only
+  // the rules that changed (lib/ari-queue-rules.ts).
+  rate?: string;
+  min_stay_arrival?: number;
+  max_stay?: number;
+  closed_to_arrival?: boolean;
+  closed_to_departure?: boolean;
+  stop_sell?: boolean;
 };
 
 export type AvailabilityValue = {
@@ -410,8 +420,8 @@ export type AvailabilityValue = {
 export type AriValues = { restrictions: RestrictionValue[]; availability: AvailabilityValue[] };
 
 // Channex values for the given nights of one property. Availability is the
-// units open minus bookings (0 when blocked, closed or closed by a linked
-// booking); restrictions go to the standard rate only, since derived rates
+// units open minus bookings (0 when blocked or closed by a linked booking;
+// stop sell goes as its own rule); restrictions go to the standard rate only, since derived rates
 // (non-refundable) follow it in Channex. Consecutive nights with the same
 // values are sent as one date range, so one save is one small request.
 export function buildAri(
@@ -442,7 +452,7 @@ export function buildAri(
       else restrictions.push(value);
     }
     if (roomType) {
-      const value: AvailabilityValue = { property_id: ids.propertyId, room_type_id: roomType, date_from: date, date_to: date, availability: night.left };
+      const value: AvailabilityValue = { property_id: ids.propertyId, room_type_id: roomType, date_from: date, date_to: date, availability: channexAvailability(night) };
       const last = availability[availability.length - 1];
       if (last && sameExceptDates(last, value) && addDays(last.date_to, 1) === date) last.date_to = date;
       else availability.push(value);

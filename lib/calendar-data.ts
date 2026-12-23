@@ -6,6 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { OPS_TIME_ZONE } from "./dates";
 import { channexConfigured } from "./channex";
+import { buildAriDelta } from "./ari-queue-rules";
 import { bookedNights } from "./channel-rules";
 import { initials, platformById } from "./channel-catalog";
 import { DIRECT, canEdit, canMove, stageOf } from "./booking-rules";
@@ -88,6 +89,8 @@ export type CalendarData = {
   platforms: { id: string; name: string }[];
   // Saves that didn't reach the channels yet.
   failed: number;
+  // Saves waiting in the queue (held for a few seconds, then sent together).
+  queued: number;
 };
 
 // "Today" for the calendar is Cairo's date, where brokers work today (an
@@ -164,7 +167,7 @@ export function overrideToRow(o: Override) {
 // out any range without asking again.
 export async function loadCalendar(brokerId: string, lang: Lang): Promise<CalendarData> {
   const today = calendarToday();
-  const [props, failed] = await Promise.all([
+  const [props, failed, queued] = await Promise.all([
     prisma.property.findMany({
       where: { brokerId, archivedAt: null },
       orderBy: { createdAt: "asc" },
@@ -174,6 +177,7 @@ export async function loadCalendar(brokerId: string, lang: Lang): Promise<Calend
       },
     }),
     prisma.calendarChange.count({ where: { brokerId, status: "FAILED" } }),
+    prisma.calendarChange.count({ where: { brokerId, status: "SENDING" } }),
   ]);
   const types = props.flatMap((p) => p.unitTypes.map(toCalType).filter((t): t is CalTypeView => t !== null));
   const withTypes = new Set(types.map((t) => t.propertyId));
@@ -262,6 +266,7 @@ export async function loadCalendar(brokerId: string, lang: Lang): Promise<Calend
     notes,
     platforms,
     failed,
+    queued,
   };
 }
 
@@ -345,7 +350,7 @@ export async function saveNights(
       const before: BeforeRow[] = keys.map((k) => ({ ...k, row: current.get(overrideKey(k.unitTypeId, k.date)) ?? null }));
       const values = await ariFor(
         tx,
-        targets.map((t, i) => ({ ...t, override: next[i].override })),
+        targets.map((t, i) => ({ ...t, override: next[i].override, previous: current.get(overrideKey(t.type.id, t.date)) ?? null })),
       );
       const record = await tx.calendarChange.create({
         data: {
@@ -384,7 +389,12 @@ export async function restoreNights(
       );
       const values = await ariFor(
         tx,
-        rows.map((b) => ({ type: typeById.get(b.unitTypeId)!, date: b.date, override: b.row })),
+        rows.map((b) => ({
+          type: typeById.get(b.unitTypeId)!,
+          date: b.date,
+          override: b.row,
+          previous: current.get(overrideKey(b.unitTypeId, b.date)) ?? null,
+        })),
       );
       await tx.calendarChange.update({ where: { id: undoneId }, data: { undoneAt: new Date() } });
       const record = await tx.calendarChange.create({
@@ -407,9 +417,10 @@ export async function restoreNights(
 }
 
 // Channex values per property, for the properties already on Channex (where a
-// Channex key is set). Unit types added since the last publish have no
-// Channex ids yet and are left out until the next publish.
-async function ariFor(tx: Tx, nights: (Target & { override: Override | null })[]): Promise<Record<string, AriValues>> {
+// Channex key is set): only what changed between `previous` and `override`
+// (a price change sends only the price). Unit types added since the last
+// publish have no Channex ids yet and are left out until the next publish.
+async function ariFor(tx: Tx, nights: (Target & { override: Override | null; previous: Override | null })[]): Promise<Record<string, AriValues>> {
   const idsByProperty = await channexIds(
     tx,
     [...new Set(nights.map((n) => n.type.propertyId))],
@@ -421,18 +432,16 @@ async function ariFor(tx: Tx, nights: (Target & { override: Override | null })[]
     const siblings = await linkedTypes(tx, list.map((n) => n.type));
     const booked = await bookedMap(tx, list.concat(list.flatMap((n) => siblings.map((type) => ({ ...n, type })))));
     const all = [...new Map([...list.map((n) => n.type), ...siblings].map((t) => [t.id, t])).values()];
-    const mine = list.map((n) => ({
-      type: n.type,
-      date: n.date,
-      night: nightOf(
+    const night = (n: (typeof list)[number], o: Override | null) =>
+      nightOf(
         n.type,
         n.date,
-        n.override ?? undefined,
+        o ?? undefined,
         booked.get(overrideKey(n.type.id, n.date)) ?? 0,
         linkedClosed(n.type, all, (id) => booked.get(overrideKey(id, n.date)) ?? 0),
-      ),
-    }));
-    const values = buildAri(ids, mine);
+      );
+    const mine = list.map((n) => ({ type: n.type, date: n.date, before: night(n, n.previous), after: night(n, n.override) }));
+    const values = buildAriDelta(ids, mine);
     if (values.restrictions.length || values.availability.length) out[propertyId] = values;
   }
   return out;

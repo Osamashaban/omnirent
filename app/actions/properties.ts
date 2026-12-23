@@ -241,7 +241,10 @@ export async function archiveProperty(propertyId: string): Promise<RowResult> {
     const rates = property.unitTypes.flatMap((u) => u.rates.map((r) => r.channexId)).filter((id): id is string => Boolean(id));
     const window = sellWindow(new Date());
     try {
-      await pushRestrictions(rates.map((id) => ({ property_id: property.channexId!, rate_plan_id: id, ...window, stop_sell: true })));
+      await pushRestrictions(
+        rates.map((id) => ({ property_id: property.channexId!, rate_plan_id: id, ...window, stop_sell: true })),
+        { source: "archive" },
+      );
     } catch (err) {
       console.error("Closing the property on Channex failed", err);
       return { ok: false };

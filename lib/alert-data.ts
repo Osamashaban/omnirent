@@ -13,7 +13,7 @@ import { channexConfigured } from "./channex";
 import * as cx from "./channel-channex";
 import { brokerAppUrl, ingestRevision, startLink } from "./channel-data";
 import { answerRequest, pullRequests, pushNights } from "./booking-data";
-import { retryFailed } from "./calendar-sync";
+import { retryFailed, sendOverdue } from "./ari-queue";
 import { getSiteSettings } from "./site-settings";
 import { whatsappDisplay } from "./trial-plans-rules";
 import { accountModules } from "./plan-modules";
@@ -434,6 +434,8 @@ let lastSweep = 0;
 export async function sweep(now = new Date(), force = false): Promise<{ reminders: number; removed: number }> {
   if (!force && now.getTime() - lastSweep < 60_000) return { reminders: 0, removed: 0 };
   lastSweep = now.getTime();
+  // Calendar saves still queued after their hold go to Channex now.
+  await sendOverdue().catch((e) => console.error("[ari-queue] overdue", e));
   const due = await prisma.alert.findMany({
     where: { level: "urgent", status: "open", reminderAt: null, createdAt: { lte: new Date(now.getTime() - 30 * 60_000) } },
     select: { id: true, brokerId: true, level: true, status: true, createdAt: true, reminderAt: true },
