@@ -13,16 +13,7 @@
 // domain). Anything else is written to the server log instead, as above.
 // ---------------------------------------------------------------------------
 
-export type Email = {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-  from?: string;
-  replyTo?: string;
-  // Files Resend fetches itself from a link (used when forwarding mail).
-  attachments?: { filename: string; path: string }[];
-};
+export type Email = { to: string; subject: string; html: string; text: string; from?: string };
 
 const DEFAULT_FROM = "Omnirent <no-reply@getomnirent.com>";
 
@@ -59,8 +50,6 @@ export async function sendEmail(email: Email): Promise<void> {
       subject: email.subject,
       html: email.html,
       text: email.text,
-      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
-      ...(email.attachments?.length ? { attachments: email.attachments } : {}),
     }),
   });
   if (!response.ok) {
