@@ -274,8 +274,9 @@ test("WhatsApp webhook calls must carry Meta's signature", () => {
 
 test("messages come from the design's number and named templates", () => {
   assert.equal(ALERTS_SENDER_DISPLAY, "+966 50 152 1242");
-  // Design v106 added the payment receipt template.
-  assert.deepEqual(TEMPLATES, { alert: "omnirent_alert", reminder: "omnirent_alert_reminder", receipt: "omnirent_payment_receipt" });
+  // Design v106 added the payment receipt template; live codes added the
+  // authentication template for sign-up and transfer codes.
+  assert.deepEqual(TEMPLATES, { alert: "omnirent_alert", reminder: "omnirent_alert_reminder", receipt: "omnirent_payment_receipt", code: "omnirent_code" });
   assert.equal(waLink("+966 50 152 1242"), "https://wa.me/966501521242");
   assert.equal(telLink("+20 102 195 1559"), "tel:+201021951559");
   assert.equal(telLink(""), "");
