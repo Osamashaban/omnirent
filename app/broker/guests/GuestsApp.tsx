@@ -18,6 +18,7 @@ import { Ban, Chat, Download, IdCard, Lock, Merge, Phone, Plus, Trash, Users } f
 import { Banner, Dialog, Field, GuestAvatar, PILL, Pill, SearchBox, SidePanel, Tile, bbtn, fieldBase, fieldBorder, textareaClass } from "@/components/broker/booking-ui";
 import { useBookings, type BookingsCtx } from "../bookings/useBookings";
 import { datesText, download, guestIni, statsFor, tagsOf, type GuestStats } from "../bookings/view";
+import { PauseBanner } from "@/components/broker/Paused";
 
 type Chip = "all" | GuestTag | "dup";
 const CHIPS: Chip[] = ["all", "repeat", "vip", "blocked", "dup"];
@@ -77,6 +78,7 @@ export function GuestsApp({ lang, data: initial }: { lang: Lang; data: BookingsD
 
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3 py-3 min-[900px]:gap-[18px] min-[900px]:px-9 min-[900px]:pb-9 min-[900px]:pt-6">
+      <PauseBanner inset />
       <div className="hidden flex-wrap items-end gap-4 min-[900px]:flex">
         <div className="flex min-w-[260px] flex-1 flex-col gap-1.5">
           <h1 className="m-0 text-[28px] font-bold">{t.guests}</h1>

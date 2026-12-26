@@ -20,6 +20,7 @@ import { connectedCounts } from "@/lib/channel-data";
 import { loadSyncBoard } from "@/lib/sync-status-data";
 import { SYNC_DICTS } from "@/lib/sync-status";
 import { SyncPill } from "@/components/broker/SyncPill";
+import { LockedButton } from "@/components/broker/Paused";
 
 export const metadata: Metadata = { title: "Omnirent · Properties" };
 
@@ -82,6 +83,7 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
               {p.addProperty}
             </Link>
           )}
+          {current.paused && current.roleAccess.areas.props === "edit" && <LockedButton label={p.addProperty} />}
         </div>
 
         {all.length === 0 ? (

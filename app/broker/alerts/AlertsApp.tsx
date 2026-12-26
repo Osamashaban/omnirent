@@ -14,6 +14,7 @@ import { fill, num } from "@/lib/alert-rules";
 import { answerAlertRequest, checkAlertConnection, linkAlertRoom, markAlertDone, sendAlertAgain } from "@/app/actions/alerts";
 import { Toast } from "@/components/ops/Overlay";
 import { B, CheckCircle, ClockIcon, ErrorBox, ExternalIcon, LevelBadge, Modal, Spinner, Subject, Tile, WarnIcon } from "@/components/alerts/ui";
+import { PauseBanner } from "@/components/broker/Paused";
 
 type Level = "all" | "urgent" | "important" | "info";
 type Dlg = { k: "reconnect"; a: AlertCard; state: "idle" | "busy" | "fail" } | { k: "request"; a: AlertCard; step: "ask" | "decline" } | { k: "link"; a: AlertCard; unit: string; err: string };
@@ -96,6 +97,7 @@ export function AlertsApp({ lang, initial, openId, live = true }: { lang: AlertL
 
   return (
     <main className="flex w-full min-w-0 max-w-[1100px] flex-1 flex-col gap-[18px] px-4 py-4 min-[900px]:px-9 min-[900px]:pb-9 min-[900px]:pt-6">
+      <PauseBanner />
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2.5">
         <div className="flex flex-[1_1_320px] flex-col gap-1.5">
           <h1 className="m-0 text-[28px] font-bold max-[899px]:hidden">{t.title}</h1>

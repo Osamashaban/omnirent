@@ -15,6 +15,8 @@ import { accessOf, ensureTeam } from "./team-data";
 import type { TeamAccess } from "./team-rules";
 import { hashSecret, newSecret } from "./tokens";
 import { BROKER_LONG_SESSION_MS, BROKER_SHORT_SESSION_MS } from "./broker-rules";
+import { pausedAccess } from "./pause-rules";
+import { isPaused } from "./pause";
 
 export const BROKER_SESSION_COOKIE = "omni_broker_session";
 
@@ -50,7 +52,15 @@ export async function signOutBrokerEverywhere(brokerId: string) {
 }
 
 // access: what this person's role lets them see and change (design v103).
-export type CurrentBroker = { user: BrokerUser; broker: Broker; access: TeamAccess };
+// paused: the free trial ended without a payment (Claude Design
+// AccountPaused), so access drops to view only except plan and billing;
+// roleAccess keeps what the role itself allows.
+export type CurrentBroker = { user: BrokerUser; broker: Broker; access: TeamAccess; roleAccess: TeamAccess; paused: boolean };
+
+export function withPause(user: BrokerUser, broker: Broker, access: TeamAccess, now = new Date()): CurrentBroker {
+  const paused = isPaused(broker, now);
+  return { user, broker, roleAccess: access, paused, access: paused ? { ...access, areas: pausedAccess(access.areas) } : access };
+}
 
 export async function getCurrentBroker(): Promise<CurrentBroker | null> {
   const secret = (await cookies()).get(BROKER_SESSION_COOKIE)?.value;
@@ -68,9 +78,9 @@ export async function getCurrentBroker(): Promise<CurrentBroker | null> {
     await ensureTeam(broker.id);
     const again = await prisma.brokerUser.findUnique({ where: { id: user.id }, include: { role: true } });
     if (!again?.role) return null;
-    return { user, broker, access: accessOf(again, again.role) };
+    return withPause(user, broker, accessOf(again, again.role));
   }
-  return { user, broker, access: accessOf(user, role) };
+  return withPause(user, broker, accessOf(user, role));
 }
 
 // For broker pages: signed-out visitors go to the broker sign-in.

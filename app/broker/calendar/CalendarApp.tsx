@@ -46,6 +46,7 @@ import { CalendarToast, Corners, SyncPill, gridLook, monthLook, num, plus, type 
 import { EditPanel, PhoneEditSheet, type PanelForm } from "./EditPanel";
 import { BulkEdit } from "./BulkEdit";
 import { BookingChip, BookingDetails, DatesDialog, PlatformBadge, barStyle, barTitle } from "./bookings";
+import { LockedButton, PauseBanner, PausedNote } from "@/components/broker/Paused";
 
 // A selection: a block of unit type rows (grid) or one unit type (month and
 // phone views), from one night to another.
@@ -518,6 +519,7 @@ export function CalendarApp({
   if (!types.length || !mType) {
     return (
       <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-4 px-4 py-4 min-[900px]:px-9 min-[900px]:py-6">
+        <PauseBanner />
         <Heading t={t} />
         <div className="flex flex-col items-center gap-3 px-2 py-12 text-center min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-dashed min-[900px]:border-[#D1D5DB] min-[900px]:bg-white min-[900px]:px-6 min-[900px]:py-14">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3DE] text-[#3B6D11]">
@@ -613,11 +615,13 @@ export function CalendarApp({
 
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3 px-4 py-4 min-[900px]:gap-4 min-[900px]:px-9 min-[900px]:py-6">
+      <PauseBanner />
       {/* ------------------------------ Desktop ------------------------------ */}
       <div className="flex items-start justify-between gap-4 max-[899px]:hidden">
         <Heading t={t} />
         {notLivePill ?? <SyncPill sync={sync} t={t} onRetry={retry} />}
       </div>
+      <PausedNote text="calHint" />
 
       <div className="flex flex-wrap items-center gap-3 max-[899px]:hidden min-[1280px]:flex-nowrap">
         <div role="radiogroup" aria-label={t.view} className="inline-flex flex-none whitespace-nowrap rounded-[10px] bg-[#F3F4F6] p-[3px]">
@@ -695,6 +699,7 @@ export function CalendarApp({
             {t.bulkEdit}
           </button>
         )}
+        {readOnly && <LockedButton label={t.bulkEdit} />}
         <button type="button" onClick={goToday} className={secondary}>
           {t.today}
         </button>

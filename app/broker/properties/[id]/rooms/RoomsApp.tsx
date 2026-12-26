@@ -12,6 +12,7 @@ import { ROOMS_DICTS } from "@/lib/rooms-i18n";
 import { checkRoom, fill, formTexts, num, MAX_ROOM_TYPES, type RoomErrors, type RoomForm, type RoomRow } from "@/lib/rooms-rules";
 import type { RoomsData } from "@/lib/rooms-data";
 import { deleteHostelRoom, reloadRooms, saveHostelRoom } from "@/app/actions/rooms";
+import { PauseBanner } from "@/components/broker/Paused";
 
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const btn =
@@ -122,6 +123,7 @@ export function RoomsApp({ initial }: { initial: RoomsData }) {
 
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3.5 p-4 min-[900px]:gap-[18px] min-[900px]:px-9 min-[900px]:pt-6 min-[900px]:pb-9">
+      <PauseBanner />
       <div className="flex flex-col gap-2.5">
         <Link href={`/broker/properties/${data.property.id}`} className="inline-flex w-fit items-center gap-1 text-[14px] font-semibold text-[#111827] no-underline">
           <Chevron />

@@ -23,6 +23,8 @@ import { REVIEW_DICTS } from "@/lib/review-i18n";
 import { SECTION_AREA, roleName, type AccessMap } from "@/lib/team-rules";
 import { alertsBadge } from "@/lib/alert-data";
 import { ALERT_DICTS } from "@/lib/alert-i18n";
+import { pauseView } from "@/lib/pause-view";
+import { PauseProvider } from "./Paused";
 
 export type BrokerSection = "home" | "alerts" | "properties" | "calendar" | "channels" | "bookings" | "guests" | "reviews" | "settings";
 
@@ -44,6 +46,7 @@ export async function BrokerFrame({
   children: React.ReactNode;
 }) {
   const alerts = await alertsBadge(current).catch(() => 0);
+  const pause = await pauseView(current, lang).catch(() => null);
   return (
     <div
       lang={lang}
@@ -58,7 +61,9 @@ export async function BrokerFrame({
           <UserCard current={current} p={p} lang={lang} />
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PauseProvider view={pause}>{children}</PauseProvider>
+      </div>
     </div>
   );
 }

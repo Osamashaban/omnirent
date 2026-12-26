@@ -21,6 +21,12 @@ import { channexConfigured } from "./channex";
 import { pushAvailability, pushRestrictions, type AriSource } from "./channex-ari";
 import { CLAIM_STALE_SECONDS, HOLD_SECONDS, mergeAri, readyToSend } from "./ari-queue-rules";
 import type { AriValues } from "./calendar-rules";
+import { isPaused } from "./pause";
+
+async function accountPaused(brokerId: string, now: Date): Promise<boolean> {
+  const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { trialEndsAt: true, paidUntil: true } });
+  return !!broker && isPaused(broker, now);
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -51,6 +57,10 @@ export async function sendQueued(brokerId: string, opts: { now?: boolean; source
     select: { id: true, createdAt: true },
   });
   if (!free.length) return { sent: 0, failed: 0, waiting: 0 };
+  // Trial ended without a payment (Claude Design AccountPaused): nothing goes
+  // to the platforms. The saves stay queued and go out when Ops records the
+  // payment (resumeSync).
+  if (await accountPaused(brokerId, now)) return { sent: 0, failed: 0, waiting: free.length };
   if (!opts.now && !readyToSend(free.map((c) => c.createdAt), now)) return { sent: 0, failed: 0, waiting: free.length };
 
   // Take the rows, so a second sender running at the same time skips them.
@@ -139,13 +149,17 @@ export async function retryFailed(brokerId: string): Promise<number> {
 // them) go out now. Called from the alerts sweep.
 export async function sendOverdue(): Promise<void> {
   if (!channexConfigured()) return;
-  const cutoff = new Date(Date.now() - (HOLD_SECONDS + 30) * 1000);
-  const brokers = await prisma.calendarChange.findMany({
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - (HOLD_SECONDS + 30) * 1000);
+  const rows = await prisma.calendarChange.findMany({
     where: { status: "SENDING", createdAt: { lt: cutoff } },
     distinct: ["brokerId"],
-    select: { brokerId: true },
-    take: 20,
+    select: { brokerId: true, broker: { select: { trialEndsAt: true, paidUntil: true } } },
+    take: 100,
   });
+  // Paused accounts (trial ended, unpaid) keep their saves queued; leave
+  // them out so they don't take the places of accounts that can send.
+  const brokers = rows.filter((r) => !isPaused(r.broker, now)).slice(0, 20);
   for (const b of brokers) await sendQueued(b.brokerId, { now: true }).catch(() => undefined);
 }
 

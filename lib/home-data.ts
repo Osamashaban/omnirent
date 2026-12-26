@@ -579,8 +579,10 @@ export async function confirmHostelBookings(brokerId: string) {
 
 export async function bookCall(brokerId: string, user: { id: string; name: string }, c: { day: string; time: string; lang: HomeLang }) {
   await prisma.$transaction([
-    prisma.setupCall.updateMany({ where: { brokerId, status: "booked" }, data: { status: "replaced" } }),
+    prisma.setupCall.updateMany({ where: { brokerId, status: { in: ["booked", "missed"] } }, data: { status: "replaced" } }),
     prisma.setupCall.create({ data: { brokerId, day: new Date(c.day), time: c.time, lang: c.lang, bookedById: user.id, bookedByName: user.name.slice(0, 120) } }),
+    // For the timeline in Ops › Onboarding (Claude Design OpsOnbCalls).
+    prisma.onboardingNote.create({ data: { brokerId, kind: "call", data: { kind: "call", out: "booked", day: c.day, time: c.time }, byName: user.name.slice(0, 120) } }),
   ]);
 }
 

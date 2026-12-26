@@ -14,9 +14,10 @@ export function ResetForm({ lang, token, email }: { lang: Lang; token: string; e
   const b = BROKER_DICTS[lang];
   const router = useRouter();
   const [state, action, pending] = useActionState<BrokerPasswordState, FormData>(brokerResetPassword, {});
-  // The link ran out while the page was open: ask for a new one.
+  // The link ran out while the page was open: reload to show why and offer
+  // a new one.
   useEffect(() => {
-    if (state.expired) router.replace("/broker/forgot-password");
+    if (state.expired) router.refresh();
   }, [state.expired, router]);
 
   return (

@@ -55,6 +55,7 @@ import {
   Team,
   UserPlus,
 } from "@/components/broker/team-icons";
+import { PauseBanner } from "@/components/broker/Paused";
 
 type Tab = "team" | "roles" | "billing" | "profile";
 type Errors = Record<string, string>;
@@ -232,6 +233,7 @@ export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { l
 
   return (
     <main className="flex w-full min-w-0 max-w-[1100px] flex-1 flex-col gap-3.5 p-4 min-[900px]:gap-[18px] min-[900px]:px-9 min-[900px]:pb-9 min-[900px]:pt-6">
+      <PauseBanner />
       <div className="flex flex-col gap-1.5">
         <h1 className="m-0 text-[22px] font-bold min-[900px]:text-[28px]">{t.title}</h1>
         <p className="m-0 text-[15px] leading-[1.6] text-[#4B5563]">{t.intro}</p>
