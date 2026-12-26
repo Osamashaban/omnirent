@@ -148,7 +148,7 @@ test("who is on the page and in each tab", () => {
   const list = [setting, day10, endedLate].map((a) => ({ a, i: at(a) }));
   const c = counts(list, TODAY);
   assert.deepEqual([c.act, c.fresh, c.live, c.paid], [1, 3, 2, 0]);
-  assert.deepEqual(c.tabs, { action: 1, setup: 1, first10: 1, trial: 1, all: 3 });
+  assert.deepEqual(c.tabs, { action: 1, calls: 0, setup: 1, first10: 1, trial: 1, all: 3 });
 });
 
 test("search by account, owner or mobile, ignoring spaces", () => {
@@ -263,7 +263,8 @@ test("every Onboarding action checks the module before doing anything", () => {
   assert.match(src, /canAct\(user\.actKeys, "onboarding"\)/);
   assert.match(src, /canAct\(user\.actKeys, "payments"\)/);
   const bodies = src.split(/\nexport async function /).slice(1);
-  assert.equal(bodies.length, 5);
+  // 5 from v96 and v106, plus the 3 set-up call actions (Claude Design OpsOnbCalls).
+  assert.equal(bodies.length, 8);
   for (const b of bodies) {
     const name = b.slice(0, b.indexOf("("));
     const who = /^(recordPayment|voidOfflinePayment)$/.test(name) ? "payer" : "manager";

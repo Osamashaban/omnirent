@@ -20,6 +20,7 @@ import { BookingDetail } from "./BookingDetail";
 import { RequestPanel, hoursTo } from "./RequestPanel";
 import { DeclineDialog, NewBookingPanel, OfferDialog, type NewPreset } from "./BookingDialogs";
 import { attentionOf } from "./BookingStage";
+import { LockedButton, PauseBanner, PausedNote } from "@/components/broker/Paused";
 
 export type Dlg =
   | { k: "new"; guestId?: string; preset?: NewPreset }
@@ -128,6 +129,7 @@ export function BookingsApp({ lang, data: initial, readOnly = false }: { lang: L
 
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3 px-4 py-3 min-[900px]:gap-[18px] min-[900px]:px-9 min-[900px]:pb-9 min-[900px]:pt-6">
+      <PauseBanner />
       <div className="hidden flex-wrap items-end gap-4 min-[900px]:flex">
         <div className="flex min-w-[260px] flex-1 flex-col gap-1.5">
           <h1 className="m-0 text-[28px] font-bold">{t.bookings}</h1>
@@ -145,6 +147,7 @@ export function BookingsApp({ lang, data: initial, readOnly = false }: { lang: L
             {t.newBooking}
           </button>
         )}
+        {!emptyAccount && readOnly && <LockedButton label={t.newBooking} />}
       </div>
 
       {emptyAccount ? (
@@ -303,6 +306,7 @@ export function BookingsApp({ lang, data: initial, readOnly = false }: { lang: L
           {ctx.toast}
         </Toast>
       )}
+      <PausedNote text="guestNote" />
     </main>
   );
 }

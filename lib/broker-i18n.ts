@@ -70,6 +70,8 @@ const ar = {
         : `البريد أو كلمة المرور غير صحيحة. باقي ${left} محاولات.`,
   lockedOut: 'تم إيقاف تسجيل الدخول 15 دقيقة بعد 3 محاولات خاطئة. استخدم "نسيت كلمة المرور".',
   deactivated: "هذا الحساب موقوف. تواصل مع فريق Omnirent لإعادة تفعيله.",
+  suspended: "هذا الحساب موقوف من فريق Omnirent، والمزامنة مع منصاتك متوقفة. راسلنا على واتساب لحلّ الأمر.",
+  suspendedWhatsapp: "راسلنا على واتساب",
   notActivated: "لم تُعيّن كلمة المرور بعد. افتح بريد الدعوة، أو اطلب من فريق Omnirent إرساله مجدداً.",
 
   backToSignInArrow: "→ العودة لتسجيل الدخول",
@@ -221,6 +223,8 @@ const en: BrokerDict = {
     `Email or password is incorrect. ${left === 1 ? "1 attempt" : `${left} attempts`} left.`,
   lockedOut: 'Sign-in is locked for 15 minutes after 3 wrong attempts. Use "Forgot password".',
   deactivated: "This account is deactivated. Contact the Omnirent team to reactivate it.",
+  suspended: "This account is suspended by the Omnirent team, and sync with your platforms is paused. Message us on WhatsApp to sort it out.",
+  suspendedWhatsapp: "Message us on WhatsApp",
   notActivated: "You haven’t set your password yet. Open the invite email, or ask the Omnirent team to resend it.",
 
   backToSignInArrow: "← Back to sign in",

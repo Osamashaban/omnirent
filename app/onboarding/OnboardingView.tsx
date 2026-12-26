@@ -19,6 +19,9 @@ import {
   checkPayment,
   checkinLabel,
   counts,
+  callCounts,
+  callShort,
+  callState,
   dateText,
   defaultKind,
   extendedTrialEnd,
@@ -45,6 +48,7 @@ import {
 } from "@/lib/onboarding-rules";
 import type { AccountView } from "@/lib/onboarding-data";
 import { extendTrial, logCheckin, recordPayment, setTeamOwner, voidOfflinePayment, type OnboardingPage } from "@/app/actions/onboarding";
+import { CALL_TONE, CallCard, PhoneIcon } from "./CallCard";
 
 type Dict = (typeof ONBOARDING_DICTS)["en"];
 
@@ -128,16 +132,24 @@ export function OnboardingView({
 
   const list = useMemo(() => data.accounts.map((a) => ({ a, i: info(a, data.today, t) })), [data, t]);
   const c = useMemo(() => counts(list, data.today), [list, data.today]);
+  const cc = useMemo(() => callCounts(list, data.today), [list, data.today]);
+  const callKey = (x: { a: { call?: { status: string; day: string; time: string } | null } }) =>
+    `${x.a.call?.status === "missed" ? "0" : "1"}${x.a.call?.day ?? ""}${x.a.call?.time ?? ""}`;
   const shown = list
     .filter((x) => inTab(tab, x.a, x.i) && matches(x.a, q))
-    .sort((x, y) => Number(y.i.needs) - Number(x.i.needs) || (y.a.signed < x.a.signed ? -1 : y.a.signed > x.a.signed ? 1 : 0));
+    .sort((x, y) =>
+      tab === "calls"
+        ? callKey(x).localeCompare(callKey(y))
+        : Number(y.i.needs) - Number(x.i.needs) || (y.a.signed < x.a.signed ? -1 : y.a.signed > x.a.signed ? 1 : 0),
+    );
   const ownerName = (id: string | null) => data.owners.find((o) => o.id === id)?.name ?? null;
   const openOne = list.find((x) => x.a.id === open) ?? null;
   const dlgOne = dlg ? (list.find((x) => x.a.id === dlg.id) ?? null) : null;
 
-  const tabLabels: Record<Tab, string> = { action: t.tabAction, setup: t.tabSetup, first10: t.tabFirst10, trial: t.tabTrial, all: t.tabAll };
-  const emptyTitle = list.length === 0 ? t.emptyTitleNone : t.emptyTitle;
-  const emptyText = list.length === 0 ? t.emptyNone : q ? t.emptySearch : t.emptyTab;
+  const tabLabels: Record<Tab, string> = { action: t.tabAction, calls: t.tabCalls, setup: t.tabSetup, first10: t.tabFirst10, trial: t.tabTrial, all: t.tabAll };
+  const callsEmpty = tab === "calls" && !q;
+  const emptyTitle = callsEmpty ? t.emptyCallsTitle : list.length === 0 ? t.emptyTitleNone : t.emptyTitle;
+  const emptyText = callsEmpty ? t.emptyCallsText : list.length === 0 ? t.emptyNone : q ? t.emptySearch : t.emptyTab;
 
   const rowActs = (i: Info) => (i.acts.length ? i.acts.join(" · ") : t.nothingNow);
 
@@ -154,6 +166,8 @@ export function OnboardingView({
       <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
         {(
           [
+            [t.kCallsToday, cc.today, false],
+            [t.kCallsMissed, cc.missed, cc.missed > 0],
             [t.kAct, c.act, true],
             [t.kNew, c.fresh, false],
             [t.kLive, c.live, false],
@@ -191,7 +205,9 @@ export function OnboardingView({
         </label>
       </div>
 
-      {shown.length ? (
+      {shown.length && tab === "calls" ? (
+        <CallsList t={t} lang={lang} today={data.today} rows={shown.map((x) => x.a)} ownerName={ownerName} onOpen={setOpen} />
+      ) : shown.length ? (
         <>
           <div className={`${card} overflow-x-auto max-[899px]:hidden`}>
             <table className="w-full min-w-[1000px] border-collapse text-[14px]">
@@ -314,6 +330,9 @@ export function OnboardingView({
           owners={data.owners}
           canAct={canAct}
           canPay={canPay}
+          today={data.today}
+          onData={setData}
+          onToast={setToast}
           onVoid={(pid) => setDlg({ k: "void", id: openOne.a.id, pid })}
           onClose={() => setOpen(null)}
           onLog={() => setDlg({ k: "log", id: openOne.a.id })}
@@ -435,6 +454,9 @@ function AccountDrawer({
   owners,
   canAct,
   canPay,
+  today,
+  onData,
+  onToast,
   onVoid,
   onClose,
   onLog,
@@ -449,6 +471,9 @@ function AccountDrawer({
   owners: { id: string; name: string }[];
   canAct: boolean;
   canPay: boolean;
+  today: string;
+  onData: (d: OnboardingPage) => void;
+  onToast: (m: string) => void;
   onVoid: (paymentId: string) => void;
   onClose: () => void;
   onLog: () => void;
@@ -480,6 +505,19 @@ function AccountDrawer({
           </button>
         </div>
         <div className="flex flex-col gap-[18px] px-5 py-[18px]">
+          <CallCard
+            key={a.id}
+            t={t}
+            lang={lang}
+            brokerId={a.id}
+            call={a.call ?? null}
+            mobile={a.mobile}
+            today={today}
+            canAct={canAct}
+            onData={onData}
+            onToast={onToast}
+            onFail={() => onToast(t.failed)}
+          />
           <div role="note" className="rounded-[10px] bg-[#FFFBEB] px-3.5 py-3 text-[14px] leading-normal text-[#92400E]">
             <strong>{t.needed}</strong> {i.acts.length ? i.acts.join(" · ") : t.nothingNow}
           </div>
@@ -953,5 +991,79 @@ function ExtendDialog({
       </div>
       <Footer go={go} label={t.extend} cancel={t.cancel} busy={busy} onClose={onClose} />
     </Modal>
+  );
+}
+
+// The Set-up calls tab (Claude Design OpsOnbCalls): account and owner, set-up
+// step, the call and the team owner. A table on desktop, cards on phones;
+// a row opens the account drawer.
+function CallsList({
+  t,
+  lang,
+  today,
+  rows,
+  ownerName,
+  onOpen,
+}: {
+  t: Dict;
+  lang: OnboardingLang;
+  today: string;
+  rows: AccountView[];
+  ownerName: (id: string | null) => string | null;
+  onOpen: (id: string) => void;
+}) {
+  const callPill = (a: AccountView) =>
+    a.call ? (
+      <span className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold ${CALL_TONE[callState(a.call, today)]}`}>
+        <PhoneIcon size={13} />
+        {callShort(a.call, today, lang)}
+      </span>
+    ) : (
+      <span className="text-[#9CA3AF]">{t.none}</span>
+    );
+  const cell = "box-border flex min-h-[60px] flex-col items-start justify-center border-b border-[#F3F4F6] px-3.5 py-3 text-[14px]";
+  return (
+    <>
+      <div className={`${card} overflow-hidden max-[899px]:hidden`}>
+        <div className="grid grid-cols-[2fr_1.3fr_1.6fr_1fr]">
+          {[t.colAccount, t.colStep, t.colCall, t.colTeam].map((h) => (
+            <div key={h} className="border-b border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-2.5 text-[13px] font-semibold text-[#6B7280]">
+              {h}
+            </div>
+          ))}
+        </div>
+        {rows.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => onOpen(a.id)}
+            className="grid w-full cursor-pointer grid-cols-[2fr_1.3fr_1.6fr_1fr] border-0 bg-white p-0 text-start text-[#111827] hover:bg-[#F9FAFB]"
+          >
+            <div className={cell}>
+              <strong>{a.name}</strong>
+              <div className="text-[13px] text-[#6B7280]">{a.owner}</div>
+            </div>
+            <div className={cell}>{a.live ? t.steps[t.steps.length - 1] : t.steps[a.step]}</div>
+            <div className={cell}>{callPill(a)}</div>
+            <div className={cell}>{ownerName(a.ownerId) ?? <span className="text-[#B91C1C]">{t.unassigned}</span>}</div>
+          </button>
+        ))}
+      </div>
+      <ul className="m-0 flex flex-col gap-2.5 p-0 min-[900px]:hidden">
+        {rows.map((a) => (
+          <li key={a.id} className="list-none">
+            <button type="button" onClick={() => onOpen(a.id)} className={`${card} flex w-full cursor-pointer flex-col items-start gap-1.5 p-3.5 text-start text-[#111827]`}>
+              <strong className="text-[16px]">{a.name}</strong>
+              <span className="text-[13px] text-[#6B7280]">{a.owner}</span>
+              <span className="text-[13px]">{a.live ? t.steps[t.steps.length - 1] : t.steps[a.step]}</span>
+              {callPill(a)}
+              <span className="text-[13px] text-[#6B7280]">
+                {t.colTeam}: {ownerName(a.ownerId) ?? t.unassigned}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

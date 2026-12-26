@@ -14,8 +14,18 @@ import { getLang } from "@/lib/lang";
 import { calendarToday } from "@/lib/calendar-data";
 import { ONBOARDING_DICTS } from "@/lib/onboarding-i18n";
 import { EXTENSIONS, checkCheckin, checkPayment, expectedFor, type CheckinErrors, type PaymentErrors } from "@/lib/onboarding-rules";
-import { onboardingPlans, loadOnboarding, saveCheckin, saveExtension, saveOwner, savePayment, voidPayment } from "@/lib/onboarding-data";
+import { onboardingPlans, loadOnboarding, saveCheckin, saveExtension, saveOwner, savePayment, voidPayment, currentCall, markCallDone, markCallMissed, moveCall } from "@/lib/onboarding-data";
+import { MISSED_WHY, checkReschedule, fill as fillText, shortDay } from "@/lib/onboarding-rules";
+import { OPS_TIME_ZONE } from "@/lib/dates";
 import { getSiteSettings } from "@/lib/site-settings";
+import { after } from "next/server";
+import { resumeSync } from "@/lib/pause-sync";
+
+// The account was paused after its trial: once the answer is back in Ops,
+// send what waited and every published property's prices and dates.
+function resumeAfterReply(brokerId: string) {
+  after(() => resumeSync(brokerId));
+}
 
 export type OnboardingPage = Awaited<ReturnType<typeof loadOnboarding>>;
 type Fail = { ok: false; error: "signedOut" | "failed" };
@@ -88,6 +98,7 @@ export async function recordPayment(input: {
   if (Object.keys(errors).length) return { ok: false, errors };
   const saved = await savePayment(input.brokerId, { id: me.id, name: me.name }, { ...f, sendReceipt: input.sendReceipt === true });
   if (!saved) return failed;
+  if (saved.wasPaused) resumeAfterReply(input.brokerId);
   return { ok: true, data: await fresh(), wasPaused: saved.wasPaused, receipt: saved.receipt };
 }
 
@@ -109,6 +120,7 @@ export async function extendTrial(input: { brokerId: unknown; days: unknown }): 
   if (!(EXTENSIONS as readonly number[]).includes(days)) return failed;
   const saved = await saveExtension(input.brokerId, { id: me.id, name: me.name }, days);
   if (!saved) return failed;
+  if (saved.wasPaused) resumeAfterReply(input.brokerId);
   return { ok: true, data: await fresh(), wasPaused: saved.wasPaused };
 }
 
@@ -120,4 +132,58 @@ export async function setTeamOwner(input: { brokerId: unknown; ownerId: unknown 
   if (ownerId === undefined) return failed;
   if (!(await saveOwner(input.brokerId, ownerId))) return failed;
   return { ok: true, data: await fresh() };
+}
+
+// ---------------------------------------------------------------------------
+// Set-up calls (Claude Design OpsOnbCalls)
+
+export async function callDone(input: { brokerId: unknown; note: unknown }): Promise<{ ok: true; data: OnboardingPage } | Fail> {
+  const me = await manager();
+  if (!me) return signedOut;
+  if (!isRowId(input?.brokerId)) return failed;
+  if (!(await markCallDone(input.brokerId, { id: me.id, name: me.name }, text(input.note, 1000)))) return failed;
+  return { ok: true, data: await fresh() };
+}
+
+export async function callMissed(input: { brokerId: unknown; why: unknown }): Promise<{ ok: true; data: OnboardingPage } | { ok: false; error: "why" } | Fail> {
+  const me = await manager();
+  if (!me) return signedOut;
+  if (!isRowId(input?.brokerId)) return failed;
+  const why = text(input.why, 10);
+  if (!(MISSED_WHY as readonly string[]).includes(why)) return { ok: false, error: "why" };
+  if (!(await markCallMissed(input.brokerId, { id: me.id, name: me.name }, why))) return failed;
+  return { ok: true, data: await fresh() };
+}
+
+function cairoTime(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: OPS_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+}
+
+// Moves the call. With tell, answers a WhatsApp link to the owner with the
+// new time written out, for Ops to send (no automatic message yet).
+export async function callMove(input: {
+  brokerId: unknown;
+  day: unknown;
+  time: unknown;
+  tell: unknown;
+}): Promise<{ ok: true; data: OnboardingPage; when: string; wa: string } | { ok: false; error: "same" | "past" } | Fail> {
+  const me = await manager();
+  if (!me) return signedOut;
+  if (!isRowId(input?.brokerId)) return failed;
+  const current = await currentCall(input.brokerId);
+  if (!current || current.status === "done") return failed;
+  const today = calendarToday();
+  const c = checkReschedule({ day: input.day, time: input.time }, current, today, cairoTime());
+  if (!c.ok) return c.error === "invalid" ? failed : { ok: false, error: c.error };
+  const owner = await moveCall(input.brokerId, { id: me.id, name: me.name }, c.day, c.time);
+  if (!owner) return failed;
+  const lang = await getLang();
+  const when = `${shortDay(c.day, lang)} ${c.time}`;
+  let wa = "";
+  const digits = owner.mobile.replace(/\D/g, "");
+  if (input.tell === true && digits.length >= 8) {
+    const t = ONBOARDING_DICTS[current.lang];
+    wa = `https://wa.me/${digits}?text=${encodeURIComponent(fillText(t.waMoved, { n: owner.name, w: `${shortDay(c.day, current.lang)} ${c.time}` }))}`;
+  }
+  return { ok: true, data: await fresh(), when, wa };
 }
