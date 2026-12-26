@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { TRIAL_PLANS_DICTS } from "@/lib/trial-plans-i18n";
 import { loadTrialPlans } from "@/lib/site-settings";
@@ -34,7 +34,7 @@ export default async function TrialPlansPage() {
   }
   return (
     <AppShell {...shell}>
-      <TrialPlansView lang={lang} initial={data} loadError={!data} meName={me.name} />
+      <TrialPlansView lang={lang} initial={data} loadError={!data} meName={me.name} canAct={canAct(me.actKeys, "trial_plans")} />
     </AppShell>
   );
 }

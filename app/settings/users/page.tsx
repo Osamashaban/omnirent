@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { formatLastLogin } from "@/lib/dates";
 import { moduleName } from "@/lib/i18n";
@@ -46,6 +46,7 @@ export default async function UsersPage({ searchParams }: Props) {
 
   // Design v106: what this person may grant and change.
   const iAmSuper = me.roleId === SUPER_ADMIN_ROLE_ID;
+  const mayAct = canAct(me.actKeys, "users_roles");
   const levelsOf = (r: (typeof roles)[number]) =>
     Object.fromEntries(r.modules.map((g) => [g.module.key, g.level === "view" ? "view" : "act"])) as Record<string, AccessLevel>;
   const grantable = new Set(
@@ -74,9 +75,9 @@ export default async function UsersPage({ searchParams }: Props) {
     isMe: u.id === me.id,
     isLastSuperAdmin: u.roleId === SUPER_ADMIN_ROLE_ID && u.status === "ACTIVE" && activeSuperAdmins <= 1,
     approval: u.approvalNeeded && u.status === "INVITED",
-    canApprove: canApproveInvite({ id: me.id, isSuperAdmin: iAmSuper }, u),
+    canApprove: mayAct && canApproveInvite({ id: me.id, isSuperAdmin: iAmSuper }, u),
     canCancel: canCancelInvite({ status: u.status, hasPassword: !!u.passwordHash }),
-    canManage: grantable.has(u.roleId),
+    canManage: mayAct && grantable.has(u.roleId),
   }));
   const roleOptions = roles.map((r) => ({
     id: r.id,
@@ -98,6 +99,7 @@ export default async function UsersPage({ searchParams }: Props) {
         roles={roleOptions}
         filters={{ q: params.q ?? "", role: roleFilter, status: statusFilter }}
         iAmSuper={iAmSuper}
+        canAct={mayAct}
         log={log.map((l) => ({ d: formatDateTime(l.at, lang), w: l.by, t: l.text }))}
       />
     </AppShell>

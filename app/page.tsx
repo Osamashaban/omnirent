@@ -12,7 +12,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { COMING_SOON, siteFor } from "@/lib/site";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { opsLandingPath } from "@/lib/ops-landing";
 import { getDict } from "@/lib/lang";
 import { AppShell } from "@/components/ops/AppShell";
 import { ComingSoon } from "@/components/ComingSoon";
@@ -37,17 +37,14 @@ export default async function Home({ searchParams }: Props) {
   return <ComingSoon />;
 }
 
-// The Ops dashboard has no home screen yet, so signing in lands on the first
-// module the role can use. Other roles see a short notice: either they have no
-// modules at all, or only modules whose screens haven't been built yet.
+// Signing in lands on the first module the role can use (lib/ops-landing.ts).
+// Other roles see a short notice: either they have no modules at all, or only
+// modules whose screens haven't been built yet.
 async function OpsHome() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (canAccess(user.moduleKeys, "brokers")) redirect("/brokers");
-  if (canAccess(user.moduleKeys, "users_roles")) redirect("/settings/users");
-  if (canAccess(user.moduleKeys, "property_types")) redirect("/settings/property-types");
-  if (canAccess(user.moduleKeys, "countries_cities")) redirect("/settings/countries");
-  if (canAccess(user.moduleKeys, "trial_plans")) redirect("/settings/trial-plans");
+  const first = opsLandingPath(user.moduleKeys);
+  if (first) redirect(first);
   const { lang, t } = await getDict();
   const [title, body] =
     user.moduleKeys.length === 0 ? [t.noModulesTitle, t.noModulesBody] : [t.comingSoonTitle, t.comingSoonBody];

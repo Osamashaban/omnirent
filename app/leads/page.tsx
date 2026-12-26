@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { LEADS_DICTS } from "@/lib/leads-i18n";
 import { loadLeads } from "@/lib/leads-data";
@@ -27,7 +27,7 @@ export default async function LeadsPage() {
   const data = await loadLeads();
   return (
     <AppShell {...shell}>
-      <LeadsView lang={lang} me={me.id} initial={data} />
+      <LeadsView lang={lang} me={me.id} initial={data} canAct={canAct(me.actKeys, "leads")} />
     </AppShell>
   );
 }

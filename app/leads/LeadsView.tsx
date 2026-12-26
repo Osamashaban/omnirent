@@ -93,7 +93,9 @@ const TrashIcon = () => (
   </Svg>
 );
 
-export function LeadsView({ lang, me, initial }: { lang: LeadsLang; me: string; initial: LeadsPage }) {
+// canAct false (design v106 "View"): leads and notes show; status, owner,
+// new notes and delete are hidden or off.
+export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLang; me: string; initial: LeadsPage; canAct?: boolean }) {
   const t = LEADS_DICTS[lang];
   const [data, setData] = useState(initial);
   useEffect(() => setData(initial), [initial]);
@@ -242,6 +244,7 @@ export function LeadsView({ lang, me, initial }: { lang: LeadsLang; me: string; 
             if (apply(await removeLead({ id: openOne.id }), t.deleted)) setOpen(null);
           }}
           me={me}
+          canAct={canAct}
         />
       ) : null}
 
@@ -273,7 +276,9 @@ function LeadDrawer({
   onOwner,
   onNote,
   onDelete,
+  canAct,
 }: {
+  canAct: boolean;
   t: LeadsDict;
   lang: LeadsLang;
   l: LeadView;
@@ -355,7 +360,7 @@ function LeadDrawer({
             </div>
           ) : null}
 
-          {l.status !== "converted" ? (
+          {canAct && l.status !== "converted" ? (
             <div className="flex flex-col gap-2">
               <span className="text-[14px] font-semibold">{t.status}</span>
               <div className="flex flex-wrap gap-2">
@@ -371,7 +376,7 @@ function LeadDrawer({
 
           <label className="flex flex-col gap-2">
             <span className="text-[14px] font-semibold">{t.owner}</span>
-            <select value={l.ownerId ?? ""} disabled={busy} onChange={(e) => run(() => onOwner(e.target.value || null))} className={input}>
+            <select value={l.ownerId ?? ""} disabled={busy || !canAct} onChange={(e) => run(() => onOwner(e.target.value || null))} className={input}>
               <option value="">{t.unassigned}</option>
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -381,6 +386,7 @@ function LeadDrawer({
             </select>
           </label>
 
+          {canAct && (
           <div className="flex flex-col gap-2">
             <label htmlFor="lead-note" className="text-[14px] font-semibold">
               {t.addNote}
@@ -418,6 +424,7 @@ function LeadDrawer({
               {t.saveNote}
             </button>
           </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <span className="text-[14px] font-semibold">{t.notes}</span>
@@ -437,12 +444,14 @@ function LeadDrawer({
             )}
           </div>
         </div>
+        {canAct && (
         <div className="border-t border-[#E5E7EB] px-5 py-4">
           <button type="button" onClick={() => setAsk(true)} className={`${btn} h-10 border border-[#FCA5A5] bg-white px-3 text-[14px] text-[#B91C1C]`}>
             <TrashIcon />
             {t.deleteLead}
           </button>
         </div>
+        )}
       </section>
 
       {ask ? (

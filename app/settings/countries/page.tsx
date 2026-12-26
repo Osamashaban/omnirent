@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { AppShell } from "@/components/ops/AppShell";
 import { NoAccess } from "@/components/ops/PageStates";
@@ -46,7 +46,7 @@ export default async function CountriesPage({ searchParams }: Props) {
 
   return (
     <AppShell {...shell}>
-      <CountriesView lang={lang} countries={rows} initialIso={(params.country ?? "").toUpperCase()} />
+      <CountriesView lang={lang} countries={rows} initialIso={(params.country ?? "").toUpperCase()} canAct={canAct(me.actKeys, "countries_cities")} />
     </AppShell>
   );
 }

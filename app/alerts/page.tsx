@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { ALERT_DICTS } from "@/lib/alert-i18n";
 import { loadOpsAlerts } from "@/lib/alert-data";
@@ -35,7 +35,7 @@ export default async function OpsAlertsPage() {
   const data = await loadOpsAlerts(me, lang);
   return (
     <AppShell {...shell}>
-      <OpsAlertsView lang={lang} initial={data} />
+      <OpsAlertsView lang={lang} initial={data} canAct={canAct(me.actKeys, "alerts")} />
     </AppShell>
   );
 }

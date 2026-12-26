@@ -78,7 +78,20 @@ const secondary = `${btn} border border-[#D1D5DB] bg-white text-[#111827] hover:
 const square =
   "flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D1D5DB] bg-white text-[#111827] disabled:cursor-not-allowed disabled:opacity-40";
 
-export function CalendarApp({ lang, data, focus = null, channels = null }: { lang: Lang; data: CalendarData; focus?: string | null; channels?: CalendarChannels | null }) {
+export function CalendarApp({
+  lang,
+  data,
+  focus = null,
+  channels = null,
+  readOnly = false,
+}: {
+  lang: Lang;
+  data: CalendarData;
+  focus?: string | null;
+  channels?: CalendarChannels | null;
+  // View-only roles: no bulk edit and no day edit panel.
+  readOnly?: boolean;
+}) {
   // Design v106: "Save" before go-live, "Save and send to channels" after,
   // and the message names only the channels that receive the update.
   const live = Boolean(channels?.live && channels.sent.length + channels.failed.length > 0);
@@ -676,10 +689,12 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
           ))}
         </select>
         <span className="flex-1" />
-        <button type="button" onClick={() => setBulk(true)} className={primary}>
-          <Sliders />
-          {t.bulkEdit}
-        </button>
+        {!readOnly && (
+          <button type="button" onClick={() => setBulk(true)} className={primary}>
+            <Sliders />
+            {t.bulkEdit}
+          </button>
+        )}
         <button type="button" onClick={goToday} className={secondary}>
           {t.today}
         </button>
@@ -1011,7 +1026,7 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
         sync={sync}
         notLivePill={notLivePill}
         onRetry={retry}
-        onBulk={() => setBulk(true)}
+        onBulk={readOnly ? undefined : () => setBulk(true)}
         selection={sel?.month && si ? si : null}
         onSelect={(d0, d1) => setSel({ month: true, r0: 0, r1: 0, d0, d1 })}
         onDone={(d0, d1) => {
@@ -1021,7 +1036,7 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
         }}
       />
 
-      {panel && si && (
+      {panel && si && !readOnly && (
         <>
           <EditPanel
             t={t}
@@ -1060,7 +1075,7 @@ export function CalendarApp({ lang, data, focus = null, channels = null }: { lan
         </>
       )}
 
-      {bulk && (
+      {bulk && !readOnly && (
         <BulkEdit
           t={t}
           lang={lang}
@@ -1275,7 +1290,7 @@ function PhoneCalendar({
   sync: SyncState;
   notLivePill: React.ReactNode;
   onRetry: () => void;
-  onBulk: () => void;
+  onBulk?: () => void;
   selection: SelInfo | null;
   onSelect: (d0: string, d1: string) => void;
   onDone: (d0: string, d1: string) => void;
@@ -1328,10 +1343,12 @@ function PhoneCalendar({
             </button>
           ))}
         </div>
-        <button type="button" onClick={onBulk} className={`${secondary} h-10`}>
-          <Sliders size={16} />
-          {t.bulkEdit}
-        </button>
+        {onBulk && (
+          <button type="button" onClick={onBulk} className={`${secondary} h-10`}>
+            <Sliders size={16} />
+            {t.bulkEdit}
+          </button>
+        )}
       </div>
 
       {view === "days" ? (

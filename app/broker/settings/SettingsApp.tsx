@@ -13,7 +13,7 @@ import type { MemberView, RoleView, SettingsData } from "@/lib/team-data";
 import type { AlertPrefs } from "@/lib/alert-rules";
 import { AlertPrefsCard } from "@/components/alerts/PrefsCard";
 import { TEAM_DICTS, fill, type TeamDict } from "@/lib/team-i18n";
-import { AREAS, LEVELS, allAccess, type AccessMap } from "@/lib/team-rules";
+import { AREAS, LEVELS, allAccess, closeConfirmed, type AccessMap } from "@/lib/team-rules";
 import {
   askBillingCall,
   cancelTeamInvite,
@@ -667,7 +667,7 @@ export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { l
             <>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !closeConfirmed(dlg.conf ?? "")}
                 className={B.danger}
                 onClick={() =>
                   run(

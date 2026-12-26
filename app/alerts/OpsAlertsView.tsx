@@ -26,7 +26,9 @@ const WA_STYLE: Record<string, string> = {
 const BAR: Record<string, string> = { urgent: "border-s-[#DC2626]", important: "border-s-[#F59E0B]", ops: "border-s-[#7C3AED]" };
 const pill = "whitespace-nowrap rounded-full px-2 py-[3px] text-[12px] font-bold";
 
-export function OpsAlertsView({ lang, initial }: { lang: AlertLang; initial: OpsData }) {
+// canAct false (design v106 "View"): the list shows, but take, note, handled
+// and receive-again are hidden.
+export function OpsAlertsView({ lang, initial, canAct = true }: { lang: AlertLang; initial: OpsData; canAct?: boolean }) {
   const t = ALERT_DICTS[lang];
   const router = useRouter();
   const [data, setData] = useState(initial);
@@ -167,6 +169,7 @@ export function OpsAlertsView({ lang, initial }: { lang: AlertLang; initial: Ops
                 )}
                 <div className="flex flex-wrap gap-1.5">
                   {o.kind === "missed" ? (
+                    canAct && (
                     <button
                       type="button"
                       disabled={busy === o.id}
@@ -184,6 +187,7 @@ export function OpsAlertsView({ lang, initial }: { lang: AlertLang; initial: Ops
                         t.kinds.missed.fix
                       )}
                     </button>
+                    )
                   ) : (
                     o.waHref && (
                       <>
@@ -198,19 +202,23 @@ export function OpsAlertsView({ lang, initial }: { lang: AlertLang; initial: Ops
                       </>
                     )
                   )}
-                  <button type="button" disabled={busy === o.id} aria-pressed={o.mine} aria-label={fill(t.aAssign, { a: o.account })} onClick={() => run(o.id, () => opsTakeAlert(o.id))} className={B.sSecondary}>
-                    <IcoUser />
-                    {o.mine ? t.notMe : t.imOnIt}
-                  </button>
-                  <button type="button" aria-label={fill(t.aNote, { a: o.account })} onClick={() => setDlg({ k: "note", o, text: "", err: "" })} className={B.sSecondary}>
-                    <IcoNote />
-                    {t.note}
-                  </button>
-                  {o.level !== "ops" && (
-                    <button type="button" aria-label={fill(t.aHandled, { a: o.account })} onClick={() => setDlg({ k: "handled", o, text: "", err: "" })} className={B.sSecondary}>
-                      <IcoCheck />
-                      {t.markHandled}
-                    </button>
+                  {canAct && (
+                    <>
+                      <button type="button" disabled={busy === o.id} aria-pressed={o.mine} aria-label={fill(t.aAssign, { a: o.account })} onClick={() => run(o.id, () => opsTakeAlert(o.id))} className={B.sSecondary}>
+                        <IcoUser />
+                        {o.mine ? t.notMe : t.imOnIt}
+                      </button>
+                      <button type="button" aria-label={fill(t.aNote, { a: o.account })} onClick={() => setDlg({ k: "note", o, text: "", err: "" })} className={B.sSecondary}>
+                        <IcoNote />
+                        {t.note}
+                      </button>
+                      {o.level !== "ops" && (
+                        <button type="button" aria-label={fill(t.aHandled, { a: o.account })} onClick={() => setDlg({ k: "handled", o, text: "", err: "" })} className={B.sSecondary}>
+                          <IcoCheck />
+                          {t.markHandled}
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </li>

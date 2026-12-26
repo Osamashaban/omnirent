@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { formatLastLogin } from "@/lib/dates";
 import { BROKER_DICTS, ago } from "@/lib/broker-i18n";
@@ -116,7 +116,7 @@ export default async function BrokersPage({ searchParams }: Props) {
 
   return (
     <AppShell {...shell}>
-      <BrokersView lang={lang} rows={rows} counts={counts} cities={cities} filters={{ q, status }} />
+      <BrokersView lang={lang} rows={rows} counts={counts} cities={cities} filters={{ q, status }} canAct={canAct(me.actKeys, "brokers")} />
     </AppShell>
   );
 }

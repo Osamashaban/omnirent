@@ -48,6 +48,8 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   if (!property || !propertyVisible(current.access, property.id)) notFound();
   const p = PROPERTY_DICTS[lang];
   if (current.access.areas.props === "none") return <NoAccessPage current={current} lang={lang} title={p.properties} section="properties" />;
+  // View-only roles see the property but no edit, retry or duplicate buttons.
+  const canEdit = current.access.areas.props === "edit";
   const tab: Tab = TABS.find((t) => t === query.tab) ?? "overview";
   const status = listStatus(property);
   const name = (x: { nameAr: string; nameEn: string } | null) => (x ? (lang === "ar" ? x.nameAr : x.nameEn) : "");
@@ -117,7 +119,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
             </div>
             <div className="flex items-start gap-2.5 max-[899px]:hidden">
               {tab === "channels" && <ManageAllLink label={CHANNEL_DICTS[lang].manageAll} />}
-              <HeaderActions lang={lang} target={{ id: property.id, nickname: property.nickname, units: total }} archived={status === "archived"} />
+              <HeaderActions lang={lang} target={{ id: property.id, nickname: property.nickname, units: total }} archived={status === "archived"} canEdit={canEdit} />
             </div>
           </div>
         </div>
@@ -150,11 +152,11 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                 <span className="text-[13px] leading-[1.6] text-[#374151] min-[900px]:hidden">{failureText(p, syncError, true)}</span>
               </div>
               <div className="flex flex-col items-end gap-1 max-[899px]:hidden">
-                <RetryPublish lang={lang} propertyId={property.id} counts={counts} />
+                {canEdit && <RetryPublish lang={lang} propertyId={property.id} counts={counts} />}
               </div>
             </div>
             <div className="flex flex-col gap-1 min-[900px]:hidden">
-              <RetryPublish lang={lang} propertyId={property.id} counts={counts} full />
+              {canEdit && <RetryPublish lang={lang} propertyId={property.id} counts={counts} full />}
             </div>
           </>
         )}
@@ -230,7 +232,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                       <td className={td}>{p.roomsLine(u.bedrooms, u.beds, u.bathrooms)}</td>
                       <td className={td}>{unitChip(u.id)}</td>
                       <td className={`${td} text-end`}>
-                        {status !== "archived" && (
+                        {canEdit && status !== "archived" && (
                           <Link
                             href={isHostelKind(u.kind) ? `/broker/properties/${property.id}/rooms` : `/broker/properties/${property.id}/edit?step=3`}
                             aria-label={p.editUnit(u.name)}
@@ -281,7 +283,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                         <td className={td}>{policyName(r.cancellationPolicy)}</td>
                         <td className={td}>{unitChip(r.unit.id)}</td>
                         <td className={`${td} text-end`}>
-                          {status !== "archived" && (
+                          {canEdit && status !== "archived" && (
                             <Link href={`/broker/properties/${property.id}/edit?step=4`} aria-label={p.editRate(r.name)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4B5563] hover:bg-[#F3F4F6]">
                               <Pencil />
                             </Link>
@@ -310,7 +312,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
                           <td className={td}>{policyName(child.cancellationPolicy)}</td>
                           <td className={td}>{unitChip(r.unit.id)}</td>
                           <td className={`${td} text-end`}>
-                            {status !== "archived" && (
+                            {canEdit && status !== "archived" && (
                               <Link href={`/broker/properties/${property.id}/edit?step=4`} aria-label={p.editRate(child.name)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4B5563] hover:bg-[#F3F4F6]">
                                 <Pencil />
                               </Link>
@@ -328,10 +330,10 @@ export default async function PropertyPage({ params, searchParams }: Props) {
           </>
         )}
 
-        {tab === "channels" && channels && <PropertyChannels lang={lang} data={channels} propertyId={property.id} />}
+        {tab === "channels" && channels && <PropertyChannels lang={lang} data={channels} propertyId={property.id} readOnly={current.access.areas.chan !== "edit"} />}
 
         <div className="min-[900px]:hidden">
-          <HeaderActions lang={lang} target={{ id: property.id, nickname: property.nickname, units: total }} archived={status === "archived"} />
+          <HeaderActions lang={lang} target={{ id: property.id, nickname: property.nickname, units: total }} archived={status === "archived"} canEdit={canEdit} />
         </div>
         {status === "syncing" && <SyncWatcher propertyId={property.id} />}
         {query.done === "published" && status === "synced" && <FlashToast closeLabel={p.close}>{p.published}</FlashToast>}

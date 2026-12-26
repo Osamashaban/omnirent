@@ -28,7 +28,9 @@ type RoleRow = {
 type ModuleOption = { id: string; name: string; description: string };
 type Panel = { kind: "create" } | { kind: "edit"; role: RoleRow } | { kind: "delete"; role: RoleRow } | null;
 
-export function RolesView({ lang, roles, modules }: { lang: Lang; roles: RoleRow[]; modules: ModuleOption[] }) {
+// canAct false (design v106 "View"): roles and their modules show, but
+// Create, Edit and Delete are hidden.
+export function RolesView({ lang, roles, modules, canAct = true }: { lang: Lang; roles: RoleRow[]; modules: ModuleOption[]; canAct?: boolean }) {
   const t = DICTS[lang];
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -40,10 +42,12 @@ export function RolesView({ lang, roles, modules }: { lang: Lang; roles: RoleRow
     <>
       <div className="flex flex-wrap items-center gap-3">
         <p className="m-0 hidden flex-1 text-[14px] text-[#4B5563] min-[900px]:block">{t.rolesIntro}</p>
-        <button type="button" onClick={() => setPanel({ kind: "create" })} className={`${smallPrimaryButtonClass} max-[899px]:w-full`}>
-          <Plus />
-          {t.createRole}
-        </button>
+        {canAct && (
+          <button type="button" onClick={() => setPanel({ kind: "create" })} className={`${smallPrimaryButtonClass} max-[899px]:w-full`}>
+            <Plus />
+            {t.createRole}
+          </button>
+        )}
       </div>
 
       <div className="hidden overflow-x-auto rounded-xl border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] min-[900px]:block">
@@ -71,7 +75,7 @@ export function RolesView({ lang, roles, modules }: { lang: Lang; roles: RoleRow
                 </td>
                 <td className="border-b border-[#F3F4F6] px-4 py-3 text-[14px] text-[#4B5563]">{role.userCount}</td>
                 <td className="w-40 border-b border-[#F3F4F6] px-4 py-3 text-[14px]">
-                  <RoleActions t={t} role={role} onPanel={setPanel} />
+                  <RoleActions t={t} role={role} onPanel={setPanel} canAct={canAct} />
                 </td>
               </tr>
             ))}
@@ -93,7 +97,7 @@ export function RolesView({ lang, roles, modules }: { lang: Lang; roles: RoleRow
                 <RoleName t={t} role={role} />
                 {!role.isProtected && (
                   <span className="ms-auto">
-                    <RoleActions t={t} role={role} onPanel={setPanel} />
+                    <RoleActions t={t} role={role} onPanel={setPanel} canAct={canAct} />
                   </span>
                 )}
               </div>
@@ -167,8 +171,9 @@ function ModuleChips({ names }: { names: string[] }) {
   );
 }
 
-function RoleActions({ t, role, onPanel }: { t: Dict; role: RoleRow; onPanel: (p: Panel) => void }) {
+function RoleActions({ t, role, onPanel, canAct }: { t: Dict; role: RoleRow; onPanel: (p: Panel) => void; canAct: boolean }) {
   if (role.isProtected) return <span className="text-[13px] text-[#6B7280]">{t.allModulesAuto}</span>;
+  if (!canAct) return null;
   return (
     <div className="flex gap-1">
       <button

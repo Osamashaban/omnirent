@@ -151,7 +151,7 @@ export function Issues({ ctx }: { ctx: Ctx }) {
               <button type="button" onClick={i.fix} className={btn.smallPrimary}>
                 {i.fixLbl}
               </button>
-              <button type="button" onClick={i.dismiss} disabled={ctx.busy} className={btn.smallSecondary}>
+              <button type="button" onClick={i.dismiss} disabled={ctx.busy || ctx.readOnly} className={btn.smallSecondary}>
                 {t.dismiss}
               </button>
             </div>
@@ -184,7 +184,7 @@ export function Issues({ ctx }: { ctx: Ctx }) {
                 <button
                   type="button"
                   onClick={i.dismiss}
-                  disabled={ctx.busy}
+                  disabled={ctx.busy || ctx.readOnly}
                   className="flex h-10 cursor-pointer items-center rounded-lg border border-[#D1D5DB] bg-white px-3 text-[13px] font-semibold text-[#111827]"
                 >
                   {t.dismiss}
@@ -327,14 +327,16 @@ export function PlatformsTab({ ctx }: { ctx: Ctx }) {
                   <span className="inline-flex h-6 items-center gap-1.5 self-start rounded-full bg-[#EFF6FF] px-2.5 text-[12px] font-semibold text-[#1D4ED8]">{c.price}</span>
                 )}
                 {c.note && <span className={`text-[12px] leading-[1.5] ${c.noteRed ? "text-[#B91C1C]" : "text-[#4B5563]"}`}>{c.note}</span>}
-                <button
-                  type="button"
-                  onClick={c.act}
-                  disabled={c.btnKind === "na"}
-                  className={`mt-auto inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold disabled:opacity-100 ${cardBtn[c.btnKind]}`}
-                >
-                  {c.btn}
-                </button>
+                {!ctx.readOnly && (
+                  <button
+                    type="button"
+                    onClick={c.act}
+                    disabled={c.btnKind === "na"}
+                    className={`mt-auto inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold disabled:opacity-100 ${cardBtn[c.btnKind]}`}
+                  >
+                    {c.btn}
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -366,16 +368,18 @@ export function PlatformsTab({ ctx }: { ctx: Ctx }) {
                 </span>
                 <span className={`text-[13px] ${c.countMuted ? "text-[#6B7280]" : "font-semibold text-[#111827]"}`}>{c.st === "off" ? "-" : c.count}</span>
                 <span className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={c.act}
-                    disabled={c.btnKind === "na"}
-                    className={`inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold disabled:opacity-100 ${
-                      c.st === "off" ? "border border-[#54821C] bg-white text-[#3B6D11]" : cardBtn[c.btnKind]
-                    }`}
-                  >
-                    {c.btn}
-                  </button>
+                  {!ctx.readOnly && (
+                    <button
+                      type="button"
+                      onClick={c.act}
+                      disabled={c.btnKind === "na"}
+                      className={`inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold disabled:opacity-100 ${
+                        c.st === "off" ? "border border-[#54821C] bg-white text-[#3B6D11]" : cardBtn[c.btnKind]
+                      }`}
+                    >
+                      {c.btn}
+                    </button>
+                  )}
                 </span>
               </div>
             ))}
@@ -427,14 +431,16 @@ function PhoneRows({ ctx, cards }: { ctx: Ctx; cards: Card[] }) {
                 <span className="text-[12px] text-[#4B5563]">{c.phoneCount}</span>
               </span>
             </span>
-            <button
-              type="button"
-              onClick={c.act}
-              disabled={c.btnKind === "na"}
-              className={`flex h-9 flex-none cursor-pointer items-center rounded-lg px-3 text-[13px] font-semibold disabled:opacity-100 ${cardBtn[c.btnKind]}`}
-            >
-              {c.btn}
-            </button>
+            {!ctx.readOnly && (
+              <button
+                type="button"
+                onClick={c.act}
+                disabled={c.btnKind === "na"}
+                className={`flex h-9 flex-none cursor-pointer items-center rounded-lg px-3 text-[13px] font-semibold disabled:opacity-100 ${cardBtn[c.btnKind]}`}
+              >
+                {c.btn}
+              </button>
+            )}
           </div>
           {c.alert && c.note && <span className="text-[12px] leading-[1.5] text-[#B91C1C]">{c.note}</span>}
         </li>

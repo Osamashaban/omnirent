@@ -68,8 +68,10 @@ export async function brokerSignIn(_prev: BrokerSignInState, form: FormData): Pr
 
   const user = await prisma.brokerUser.findUnique({ where: { email }, include: { broker: true } });
 
-  // Someone invited who hasn't set a password yet, as the design asks.
-  if (user && user.status === "INVITED" && !user.passwordHash && user.broker.status === "ACTIVE") {
+  // Someone who hasn't set a password yet (invited, or signed up and never
+  // opened the set-password email), as the design asks. A deactivated person
+  // still gets the deactivated message below.
+  if (user && !user.passwordHash && user.status !== "DEACTIVATED" && user.broker.status === "ACTIVE") {
     return { ...state, alert: { kind: "notActivated" } };
   }
 
