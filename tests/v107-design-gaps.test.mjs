@@ -247,3 +247,22 @@ test("call timeline notes read in both languages", () => {
 test("onboarding texts keep the same keys in both languages", () => {
   assert.deepEqual(keys(ONBOARDING_DICTS.en), keys(ONBOARDING_DICTS.ar));
 });
+
+test("My profile › Change password: the hourly limit says so instead of a generic error", () => {
+  // Found while running scenario 10.11 on staging: after 3 links in an hour
+  // the button showed "Something went wrong".
+  const team = src("lib/team-data.ts");
+  const fn = team.slice(team.indexOf("export async function sendPasswordLink"), team.indexOf("export async function signOutOtherDevices"));
+  assert.match(fn, /if \(recent >= RESET_LINKS_PER_HOUR\) return \{ ok: false, error: RESET_DICTS\[lang\]\.limit \};/);
+  assert.ok(!fn.includes("error: t.failed"));
+});
+
+test("owner menu: Reviews is hidden when the plan doesn't include it", () => {
+  // Ossama, 27 Dec 2026: hide pages the plan doesn't pay for, instead of
+  // showing the upgrade page from the menu.
+  const shell = src("components/broker/BrokerShell.tsx");
+  assert.match(shell, /areas\[SECTION_AREA\[l\.key\]\] !== "none" && \(l\.key !== "reviews" \|\| reviews\)/);
+  assert.equal((shell.match(/reviews=\{reviews\}/g) || []).length, 2, "desktop menu and phone menu");
+  const menu = src("lib/plan-menu.ts");
+  assert.match(menu, /accountModules\(site, \{[^}]*\}, now\)\.reviews/);
+});
