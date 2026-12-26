@@ -5,7 +5,7 @@
 import { prisma } from "./db";
 import { hashSecret } from "./tokens";
 import { maskEmail } from "./password-link-rules";
-import { resetLinkState, type ResetLinkState } from "./reset-link-rules";
+import { REPLACED_WITHIN_MS, resetLinkState, type ResetLinkState } from "./reset-link-rules";
 
 async function lookUp(secret: string) {
   if (!secret || secret.length > 100) return null;
@@ -22,9 +22,21 @@ function isActive(token: NonNullable<Awaited<ReturnType<typeof lookUp>>>) {
 export async function resetPageState(secret: string, now = new Date()): Promise<{ state: ResetLinkState; email: string }> {
   const token = await lookUp(secret);
   if (!token) return { state: "broken", email: "" };
+  // The link that replaced this one is made in the same request that marked
+  // it used, so look for a newer link made around that moment (not just the
+  // next one, which may be an older link that was itself replaced).
   const next = token.usedAt
     ? await prisma.brokerToken.findFirst({
-        where: { brokerUserId: token.brokerUserId, type: "RESET", createdAt: { gt: token.createdAt } },
+        where: {
+          brokerUserId: token.brokerUserId,
+          type: "RESET",
+          id: { not: token.id },
+          createdAt: {
+            gt: token.createdAt,
+            gte: new Date(token.usedAt.getTime() - REPLACED_WITHIN_MS),
+            lte: new Date(token.usedAt.getTime() + REPLACED_WITHIN_MS),
+          },
+        },
         orderBy: { createdAt: "asc" },
         select: { createdAt: true },
       })

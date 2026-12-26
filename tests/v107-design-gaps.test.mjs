@@ -64,6 +64,15 @@ test("reset link texts: same keys in both languages, design wording, email place
   assert.deepEqual(splitAround("no email"), ["no email", ""]);
 });
 
+test("reset page: the replacing link is looked for around the time the old one was marked used", () => {
+  // Found on staging: the next newer link can be an older link that was
+  // itself replaced, so "the next link after this one" called a replaced link
+  // "already used". The lookup must use a window around usedAt.
+  const look = src("lib/reset-link.ts");
+  assert.match(look, /gte: new Date\(token\.usedAt\.getTime\(\) - REPLACED_WITHIN_MS\)/);
+  assert.match(look, /lte: new Date\(token\.usedAt\.getTime\(\) \+ REPLACED_WITHIN_MS\)/);
+});
+
 test("reset page: unusable links show the state screen, not a jump to Forgot password", () => {
   const page = src("app/broker/reset-password/page.tsx");
   assert.ok(!page.includes('redirect("/broker/forgot-password")'));
