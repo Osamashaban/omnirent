@@ -234,3 +234,16 @@ test("wording matches the design: role name, delete role, one plan", async () =>
   assert.equal(TRIAL_PLANS_DICTS.en.inOnePlan, "In 1 plan");
   assert.match(read("app/settings/trial-plans/TrialPlansView.tsx"), /used === 1 \? t\.inOnePlan : fill\(t\.inPlans/);
 });
+
+test("default Ops manager and CS manager roles are added by a migration that only adds", () => {
+  const sql = read("prisma/migrations/20261226210000_default_ops_roles/migration.sql");
+  assert.match(sql, /'role_ops_manager', 'Ops manager'/);
+  assert.match(sql, /'role_cs_manager', 'CS manager'/);
+  assert.match(sql, /ON CONFLICT \("name"\) DO NOTHING/);
+  // CS manager has no Brokers, Trial and plans or Users access.
+  const cs = sql.slice(sql.lastIndexOf("INSERT INTO"));
+  assert.doesNotMatch(cs, /brokers|trial_plans|users_roles/);
+  // Only Super Admin gets Trial and plans by default.
+  assert.doesNotMatch(sql, /trial_plans|users_roles/);
+  assert.doesNotMatch(sql, /\b(DROP|DELETE|ALTER|UPDATE)\b/i);
+});
