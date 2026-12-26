@@ -6,8 +6,10 @@
       cardRequired: !1,
       pausedReadOnlyDays: 30,
       currency: "EGP",
-      features: [],
-      plans: [],
+      // Fallback when live settings (config.json) can't load: the plans and
+      // card lines as last published, with prices left as "coming soon".
+      features: [{"key": "calendar", "en": "Calendar for all apartments and platforms", "ar": "تقويم لكل الشقق والمنصات"}, {"key": "platforms", "en": "50+ booking platforms, including Airbnb and Booking.com", "ar": "أكثر من 50 منصة حجز، منها Airbnb وBooking.com"}, {"key": "bulk", "en": "Prices and rules in bulk", "ar": "الأسعار والقواعد دفعة واحدة"}, {"key": "bookings", "en": "Bookings list and Airbnb requests", "ar": "قائمة الحجوزات وطلبات Airbnb"}, {"key": "direct", "en": "Direct bookings with cash and Instapay", "ar": "حجوزات مباشرة مع الدفع نقداً وإنستاباي"}, {"key": "alerts", "en": "Double-booking alerts", "ar": "تنبيه الحجز المزدوج"}, {"key": "identical", "en": "Identical apartments and linked rooms", "ar": "شقق متطابقة وغرف مرتبطة", "for": "apartment"}, {"key": "guests", "en": "Guest list and profiles", "ar": "قائمة الضيوف وملفاتهم"}, {"key": "support", "en": "Help on WhatsApp", "ar": "مساعدة على واتساب"}, {"key": "onboarding", "en": "Set-up done with you", "ar": "نجهّز حسابك معك"}, {"key": "beds", "en": "Dorm beds sold one by one", "ar": "بيع الأسرّة في الغرف المشتركة سريراً سريراً", "for": "bed"}, {"key": "perperson", "en": "Per-person and occupancy prices", "ar": "أسعار لكل شخص وحسب عدد الضيوف", "for": "bed"}, {"key": "groups", "en": "Group bookings across rooms and beds", "ar": "حجوزات المجموعات على عدة غرف وأسرّة", "for": "bed"}, {"key": "hostelworld", "en": "Hostelworld connection", "ar": "الربط مع Hostelworld", "for": "bed"}],
+      plans: [{"ar": "فردي", "en": "Solo", "id": "solo", "cta": "trial", "unit": "apartment", "for_ar": "شقة أو شقتان", "for_en": "One or two apartments", "status": "live", "include": ["calendar", "platforms", "bulk", "bookings", "direct", "alerts", "support"], "modules": {"waAlerts": true, "team": 1, "reviews": false}, "maxUnits": 2, "minUnits": 1, "highlight": false, "pricePerUnit": null}, {"ar": "نمو", "en": "Growth", "id": "growth", "cta": "trial", "unit": "apartment", "for_ar": "من 3 إلى 30 شقة", "for_en": "3 to 30 apartments", "status": "live", "include": ["calendar", "platforms", "bulk", "bookings", "direct", "alerts", "identical", "guests", "support"], "modules": {"waAlerts": true, "team": 10, "reviews": false}, "maxUnits": 30, "minUnits": 1, "highlight": true, "pricePerUnit": null}, {"ar": "أعمال", "en": "Business", "id": "business", "cta": "talk", "unit": "apartment", "for_ar": "أكثر من 30 شقة", "for_en": "More than 30 apartments", "status": "live", "include": ["calendar", "platforms", "bulk", "bookings", "direct", "alerts", "identical", "guests", "support", "onboarding"], "modules": {"waAlerts": true, "team": 0, "reviews": true}, "maxUnits": null, "minUnits": 31, "highlight": false, "pricePerUnit": null}, {"ar": "هوستل", "en": "Hostel", "id": "hostel", "cta": "trial", "unit": "bed", "for_ar": "أسرّة في غرف مشتركة وغرف خاصة", "for_en": "Dorms and private rooms", "status": "live", "include": ["calendar", "platforms", "bulk", "bookings", "direct", "alerts", "support", "onboarding", "beds", "perperson", "groups", "hostelworld"], "modules": {"waAlerts": true, "team": 3, "reviews": false}, "maxUnits": null, "minUnits": null, "highlight": false, "pricePerUnit": null}],
       appUrl: "#",
       signInUrl: "#",
       leadsEndpoint: "",
@@ -230,7 +232,7 @@
       (i("#trialD").textContent =
         (t.cardRequired ? d("price_trial_d_card") : d("price_trial_d")) +
         " " +
-        d("price_trial_plan").replace("{p}", a[n] || "")),
+        d("price_trial_plan").replace("{plan}", a[n] || "")),
       (i("#plans").innerHTML = t.plans
         .map(function (a) {
           var r = "bed" === a.unit,

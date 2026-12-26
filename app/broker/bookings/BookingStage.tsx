@@ -103,11 +103,12 @@ export function StagePanel({ ctx, b, setDlg, canEditGuests }: { ctx: BookingsCtx
         return { text: t.v106.attFarRate(t.money(a.rate ?? 0, b.currency)), fix: null };
     }
   };
-  const fixBtn = (label: string, onClick: () => void) => (
-    <button type="button" disabled={ctx.busy} onClick={onClick} className={bbtn.sSecondary}>
-      {label}
-    </button>
-  );
+  const fixBtn = (label: string, onClick: () => void) =>
+    ctx.readOnly ? null : (
+      <button type="button" disabled={ctx.busy} onClick={onClick} className={bbtn.sSecondary}>
+        {label}
+      </button>
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -145,7 +146,7 @@ export function StagePanel({ ctx, b, setDlg, canEditGuests }: { ctx: BookingsCtx
           </ul>
         </div>
       )}
-      {actions.length > 0 && (
+      {actions.length > 0 && !ctx.readOnly && (
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-semibold text-[#374151]">{t.v106.actionsNow}</span>
           <div className="flex flex-wrap gap-2">

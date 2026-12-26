@@ -56,7 +56,11 @@ export function UsersView({
   filters,
   iAmSuper,
   log,
+  canAct = true,
 }: {
+  // false (design v106 "View"): no Add user. Row actions are already off
+  // because the page sends canManage false for every row.
+  canAct?: boolean;
   lang: Lang;
   rows: UserRow[];
   totalUsers: number;
@@ -95,7 +99,7 @@ export function UsersView({
 
   return (
     <>
-      <FilterBar t={t} roles={roles} filters={filters} onAdd={() => setPanel({ kind: "add" })} />
+      <FilterBar t={t} roles={roles} filters={filters} onAdd={canAct ? () => setPanel({ kind: "add" }) : undefined} />
 
       {rowError && (
         <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3.5 py-3 text-[14px] font-semibold text-[#B91C1C]">
@@ -110,7 +114,7 @@ export function UsersView({
         <>
           <UsersTable t={t} rows={ordered} highlight={highlight} onPanel={setPanel} onRowResult={onRowResult} />
           <UserCards t={t} rows={ordered} highlight={highlight} onPanel={setPanel} onRowResult={onRowResult} />
-          {totalUsers === 1 && !filtering && <OnlyYou t={t} onAdd={() => setPanel({ kind: "add" })} />}
+          {totalUsers === 1 && !filtering && <OnlyYou t={t} onAdd={canAct ? () => setPanel({ kind: "add" }) : undefined} />}
         </>
       )}
 
@@ -169,7 +173,7 @@ export function UsersView({
 
 // ---------------------------------------------------------------------------
 
-function FilterBar({ t, roles, filters, onAdd }: { t: Dict; roles: RoleOption[]; filters: Filters; onAdd: () => void }) {
+function FilterBar({ t, roles, filters, onAdd }: { t: Dict; roles: RoleOption[]; filters: Filters; onAdd?: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const [q, setQ] = useState(filters.q);
@@ -212,9 +216,11 @@ function FilterBar({ t, roles, filters, onAdd }: { t: Dict; roles: RoleOption[];
           className="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white pe-3 ps-10 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25"
         />
       </label>
-      <button type="button" onClick={onAdd} aria-label={t.addUser} className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white hover:bg-[#466D17] min-[900px]:hidden">
-        <UserPlus />
-      </button>
+      {onAdd && (
+        <button type="button" onClick={onAdd} aria-label={t.addUser} className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white hover:bg-[#466D17] min-[900px]:hidden">
+          <UserPlus />
+        </button>
+      )}
       <div className="relative flex flex-1 items-center min-[900px]:flex-none">
         <select aria-label={t.roleFilter} value={filters.role} onChange={(e) => push({ role: e.target.value })} className={selectClass}>
           <option value="">{t.allRoles}</option>
@@ -236,10 +242,12 @@ function FilterBar({ t, roles, filters, onAdd }: { t: Dict; roles: RoleOption[];
         <Chevron className="pointer-events-none absolute end-3 text-[#6B7280]" />
       </div>
       <span className="ms-auto hidden min-[900px]:block" />
-      <button type="button" onClick={onAdd} className={`${smallPrimaryButtonClass} max-[899px]:hidden`}>
-        <Plus />
-        {t.addUser}
-      </button>
+      {onAdd && (
+        <button type="button" onClick={onAdd} className={`${smallPrimaryButtonClass} max-[899px]:hidden`}>
+          <Plus />
+          {t.addUser}
+        </button>
+      )}
     </div>
   );
 }
@@ -708,7 +716,7 @@ function NoResults({ t }: { t: Dict }) {
   );
 }
 
-function OnlyYou({ t, onAdd }: { t: Dict; onAdd: () => void }) {
+function OnlyYou({ t, onAdd }: { t: Dict; onAdd?: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[#D1D5DB] bg-white px-6 py-10 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3DE] text-[#3B6D11]">
@@ -716,10 +724,12 @@ function OnlyYou({ t, onAdd }: { t: Dict; onAdd: () => void }) {
       </div>
       <p className="m-0 text-[17px] font-semibold">{t.onlyYouTitle}</p>
       <p className="m-0 max-w-[420px] text-[14px] leading-[1.6] text-[#4B5563]">{t.onlyYouBody}</p>
-      <button type="button" onClick={onAdd} className={smallPrimaryButtonClass}>
-        <Plus />
-        {t.addUser}
-      </button>
+      {onAdd && (
+        <button type="button" onClick={onAdd} className={smallPrimaryButtonClass}>
+          <Plus />
+          {t.addUser}
+        </button>
+      )}
     </div>
   );
 }

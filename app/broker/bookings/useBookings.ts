@@ -13,7 +13,9 @@ import { overIds, statsOf } from "./view";
 
 export type RunResult<R> = Extract<R, { ok: true }> | (Extract<R, { ok: false }> & { failed: true });
 
-export function useBookings(lang: Lang, initial: BookingsData) {
+// readOnly: a view-only role sees bookings but every add, edit, payment and
+// stage button is hidden.
+export function useBookings(lang: Lang, initial: BookingsData, readOnly = false) {
   const t = BOOKING_DICTS[lang];
   const [data, setData] = useState(initial);
   const [toast, setToast] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function useBookings(lang: Lang, initial: BookingsData) {
     [t, lang],
   );
 
-  return { t, lang, data, over, stats, busy, run, toast, say: setToast, closeToast };
+  return { t, lang, data, over, stats, busy, run, toast, say: setToast, closeToast, readOnly };
 }
 
 export type BookingsCtx = ReturnType<typeof useBookings>;

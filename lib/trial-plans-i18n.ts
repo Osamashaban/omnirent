@@ -72,6 +72,7 @@ const en = {
   forApt: "Apartments only",
   forBed: "Beds only",
   inPlans: "In {n} plans",
+  inOnePlan: "In 1 plan",
   removeName: "Remove {n}",
   // Contact
   contact: "Contact",
@@ -333,6 +334,7 @@ const ar: TrialPlansDict = {
   forApt: "الشقق فقط",
   forBed: "الأسرّة فقط",
   inPlans: "في {n} باقات",
+  inOnePlan: "في باقة واحدة",
   removeName: "احذف {n}",
   contact: "التواصل",
   country: "الدولة",

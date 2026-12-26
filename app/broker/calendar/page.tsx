@@ -34,7 +34,7 @@ export default async function BrokerCalendarPage({ searchParams }: { searchParam
   return (
     <>
       <BrokerMenuBar current={current} lang={lang} p={PROPERTY_DICTS[lang]} title={t.calendar} section="calendar" />
-      <CalendarApp key={focus ?? ""} lang={lang} data={data} focus={focus} channels={{ live: board.live, sent, failed, overall: combineSync(props) }} />
+      <CalendarApp key={focus ?? ""} lang={lang} data={data} focus={focus} readOnly={current.access.areas.cal !== "edit"} channels={{ live: board.live, sent, failed, overall: combineSync(props) }} />
     </>
   );
 }

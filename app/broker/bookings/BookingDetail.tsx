@@ -101,11 +101,12 @@ export function BookingDetail({
 
   const isDir = b.platform === "direct";
   const cancelled = b.status === "canc";
-  const canPay = b.collect === "property" && !cancelled && b.payState !== "paid";
+  const ro = ctx.readOnly;
+  const canPay = !ro && b.collect === "property" && !cancelled && b.payState !== "paid";
   const rule = { platform: b.platform, cancelled, stage: b.stage };
-  const move = canMove(rule, b.count) && !b.split;
-  const report = canReport(rule);
-  const edit = canEdit(rule);
+  const move = !ro && canMove(rule, b.count) && !b.split;
+  const report = !ro && canReport(rule);
+  const edit = !ro && canEdit(rule);
   const phone = g && !g.deleted ? g.phone : "";
   const { other, free } = over.has(b.id) ? clashOf(b, data.bookings) : { other: null, free: null };
   const { nightRows, lines } = priceLines(t, b);
@@ -205,9 +206,11 @@ export function BookingDetail({
             </>
           )}
           <span className="contents max-[899px]:hidden">{secondary}</span>
+          {!ro && (
           <button type="button" aria-label={t.moreActions} onClick={() => setDlg({ k: "more" })} className={`${bbtn.secondary} w-11 px-0 min-[900px]:hidden ${phone ? "" : "flex-1"}`}>
             <MenuDots />
           </button>
+          )}
         </div>
 
         <StagePanel ctx={ctx} b={b} setDlg={setDlg} canEditGuests={edit} />
@@ -363,7 +366,7 @@ export function BookingDetail({
 
         <Section title={t.teamNote}>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} aria-label={t.teamNote} placeholder={t.teamNotePh} className={textareaClass} />
-          <button type="button" disabled={ctx.busy || note === b.teamNote} onClick={saveNote} className={`${bbtn.sSecondary} self-start`}>
+          <button type="button" disabled={ro || ctx.busy || note === b.teamNote} onClick={saveNote} className={`${bbtn.sSecondary} self-start`}>
             {t.saveNote}
           </button>
         </Section>

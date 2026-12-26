@@ -32,13 +32,13 @@ export default async function BrokerBookingsPage() {
         section="bookings"
         action={
           <>
-            <PhoneNewButton label={t.newBooking} />
+            {current.access.areas.book === "edit" && <PhoneNewButton label={t.newBooking} />}
             <Initials name={current.user.name} size={32} />
             <span className="w-1" />
           </>
         }
       />
-      <BookingsApp lang={lang} data={data} />
+      <BookingsApp lang={lang} data={data} readOnly={current.access.areas.book !== "edit"} />
     </>
   );
 }
