@@ -255,7 +255,7 @@ export function PausedCard() {
       <div className="grid grid-cols-2 gap-3.5 max-[899px]:grid-cols-1">
         <div className="rounded-[10px] bg-[#FEF2F2] p-3.5">
           <strong className="text-[14px] text-[#7F1D1D]">{t.pausedNow}</strong>
-          <ul className="m-0 mt-2 ps-[18px] text-[14px] leading-[1.8] text-[#374151]">
+          <ul className="m-0 mt-2 list-disc ps-[18px] text-[14px] leading-[1.8] text-[#374151]">
             {t.pausedList.map((x) => (
               <li key={x}>{x}</li>
             ))}
@@ -263,7 +263,7 @@ export function PausedCard() {
         </div>
         <div className="rounded-[10px] bg-[#F0FDF4] p-3.5">
           <strong className="text-[14px] text-[#14532D]">{t.stillWorks}</strong>
-          <ul className="m-0 mt-2 ps-[18px] text-[14px] leading-[1.8] text-[#374151]">
+          <ul className="m-0 mt-2 list-disc ps-[18px] text-[14px] leading-[1.8] text-[#374151]">
             {t.stillList.map((x) => (
               <li key={x}>{x}</li>
             ))}
