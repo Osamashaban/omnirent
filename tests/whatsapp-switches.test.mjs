@@ -40,3 +40,25 @@ test("every v109 text exists in Arabic and English", () => {
   assert.equal(ALERT_DICTS.en.tWaOff, "{l}: WhatsApp off. Email keeps working.");
   assert.equal(ONBOARDING_DICTS.en.paidNotSent, "Payment recorded. We sent the receipt by email.");
 });
+
+test("losing WhatsApp turns every WhatsApp switch off and keeps the rest", async () => {
+  const { withWhatsAppOff } = await import("../lib/alert-rules.ts");
+  const off = withWhatsAppOff({ ...DEFAULT_PREFS, urgWa: true, rcptWa: true, infEmail: true });
+  assert.deepEqual(
+    [off.urgWa, off.impWa, off.infWa, off.rcptWa, off.impEmail, off.infEmail],
+    [false, false, false, false, true, true],
+  );
+  assert.equal(withWhatsAppOff({ ...DEFAULT_PREFS }), null, "nothing to change");
+  assert.equal(withWhatsAppOff(null), null);
+});
+
+test("every place that sees an account without WhatsApp resets the switches", async () => {
+  const { readFileSync } = await import("node:fs");
+  const data = readFileSync(new URL("../lib/alert-data.ts", import.meta.url), "utf8");
+  assert.match(data, /if \(!waAllowed\) await resetWhatsAppSwitches\(a\.brokerId\)/, "alert sending");
+  assert.match(data, /on && !\(await waAllowedOrReset\(u\.broker\)\)/, "saving a switch");
+  const page = readFileSync(new URL("../app/broker/settings/page.tsx", import.meta.url), "utf8");
+  assert.ok(page.indexOf("await waAllowedOrReset(current.broker)") < page.indexOf("alertPrefs: true"), "settings page resets before reading the switches");
+  const onb = readFileSync(new URL("../lib/onboarding-data.ts", import.meta.url), "utf8");
+  assert.match(onb, /const waPlan = broker \? await waAllowedOrReset\(broker\)/, "record payment");
+});

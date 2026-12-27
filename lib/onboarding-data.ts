@@ -12,7 +12,7 @@ import { ONBOARDING_DICTS, type OnboardingLang } from "./onboarding-i18n";
 import { writeOpsLog, readOpsLog, type OpsLogRow } from "./ops-log";
 import { TEMPLATES, sendTemplate } from "./whatsapp";
 import { readPrefs, receiptOnWhatsApp } from "./alert-rules";
-import { waAllowedFor } from "./alert-data";
+import { waAllowedOrReset } from "./alert-data";
 import { accountModules } from "./plan-modules";
 import { brokerAppUrl } from "./channel-data";
 import { sendEmail } from "./email";
@@ -341,10 +341,13 @@ export async function savePayment(
       text: `${fill(t.rcptMailBody, { n: found.b.companyName, a: amount, d: until })}\n\n${link}`,
     }).catch((e) => console.error("[payments] receipt email failed", e));
   }
+  // The payment may have changed the plan: without WhatsApp, the switches
+  // are turned off (v109 downgrade rule), whether or not a receipt was asked.
+  const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, planId: true, propertyKind: true } });
+  const waPlan = broker ? await waAllowedOrReset(broker) : false;
   let receipt: "sent" | "off" | "failed" = "off";
   if (f.sendReceipt && owner) {
-    const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, planId: true, propertyKind: true } });
-    const allowed = receiptOnWhatsApp({ asked: true, waPlan: broker ? await waAllowedFor(broker) : false, rcptWa: readPrefs(owner.alertPrefs).rcptWa });
+    const allowed = receiptOnWhatsApp({ asked: true, waPlan, rcptWa: readPrefs(owner.alertPrefs).rcptWa });
     if (allowed) {
       const r = owner.mobile
         ? await sendTemplate({

@@ -107,6 +107,17 @@ export function readPrefs(raw: unknown): AlertPrefs {
 
 // Payment receipt on WhatsApp (v109): only when Ops asked for it, the plan
 // includes WhatsApp and the owner switched receipts on. Email always goes.
+// Downgrade rule (v109, design version 1798382619-10b9): when an account
+// loses WhatsApp, every WhatsApp switch goes back to off. Returns null when
+// nothing needs changing.
+export function withWhatsAppOff(raw: unknown): AlertPrefs | null {
+  const prefs = readPrefs(raw);
+  if (!SWITCHABLE_KEYS.some((k) => prefs[k])) return null;
+  const out = { ...prefs };
+  for (const k of SWITCHABLE_KEYS) out[k] = false;
+  return out;
+}
+
 export function receiptOnWhatsApp(o: { asked: boolean; waPlan: boolean; rcptWa: boolean }): boolean {
   return o.asked && o.waPlan && o.rcptWa;
 }
