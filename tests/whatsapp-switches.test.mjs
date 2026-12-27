@@ -62,3 +62,16 @@ test("every place that sees an account without WhatsApp resets the switches", as
   const onb = readFileSync(new URL("../lib/onboarding-data.ts", import.meta.url), "utf8");
   assert.match(onb, /const waPlan = broker \? await waAllowedOrReset\(broker\)/, "record payment");
 });
+
+test("WhatsApp is only for paying accounts whose plan includes it", async () => {
+  const { whatsAppAllowed } = await import("../lib/plan-modules.ts");
+  const now = new Date("2026-12-27T12:00:00Z");
+  const withWa = { planId: "growth", waAlerts: true, reviews: false, team: 10, fromExtra: {} };
+  const noWa = { ...withWa, waAlerts: false };
+  assert.equal(whatsAppAllowed(withWa, new Date("2027-01-26T00:00:00Z"), now), true, "paid plan with WhatsApp");
+  assert.equal(whatsAppAllowed(withWa, new Date("2026-12-27T00:00:00Z"), now), true, "paid until today");
+  assert.equal(whatsAppAllowed(withWa, null, now), false, "trial, even when the trial plan includes WhatsApp");
+  assert.equal(whatsAppAllowed(withWa, new Date("2026-12-26T00:00:00Z"), now), false, "payment ran out");
+  assert.equal(whatsAppAllowed(noWa, new Date("2027-01-26T00:00:00Z"), now), false, "paid plan without WhatsApp");
+  assert.equal(whatsAppAllowed({ ...noWa, fromExtra: { waAlerts: "2027-02-01" } }, null, now), true, "extra granted by Ops");
+});

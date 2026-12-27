@@ -13,7 +13,7 @@ import { writeOpsLog, readOpsLog, type OpsLogRow } from "./ops-log";
 import { TEMPLATES, sendTemplate } from "./whatsapp";
 import { readPrefs, receiptOnWhatsApp } from "./alert-rules";
 import { waAllowedOrReset } from "./alert-data";
-import { accountModules } from "./plan-modules";
+import { accountModules, whatsAppAllowed } from "./plan-modules";
 import { brokerAppUrl } from "./channel-data";
 import { sendEmail } from "./email";
 import { button, esc, h1, layout, p as para } from "./broker-emails";
@@ -139,7 +139,7 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
       ownerId: b.opsOwnerId,
       call: callOf(b.setupCalls[0]),
       plan: b.planId && PLANS.some((p) => p.id === b.planId) ? b.planId : hostel ? site.hostelTrialPlan : site.trialPlan,
-      waPlan: accountModules(site, b, now).waAlerts,
+      waPlan: whatsAppAllowed(accountModules(site, b, now), b.paidUntil, now),
       rcptWa: user ? readPrefs(user.alertPrefs).rcptWa : false,
       notes: b.onboardingNotes.map((n) => ({ d: iso(n.createdAt), t: noteText(n.data as NoteData, lang, planName) })),
       noteCount: b.onboardingNotes.length,
@@ -343,7 +343,7 @@ export async function savePayment(
   }
   // The payment may have changed the plan: without WhatsApp, the switches
   // are turned off (v109 downgrade rule), whether or not a receipt was asked.
-  const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, planId: true, propertyKind: true } });
+  const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, planId: true, propertyKind: true, paidUntil: true } });
   const waPlan = broker ? await waAllowedOrReset(broker) : false;
   let receipt: "sent" | "off" | "failed" = "off";
   if (f.sendReceipt && owner) {

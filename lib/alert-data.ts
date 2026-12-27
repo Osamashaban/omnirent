@@ -16,7 +16,7 @@ import { answerRequest, pullRequests, pushNights } from "./booking-data";
 import { retryFailed, sendOverdue } from "./ari-queue";
 import { getSiteSettings } from "./site-settings";
 import { whatsappDisplay } from "./trial-plans-rules";
-import { accountModules } from "./plan-modules";
+import { accountModules, whatsAppAllowed } from "./plan-modules";
 import { readAccess, isFixedKind } from "./team-rules";
 import { ALERT_DICTS, type AlertDict, type AlertLang } from "./alert-i18n";
 import { TEMPLATES, sendTemplate, ALERTS_SENDER_DISPLAY } from "./whatsapp";
@@ -165,7 +165,7 @@ function alertUrl(id: string): string {
 }
 
 export async function deliver(alertId: string, reminder: boolean, now = new Date()): Promise<void> {
-  const a = await prisma.alert.findUnique({ where: { id: alertId }, include: { broker: { select: { id: true, companyName: true, signupLang: true, planId: true, propertyKind: true } } } });
+  const a = await prisma.alert.findUnique({ where: { id: alertId }, include: { broker: { select: { id: true, companyName: true, signupLang: true, planId: true, propertyKind: true, paidUntil: true } } } });
   if (!a || a.level === "ops" || a.status !== "open") return;
 
   // Several properties with the same problem within a few minutes: one
@@ -197,7 +197,7 @@ export async function deliver(alertId: string, reminder: boolean, now = new Date
   const settings = await getSiteSettings().catch(() => null);
   const support = settings ? whatsappDisplay(settings) : "";
   // WhatsApp alerts are a plan module (design v105): without it, email only.
-  const waAllowed = settings ? accountModules(settings, a.broker, now).waAlerts : false;
+  const waAllowed = settings ? whatsAppAllowed(accountModules(settings, a.broker, now), a.broker.paidUntil, now) : false;
   if (!waAllowed) await resetWhatsAppSwitches(a.brokerId);
   const request = a.requestId ? await prisma.bookingRequest.findUnique({ where: { id: a.requestId }, select: { expiresAt: true } }) : null;
   const link = alertUrl(a.id);
@@ -783,9 +783,11 @@ export async function linkRoom(current: Parameters<typeof ownAlert>[0], id: unkn
 }
 
 // Whether this account's plan (or a paid extra) includes WhatsApp alerts.
-export async function waAllowedFor(broker: { id: string; planId: string | null; propertyKind: string | null }, now = new Date()): Promise<boolean> {
+type WaBroker = { id: string; planId: string | null; propertyKind: string | null; paidUntil: Date | null };
+
+export async function waAllowedFor(broker: WaBroker, now = new Date()): Promise<boolean> {
   const settings = await getSiteSettings().catch(() => null);
-  return settings ? accountModules(settings, broker, now).waAlerts : false;
+  return settings ? whatsAppAllowed(accountModules(settings, broker, now), broker.paidUntil, now) : false;
 }
 
 // Downgrade rule (v109): an account without WhatsApp has every WhatsApp
@@ -800,7 +802,7 @@ export async function resetWhatsAppSwitches(brokerId: string): Promise<void> {
 }
 
 // Is WhatsApp in the plan? When it isn't, the switches are reset on the way.
-export async function waAllowedOrReset(broker: { id: string; planId: string | null; propertyKind: string | null }, now = new Date()): Promise<boolean> {
+export async function waAllowedOrReset(broker: WaBroker, now = new Date()): Promise<boolean> {
   const ok = await waAllowedFor(broker, now);
   if (!ok) await resetWhatsAppSwitches(broker.id);
   return ok;
@@ -811,7 +813,7 @@ export async function savePrefs(userId: string, key: unknown, on: unknown): Prom
   if (!(SWITCHABLE_KEYS as readonly string[]).includes(key as string) || typeof on !== "boolean") return false;
   const u = await prisma.brokerUser.findUnique({
     where: { id: userId },
-    select: { alertPrefs: true, broker: { select: { id: true, planId: true, propertyKind: true } } },
+    select: { alertPrefs: true, broker: { select: { id: true, planId: true, propertyKind: true, paidUntil: true } } },
   });
   if (!u) return false;
   // WhatsApp can only be switched on when the plan includes it.
