@@ -376,7 +376,7 @@ export function OnboardingView({
             setData(d);
             setDlg(null);
             const sent = receipt === "sent" ? t.paidSent : receipt === "failed" ? t.paidSendFailed : t.paidNotSent;
-            setToast(`${wasPaused ? t.paidSavedPaused : t.paidSaved} ${sent}`);
+            setToast(wasPaused ? `${sent} ${t.paidSavedPaused}` : sent);
           }}
           onFail={() => setToast(t.failed)}
         />
@@ -760,6 +760,7 @@ function PayDialog({
 }) {
   const [f, setF] = useState({ plan: a.plan, units: String(a.units || ""), months: "6", amount: "", paidOn: today, method: "", ref: "", why: "" });
   const [wa, setWa] = useState(false);
+  const waOk = a.waPlan && a.rcptWa;
   const [e, setE] = useState<PaymentErrors>({});
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f, v: string) => {
@@ -784,7 +785,7 @@ function PayDialog({
     const errors = checkPayment(f, plans.map((p) => p.id), today, t, expected);
     if (Object.keys(errors).length) return setE(errors);
     setBusy(true);
-    const r = await recordPayment({ brokerId: a.id, ...f, sendReceipt: wa });
+    const r = await recordPayment({ brokerId: a.id, ...f, sendReceipt: waOk && wa });
     setBusy(false);
     if (r.ok) return onDone(r.data, r.wasPaused, r.receipt);
     if ("errors" in r) return setE(r.errors);
@@ -893,13 +894,27 @@ function PayDialog({
             {until ? ` · ${fill(t.receiptUntil, { d: dateText(until, lang) })}` : ""}
           </span>
         </div>
-        <label className="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" checked={wa} onChange={(ev) => setWa(ev.target.checked)} className="mt-1 h-5 w-5 accent-[#54821C]" />
-          <span className="flex flex-col gap-0.5">
-            <span className="text-[14px] font-semibold">{t.sendReceipt}</span>
-            <span className="text-[13px] text-[#6B7280]">{fill(t.sendReceiptHelp, { m: a.mobile || "–" })}</span>
-          </span>
-        </label>
+        {/* Claude Design v109 (OpsPaySafe): a switch, disabled with an amber
+            reason when the plan has no WhatsApp or the owner turned receipts off. */}
+        <div className="flex items-start gap-3.5 rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={waOk && wa}
+            aria-disabled={!waOk}
+            aria-label={t.sendReceipt}
+            onClick={() => waOk && setWa(!wa)}
+            className={`relative mt-0.5 h-6 w-11 flex-none rounded-full border-0 p-0 ${waOk && wa ? "bg-[#54821C]" : "bg-[#D1D5DB]"} ${waOk ? "cursor-pointer" : "cursor-not-allowed opacity-55"}`}
+          >
+            <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[inset-inline-start] duration-150 ${waOk && wa ? "start-[23px]" : "start-[3px]"}`} />
+          </button>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[15px] font-semibold">{t.sendReceipt}</span>
+            <span className={`text-[13px] leading-[1.5] ${waOk ? "text-[#6B7280]" : "text-[#92400E]"}`}>
+              {!a.waPlan ? fill(t.rcptNoPlan, { n: a.name }) : !a.rcptWa ? t.rcptOwnerOff : fill(t.sendReceiptHelp, { m: a.mobile || "–" })}
+            </span>
+          </div>
+        </div>
       </div>
       <Footer go={go} label={t.payGo} cancel={t.cancel} busy={busy} onClose={onClose} />
     </Modal>

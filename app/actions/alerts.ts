@@ -74,7 +74,8 @@ export async function saveAlertPref(key: unknown, on: unknown): Promise<{ ok: bo
   if (!current) return signedOut;
   const t = ALERT_DICTS[await getLang()];
   const ok = await savePrefs(current.user.id, key, on);
-  return { ok, toast: ok ? t.saved : t.urgentLocked };
+  // Refused: not a WhatsApp switch, or the plan has no WhatsApp (v109).
+  return { ok, toast: ok ? t.saved : t.waPaidToast };
 }
 
 // ---------------------------------------------------------------------------

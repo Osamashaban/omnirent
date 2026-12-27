@@ -166,6 +166,7 @@ export function SettingsApp({
   startTab,
   alertPrefs,
   waFrom,
+  waPlan,
   emailChange,
 }: {
   lang: Lang;
@@ -173,6 +174,7 @@ export function SettingsApp({
   startTab: Tab;
   alertPrefs: AlertPrefs;
   waFrom: string;
+  waPlan: boolean;
   emailChange: EmailChangeView;
 }) {
   const t: TeamDict = TEAM_DICTS[lang];
@@ -466,7 +468,7 @@ export function SettingsApp({
                   </button>
                 </div>
               </section>
-              <AlertPrefsCard lang={lang} initial={alertPrefs} waFrom={waFrom} onToast={setToast} />
+              <AlertPrefsCard lang={lang} initial={alertPrefs} waFrom={waFrom} waPlan={waPlan} onToast={setToast} onUpgrade={() => pickTab("billing")} />
               <section aria-labelledby="hsec" className={card}>
                 <h2 id="hsec" className="m-0 flex items-center gap-2 text-[18px] font-bold">
                   <Shield />

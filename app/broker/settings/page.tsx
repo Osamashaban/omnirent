@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 import { readPrefs } from "@/lib/alert-rules";
 import { ALERTS_SENDER_DISPLAY } from "@/lib/whatsapp";
 import { emailChangeView } from "@/lib/email-change";
+import { waAllowedFor } from "@/lib/alert-data";
 import { SettingsApp } from "./SettingsApp";
 
 export const metadata: Metadata = { title: "Omnirent · Settings" };
@@ -22,15 +23,17 @@ export default async function BrokerSettingsPage({ searchParams }: { searchParam
   const data = await loadSettings(current, lang);
   const tab = (await searchParams).tab;
   // Design v104: My profile › Alerts.
-  const [me, emailChange] = await Promise.all([
+  const [me, emailChange, waPlan] = await Promise.all([
     prisma.brokerUser.findUnique({ where: { id: current.user.id }, select: { alertPrefs: true } }),
     // Design v108: My profile › Sign-in email.
     emailChangeView(current.user.id),
+    // Design v109: WhatsApp switches only on plans that include WhatsApp.
+    waAllowedFor(current.broker),
   ]);
   return (
     <>
       <BrokerMenuBar current={current} lang={lang} p={PROPERTY_DICTS[lang]} title={t.settings} section="settings" />
-      <SettingsApp lang={lang} initial={data} startTab={tab === "roles" || tab === "billing" || tab === "profile" ? tab : "team"} alertPrefs={readPrefs(me?.alertPrefs)} waFrom={ALERTS_SENDER_DISPLAY} emailChange={emailChange} />
+      <SettingsApp lang={lang} initial={data} startTab={tab === "roles" || tab === "billing" || tab === "profile" ? tab : "team"} alertPrefs={readPrefs(me?.alertPrefs)} waFrom={ALERTS_SENDER_DISPLAY} waPlan={waPlan} emailChange={emailChange} />
     </>
   );
 }

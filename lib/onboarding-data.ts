@@ -11,9 +11,14 @@ import { setupSnapshot, type SetupSnapshot } from "./home-data";
 import { ONBOARDING_DICTS, type OnboardingLang } from "./onboarding-i18n";
 import { writeOpsLog, readOpsLog, type OpsLogRow } from "./ops-log";
 import { TEMPLATES, sendTemplate } from "./whatsapp";
-import { readPrefs } from "./alert-rules";
+import { readPrefs, receiptOnWhatsApp } from "./alert-rules";
 import { waAllowedFor } from "./alert-data";
+import { accountModules } from "./plan-modules";
+import { brokerAppUrl } from "./channel-data";
+import { sendEmail } from "./email";
+import { button, esc, h1, layout, p as para } from "./broker-emails";
 import {
+  fill,
   addDays,
   extendedTrialEnd,
   info,
@@ -75,7 +80,9 @@ export type PaymentView = {
   voidReason: string;
   until: string;
 };
-export type AccountView = Account & { plan: string; notes: NoteView[]; noteCount: number; payments: PaymentView[] };
+// waPlan: the plan includes WhatsApp alerts; rcptWa: the owner switched
+// WhatsApp on for payment receipts (Claude Design v109, OpsPaySafe).
+export type AccountView = Account & { plan: string; notes: NoteView[]; noteCount: number; payments: PaymentView[]; waPlan: boolean; rcptWa: boolean };
 
 export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
   const site = await getSiteSettings();
@@ -132,6 +139,8 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
       ownerId: b.opsOwnerId,
       call: callOf(b.setupCalls[0]),
       plan: b.planId && PLANS.some((p) => p.id === b.planId) ? b.planId : hostel ? site.hostelTrialPlan : site.trialPlan,
+      waPlan: accountModules(site, b, now).waAlerts,
+      rcptWa: user ? readPrefs(user.alertPrefs).rcptWa : false,
       notes: b.onboardingNotes.map((n) => ({ d: iso(n.createdAt), t: noteText(n.data as NoteData, lang, planName) })),
       noteCount: b.onboardingNotes.length,
       payments: b.payments.map((p) => ({
@@ -316,17 +325,28 @@ export async function savePayment(
     { amount: egp(amountCents / 100, "en"), account: found.b.companyName, months, units: Number(f.units), diff: differs, plan: plan?.en ?? f.plan },
     brokerId,
   );
-  // The receipt goes on WhatsApp only when Ops turned it on (off by default).
+  // Claude Design v109: the receipt always goes to the owner by email; on
+  // WhatsApp only when Ops turned it on, the plan includes WhatsApp and the
+  // owner switched payment receipts on.
+  const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { name: true, email: true, mobile: true, alertPrefs: true } });
+  const lang = "ar"; // the product is Arabic-first; owners have no saved language yet
+  if (owner?.email) {
+    const link = `${brokerAppUrl()}/receipt/${encodeURIComponent(saved.id)}`;
+    const amount = egp(amountCents / 100, lang);
+    const t = ONBOARDING_DICTS[lang];
+    await sendEmail({
+      to: owner.email,
+      subject: fill(t.rcptMailSubject, { a: amount }),
+      html: layout(lang, h1(t.rcptMailTitle) + para(esc(fill(t.rcptMailBody, { n: found.b.companyName, a: amount, d: until }))) + button(link, t.rcptMailButton)),
+      text: `${fill(t.rcptMailBody, { n: found.b.companyName, a: amount, d: until })}\n\n${link}`,
+    }).catch((e) => console.error("[payments] receipt email failed", e));
+  }
   let receipt: "sent" | "off" | "failed" = "off";
-  if (f.sendReceipt) {
-    const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { mobile: true, alertPrefs: true } });
-    // Ossama's rule (2026-12-27): only when the plan includes WhatsApp and
-    // the owner switched payment receipts on.
+  if (f.sendReceipt && owner) {
     const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, planId: true, propertyKind: true } });
-    const allowed = Boolean(owner && broker && readPrefs(owner.alertPrefs).rcptWa && (await waAllowedFor(broker)));
-    const lang = "ar"; // the product is Arabic-first; owners have no saved language yet
-    const r =
-      allowed && owner?.mobile
+    const allowed = receiptOnWhatsApp({ asked: true, waPlan: broker ? await waAllowedFor(broker) : false, rcptWa: readPrefs(owner.alertPrefs).rcptWa });
+    if (allowed) {
+      const r = owner.mobile
         ? await sendTemplate({
             to: owner.mobile,
             template: TEMPLATES.receipt,
@@ -334,9 +354,10 @@ export async function savePayment(
             lines: [found.b.companyName, egp(amountCents / 100, lang), until],
             alertId: saved.id,
           })
-        : { status: allowed ? ("failed" as const) : ("notSetUp" as const), error: "no mobile" };
-    receipt = r.status === "sent" ? "sent" : allowed ? "failed" : "off";
-    if (receipt === "sent") await prisma.brokerPayment.update({ where: { id: saved.id }, data: { receiptSent: true } });
+        : ({ status: "failed", error: "no mobile" } as const);
+      receipt = r.status === "sent" ? "sent" : "failed";
+      if (receipt === "sent") await prisma.brokerPayment.update({ where: { id: saved.id }, data: { receiptSent: true } });
+    }
   }
   return { until, wasPaused: found.i.paused, receipt };
 }

@@ -105,6 +105,12 @@ export function readPrefs(raw: unknown): AlertPrefs {
   return out;
 }
 
+// Payment receipt on WhatsApp (v109): only when Ops asked for it, the plan
+// includes WhatsApp and the owner switched receipts on. Email always goes.
+export function receiptOnWhatsApp(o: { asked: boolean; waPlan: boolean; rcptWa: boolean }): boolean {
+  return o.asked && o.waPlan && o.rcptWa;
+}
+
 // Email always; WhatsApp only when the person switched it on for that level.
 // Ops-only alerts never go to the owner. (The plan check is in delivery.)
 export function channelsFor(level: string, prefs: AlertPrefs): { wa: boolean; email: boolean } {
