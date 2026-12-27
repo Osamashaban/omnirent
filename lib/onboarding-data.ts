@@ -11,6 +11,8 @@ import { setupSnapshot, type SetupSnapshot } from "./home-data";
 import { ONBOARDING_DICTS, type OnboardingLang } from "./onboarding-i18n";
 import { writeOpsLog, readOpsLog, type OpsLogRow } from "./ops-log";
 import { TEMPLATES, sendTemplate } from "./whatsapp";
+import { readPrefs } from "./alert-rules";
+import { waAllowedFor } from "./alert-data";
 import {
   addDays,
   extendedTrialEnd,
@@ -317,10 +319,14 @@ export async function savePayment(
   // The receipt goes on WhatsApp only when Ops turned it on (off by default).
   let receipt: "sent" | "off" | "failed" = "off";
   if (f.sendReceipt) {
-    const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { mobile: true } });
+    const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { mobile: true, alertPrefs: true } });
+    // Ossama's rule (2026-12-27): only when the plan includes WhatsApp and
+    // the owner switched payment receipts on.
+    const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, planId: true, propertyKind: true } });
+    const allowed = Boolean(owner && broker && readPrefs(owner.alertPrefs).rcptWa && (await waAllowedFor(broker)));
     const lang = "ar"; // the product is Arabic-first; owners have no saved language yet
     const r =
-      owner?.mobile
+      allowed && owner?.mobile
         ? await sendTemplate({
             to: owner.mobile,
             template: TEMPLATES.receipt,
@@ -328,8 +334,8 @@ export async function savePayment(
             lines: [found.b.companyName, egp(amountCents / 100, lang), until],
             alertId: saved.id,
           })
-        : { status: "failed" as const, error: "no mobile" };
-    receipt = r.status === "sent" ? "sent" : "failed";
+        : { status: allowed ? ("failed" as const) : ("notSetUp" as const), error: "no mobile" };
+    receipt = r.status === "sent" ? "sent" : allowed ? "failed" : "off";
     if (receipt === "sent") await prisma.brokerPayment.update({ where: { id: saved.id }, data: { receiptSent: true } });
   }
   return { until, wasPaused: found.i.paused, receipt };

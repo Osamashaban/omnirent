@@ -42,6 +42,7 @@ import {
   readParams,
   readPrefs,
   recipients,
+  SWITCHABLE_KEYS,
   reminderDue,
   ruleFor,
   sentText,
@@ -195,7 +196,7 @@ export async function deliver(alertId: string, reminder: boolean, now = new Date
   const settings = await getSiteSettings().catch(() => null);
   const support = settings ? whatsappDisplay(settings) : "";
   // WhatsApp alerts are a plan module (design v105): without it, email only.
-  const waAllowed = settings ? accountModules(settings, a.broker, now).waAlerts : true;
+  const waAllowed = settings ? accountModules(settings, a.broker, now).waAlerts : false;
   const request = a.requestId ? await prisma.bookingRequest.findUnique({ where: { id: a.requestId }, select: { expiresAt: true } }) : null;
   const link = alertUrl(a.id);
 
@@ -779,11 +780,22 @@ export async function linkRoom(current: Parameters<typeof ownAlert>[0], id: unkn
   return { ok: true, toast: t.tLinked };
 }
 
+// Whether this account's plan (or a paid extra) includes WhatsApp alerts.
+export async function waAllowedFor(broker: { id: string; planId: string | null; propertyKind: string | null }, now = new Date()): Promise<boolean> {
+  const settings = await getSiteSettings().catch(() => null);
+  return settings ? accountModules(settings, broker, now).waAlerts : false;
+}
+
 // My profile › Alerts.
 export async function savePrefs(userId: string, key: unknown, on: unknown): Promise<boolean> {
-  if (!["impWa", "impEmail", "infWa", "infEmail"].includes(key as string) || typeof on !== "boolean") return false;
-  const u = await prisma.brokerUser.findUnique({ where: { id: userId }, select: { alertPrefs: true } });
+  if (!(SWITCHABLE_KEYS as readonly string[]).includes(key as string) || typeof on !== "boolean") return false;
+  const u = await prisma.brokerUser.findUnique({
+    where: { id: userId },
+    select: { alertPrefs: true, broker: { select: { id: true, planId: true, propertyKind: true } } },
+  });
   if (!u) return false;
+  // WhatsApp can only be switched on when the plan includes it.
+  if (on && !(await waAllowedFor(u.broker))) return false;
   const prefs = { ...readPrefs(u.alertPrefs), [key as string]: on };
   await prisma.brokerUser.update({ where: { id: userId }, data: { alertPrefs: prefs } });
   return true;
