@@ -1118,7 +1118,9 @@ export async function archiveGuest(brokerId: string, id: string, byName: string)
   if (g.archivedAt) return { ok: true };
   const today = calendarToday();
   const upcoming = await prisma.channelBooking.findFirst({
-    where: { guestId: id, status: { not: "cancelled" }, departure: { gte: new Date(today) } },
+    // Same rule as the profile's upcoming stays: not cancelled, not checked
+    // out, and not over yet.
+    where: { guestId: id, status: { not: "cancelled" }, checkedOutAt: null, departure: { gte: new Date(today) } },
     orderBy: { arrival: "asc" },
     select: { id: true },
   });

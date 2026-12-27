@@ -78,7 +78,7 @@ test("guests: each archive action checks the signed-in owner, the Guests area, t
 test("guests: can't archive while a stay is current or coming; archiving keeps every other field", () => {
   const data = src("lib/booking-data.ts");
   const b = fnBody(data, "archiveGuest");
-  assert.match(b, /status: \{ not: "cancelled" \}, departure: \{ gte: new Date\(today\) \}/);
+  assert.match(b, /status: \{ not: "cancelled" \}, checkedOutAt: null, departure: \{ gte: new Date\(today\) \}/);
   assert.match(b, /if \(upcoming\) return \{ ok: false, error: "upcoming", next: upcoming\.id \};/);
   assert.match(b, /data: \{ archivedAt: new Date\(\), archivedByName: byName\.slice\(0, 120\) \}/);
   // Nothing personal is cleared: no name/phone/email wipe as the old delete did.
