@@ -10,9 +10,11 @@ import type { Lang } from "./i18n";
 export const esc = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function layout(lang: Lang, body: string, selfSignup = false) {
+export function layout(lang: Lang, body: string, selfSignup = false, footerHtml?: string) {
   const dir = lang === "ar" ? "rtl" : "ltr";
-  const footer = selfSignup
+  const footer = footerHtml
+    ? footerHtml
+    : selfSignup
     ? lang === "ar"
       ? "Omnirent<br>وصلتك هذه الرسالة لأنك أنشأت حساباً على getomnirent.com."
       : "Omnirent<br>You got this email because you signed up on getomnirent.com."

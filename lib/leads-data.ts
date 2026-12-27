@@ -91,7 +91,7 @@ export async function housekeeping(now = new Date()): Promise<void> {
 }
 
 export async function newLeadsCount(): Promise<number> {
-  return prisma.lead.count({ where: { status: "new" } });
+  return prisma.lead.count({ where: { status: "new", archivedAt: null } });
 }
 
 const noteKind = (k: string): LeadNoteView["kind"] => (k === "status" || k === "converted" ? k : "note");
@@ -122,6 +122,8 @@ export async function loadLeads(now = new Date()) {
     ownerId: l.ownerId,
     account: l.broker ? { id: l.broker.id, name: l.broker.companyName } : null,
     notes: l.notes.map((n) => ({ at: n.createdAt.toISOString(), by: n.byName, kind: noteKind(n.kind), text: n.text })),
+    archivedAt: l.archivedAt ? l.archivedAt.toISOString() : null,
+    archivedBy: l.archivedByName,
   }));
 
   // The team: active Ops users whose role has Leads, plus anyone who still
@@ -167,15 +169,17 @@ export async function saveNote(id: string, me: Me, text: string): Promise<boolea
   return true;
 }
 
-// For when the person asks us to delete their data: the lead and its notes
-// go for good. Their verified code rows go too, so the housekeeping can't
-// bring the lead back from an unfinished sign-up.
-export async function deleteLead(id: string): Promise<boolean> {
-  const lead = await prisma.lead.findUnique({ where: { id }, select: { mobile: true, brokerId: true } });
-  if (!lead) return false;
-  await prisma.$transaction([
-    prisma.lead.delete({ where: { id } }),
-    ...(lead.brokerId ? [] : [prisma.phoneCode.deleteMany({ where: { phone: lead.mobile, usedAt: null } })]),
-  ]);
-  return true;
+// Archive a lead (Claude Design LeadArchive, v108; Ossama chose archive only,
+// so there is no delete-for-good button). It leaves the lists and the
+// late-leads banner, keeps its notes, and the 12-month clean-up above still
+// removes it.
+export async function archiveLead(id: string, me: Me): Promise<boolean> {
+  const r = await prisma.lead.updateMany({ where: { id, archivedAt: null }, data: { archivedAt: new Date(), archivedByName: me.name.slice(0, 120) } });
+  if (r.count === 1) return true;
+  return (await prisma.lead.count({ where: { id } })) === 1;
+}
+
+export async function restoreLead(id: string): Promise<boolean> {
+  const r = await prisma.lead.updateMany({ where: { id }, data: { archivedAt: null, archivedByName: "" } });
+  return r.count === 1;
 }

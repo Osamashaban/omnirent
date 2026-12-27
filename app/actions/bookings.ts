@@ -19,7 +19,8 @@ import {
   setStage,
   confirmBooking,
   createDirect,
-  deleteGuestData,
+  archiveGuest,
+  restoreGuest,
   changeDirectDates,
   editDirect,
   loadBookings,
@@ -39,7 +40,7 @@ import { pullFeed } from "@/lib/channel-data";
 import { nightPrices } from "@/lib/calendar-data";
 import { prisma } from "@/lib/db";
 
-type Fail = { ok: false; error: "signedOut" | "failed" | "noRole" | ActionError | "reason" | "number" | "upcoming"; due?: number; guest?: string };
+type Fail = { ok: false; error: "signedOut" | "failed" | "noRole" | ActionError | "reason" | "number" | "upcoming"; due?: number; guest?: string; booking?: string };
 const signedOut: Fail = { ok: false, error: "signedOut" };
 const failed: Fail = { ok: false, error: "failed" };
 type Done = { ok: true; data: BookingsData };
@@ -335,12 +336,24 @@ export async function mergeGuestProfiles(keepId: unknown, dropId: unknown): Prom
   return { ok: true, data: await fresh(current) };
 }
 
-export async function deleteGuestPersonalData(id: unknown): Promise<Done | Fail> {
+// Archive a guest (Claude Design GuestArchive). Not while they have a current
+// or upcoming booking: the answer then names that booking.
+export async function archiveGuestProfile(id: unknown): Promise<Done | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
   if (!may(current, "guests") || !(await guestInScope(current, id))) return notAllowed;
   if (!isRowId(id)) return failed;
-  const r = await deleteGuestData(current.broker.id, id);
-  if (!r.ok) return { ok: false, error: r.error ?? "failed" };
+  const r = await archiveGuest(current.broker.id, id, current.user.name);
+  if (!r.ok) return { ok: false, error: r.error ?? "failed", booking: r.next };
+  return { ok: true, data: await fresh(current) };
+}
+
+// Bring an archived guest back into the list (also the toast's Undo).
+export async function restoreGuestProfile(id: unknown): Promise<Done | Fail> {
+  const current = await getCurrentBroker();
+  if (!current) return signedOut;
+  if (!may(current, "guests") || !(await guestInScope(current, id))) return notAllowed;
+  if (!isRowId(id)) return failed;
+  if (!(await restoreGuest(current.broker.id, id))) return failed;
   return { ok: true, data: await fresh(current) };
 }

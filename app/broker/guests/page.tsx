@@ -21,7 +21,7 @@ export default async function BrokerGuestsPage() {
   return (
     <>
       <BrokerMenuBar current={current} lang={lang} p={PROPERTY_DICTS[lang]} title={t.guests} section="guests" />
-      <GuestsApp lang={lang} data={data} />
+      <GuestsApp lang={lang} data={data} readOnly={current.access.areas.guests !== "edit"} />
     </>
   );
 }

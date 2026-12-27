@@ -9,7 +9,8 @@ export type LeadStatus = (typeof STATUSES)[number];
 // Ops can pick these; "converted" is set only when the person signs up.
 export const PICKABLE: LeadStatus[] = ["new", "contacted", "lost"];
 
-export const TABS = ["new", "contacted", "converted", "lost", "all"] as const;
+// "archived" (Claude Design LeadArchive, v108): archived leads show only there.
+export const TABS = ["new", "contacted", "converted", "lost", "all", "archived"] as const;
 export type LeadTab = (typeof TABS)[number];
 
 export type LeadSource = "landing" | "signup";
@@ -44,18 +45,31 @@ export type LeadView = {
   ownerId: string | null;
   account: { id: string; name: string } | null;
   notes: LeadNoteView[];
+  archivedAt: string | null;
+  archivedBy: string;
 };
 
 export function isStatus(v: unknown): v is LeadStatus {
   return typeof v === "string" && (STATUSES as readonly string[]).includes(v);
 }
 
-export function inTab(tab: LeadTab, l: Pick<LeadView, "status">): boolean {
+// Archived leads leave every status tab and All, and show only under Archived.
+export function inTab(tab: LeadTab, l: Pick<LeadView, "status" | "archivedAt">): boolean {
+  if (tab === "archived") return !!l.archivedAt;
+  if (l.archivedAt) return false;
   return tab === "all" || l.status === tab;
 }
 
-export function isStale(l: Pick<LeadView, "status" | "at">, now: Date): boolean {
-  return l.status === "new" && now.getTime() - new Date(l.at).getTime() > STALE_MS;
+// An archived lead never counts as late (it leaves the late-leads banner).
+export function isStale(l: Pick<LeadView, "status" | "at" | "archivedAt">, now: Date): boolean {
+  return !l.archivedAt && l.status === "new" && now.getTime() - new Date(l.at).getTime() > STALE_MS;
+}
+
+// When the 12-month clean-up removes a lead: 12 months after it came in.
+export function removedOn(at: string): Date {
+  const d = new Date(at);
+  d.setUTCMonth(d.getUTCMonth() + KEEP_MONTHS);
+  return d;
 }
 
 const squash = (s: string) => s.toLowerCase().replace(/\s/g, "");
@@ -69,7 +83,8 @@ export function matches(l: Pick<LeadView, "name" | "mobile" | "email">, q: strin
   return hay.includes(needle);
 }
 
-export function counts(list: LeadView[], now: Date) {
+export function counts(all: LeadView[], now: Date) {
+  const list = all.filter((l) => !l.archivedAt);
   const weekAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
   return {
     fresh: list.filter((l) => l.status === "new").length,
@@ -129,6 +144,11 @@ export function whatText(l: Pick<LeadView, "type" | "units" | "city">, lang: Lea
 
 export function displayName(l: Pick<LeadView, "name" | "mobile">, t: LeadsDict): string {
   return l.name || t.noName;
+}
+
+// A date without the time, Cairo: "Dec 26, 2027" / "26 ديسمبر 2027".
+export function dayText(d: Date | string, lang: LeadsLang): string {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-US", { timeZone: "Africa/Cairo", month: lang === "ar" ? "long" : "short", day: "numeric", year: "numeric" }).format(new Date(d));
 }
 
 // Cairo time: "Today 10:42", "Yesterday 18:30", "Dec 5, 14:20".
