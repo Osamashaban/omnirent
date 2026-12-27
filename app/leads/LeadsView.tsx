@@ -282,7 +282,7 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
       ) : null}
 
       {toast ? (
-        <Toast onClose={closeToast} closeLabel={t.close} place="content">
+        <Toast key={toast} onClose={closeToast} closeLabel={t.close} place="content">
           <span className="flex flex-wrap items-center gap-x-3">
             <span>{toast}</span>
             {undoId ? (

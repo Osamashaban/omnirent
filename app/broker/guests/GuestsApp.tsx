@@ -252,7 +252,7 @@ export function GuestsApp({ lang, data: initial, readOnly = false }: { lang: Lan
         />
       )}
       {ctx.toast && (
-        <Toast onClose={closeToast} closeLabel={t.close} place="content">
+        <Toast key={ctx.toast} onClose={closeToast} closeLabel={t.close} place="content">
           <span className="flex flex-wrap items-center gap-x-3">
             <span>{ctx.toast}</span>
             {undoId && (
