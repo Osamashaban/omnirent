@@ -41,7 +41,8 @@ const open = (brokerUserId: string, now: Date) => ({ brokerUserId, confirmedAt: 
 export async function emailChangeView(brokerUserId: string, now = new Date()): Promise<EmailChangeView> {
   const [pending, last] = await Promise.all([
     prisma.emailChange.findFirst({ where: open(brokerUserId, now), orderBy: { createdAt: "desc" }, select: { newEmail: true } }),
-    prisma.emailChange.findFirst({ where: { brokerUserId, confirmedAt: { not: null } }, orderBy: { confirmedAt: "desc" }, select: { confirmedAt: true } }),
+    // The note shows only while the latest change is the confirmed one.
+    prisma.emailChange.findFirst({ where: { brokerUserId }, orderBy: { createdAt: "desc" }, select: { confirmedAt: true } }),
   ]);
   return { pending: pending?.newEmail ?? null, confirmed: !pending && !!last?.confirmedAt && now.getTime() - last.confirmedAt.getTime() < CONFIRMED_NOTE_MS };
 }
