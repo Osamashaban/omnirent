@@ -398,7 +398,9 @@ test("the Account settings database change has its migration and only adds", () 
 
 test("the side menu hides areas a role lacks and always offers Settings", () => {
   const shell = read("components/broker/BrokerShell.tsx");
-  assert.match(shell, /\.filter\(\(l\) => areas\[SECTION_AREA\[l\.key\]\] !== "none"\)/);
+  // Changed deliberately 27 Dec 2026: the same filter now also hides Reviews
+  // when the plan doesn't include it (Ossama).
+  assert.match(shell, /\.filter\(\(l\) => areas\[SECTION_AREA\[l\.key\]\] !== "none" && /);
   assert.match(shell, /href="\/broker\/settings"/);
 });
 

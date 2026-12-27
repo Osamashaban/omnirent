@@ -16,6 +16,7 @@ import { CODE_LOCK_MS, CODE_MAX_WRONG, CODE_TTL_MS, newCode, sendDecision, CODE_
 import { getSiteSettings } from "./site-settings";
 import { whatsappDisplay, whatsappLinkFor } from "./trial-plans-rules";
 import { MODULES, accountModules, teamFull, type AccountModules } from "./plan-modules";
+import { RESET_DICTS, RESET_LINKS_PER_HOUR } from "./reset-link-rules";
 import { stopLink } from "./channel-data";
 import { TEAM_DICTS, fill, type TeamDict, type TeamLang } from "./team-i18n";
 import {
@@ -689,7 +690,8 @@ export async function sendPasswordLink(actor: Actor, lang: TeamLang): Promise<Te
   const t = TEAM_DICTS[lang];
   const now = new Date();
   const recent = await prisma.brokerToken.count({ where: { brokerUserId: actor.user.id, type: "RESET", createdAt: { gt: new Date(now.getTime() - 60 * 60 * 1000) } } });
-  if (recent >= 3) return { ok: false, error: t.failed };
+  // Same limit and words as the reset link page (Claude Design OwnerResetLink).
+  if (recent >= RESET_LINKS_PER_HOUR) return { ok: false, error: RESET_DICTS[lang].limit };
   const secret = newSecret();
   await prisma.$transaction([
     prisma.brokerToken.updateMany({ where: { brokerUserId: actor.user.id, type: "RESET", usedAt: null }, data: { usedAt: now } }),
