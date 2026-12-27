@@ -3,7 +3,8 @@
 // Ops › Leads (Claude Design Ops_Leads, v98): people who asked to be
 // contacted on the landing page, or verified their mobile in sign-up and
 // didn't finish. Tabs by status, source filter and search, the lead drawer
-// (WhatsApp, status, owner, notes) and deleting a lead for good.
+// (WhatsApp, status, owner, notes) and archiving a lead (Claude Design
+// LeadArchive, v108; Ossama chose archive only, so no delete-for-good button).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Toast } from "@/components/ops/Overlay";
@@ -14,6 +15,7 @@ import {
   answer,
   checkNote,
   counts,
+  dayText,
   displayName,
   fill,
   inTab,
@@ -22,6 +24,7 @@ import {
   noteText,
   num,
   prettyMobile,
+  removedOn,
   sourceLabel,
   statusLabel,
   whatText,
@@ -32,7 +35,7 @@ import {
   type LeadTab,
   type LeadView,
 } from "@/lib/leads-rules";
-import { addLeadNote, removeLead, setLeadOwner, setLeadStatus, type LeadsPage } from "@/app/actions/leads";
+import { addLeadNote, archiveLeadAction, restoreLeadAction, setLeadOwner, setLeadStatus, type LeadsPage } from "@/app/actions/leads";
 
 const btn = "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-60";
 const secondary = `${btn} h-11 border border-[#D1D5DB] bg-white text-[15px] text-[#111827]`;
@@ -85,16 +88,16 @@ const Chat = () => (
     <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
   </Svg>
 );
-const TrashIcon = () => (
+const InfoIcon = () => (
   <Svg size={16}>
-    <path d="M3 6h18" />
-    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 16v-4" />
+    <path d="M12 8h.01" />
   </Svg>
 );
 
 // canAct false (design v106 "View"): leads and notes show; status, owner,
-// new notes and delete are hidden or off.
+// new notes, archive and restore are hidden or off.
 export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLang; me: string; initial: LeadsPage; canAct?: boolean }) {
   const t = LEADS_DICTS[lang];
   const [data, setData] = useState(initial);
@@ -104,7 +107,12 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState("");
-  const closeToast = useCallback(() => setToast(""), []);
+  // The lead whose archive the toast's Undo takes back.
+  const [undoId, setUndoId] = useState<string | null>(null);
+  const closeToast = useCallback(() => {
+    setToast("");
+    setUndoId(null);
+  }, []);
 
   const now = useMemo(() => new Date(data.now), [data.now]);
   const all = data.leads;
@@ -112,18 +120,24 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
   const c = counts(all, now);
   const shown = all.filter((l) => inTab(tab, l) && match(l));
   const ownerName = (id: string | null) => data.owners.find((o) => o.id === id)?.name ?? null;
-  const tabLabels: Record<LeadTab, string> = { new: t.tabNew, contacted: t.tabContacted, converted: t.tabConverted, lost: t.tabLost, all: t.tabAll };
+  const tabLabels: Record<LeadTab, string> = { new: t.tabNew, contacted: t.tabContacted, converted: t.tabConverted, lost: t.tabLost, all: t.tabAll, archived: t.tabArchived };
   const staleText = c.stale === 1 ? t.staleOne : c.stale ? fill(t.staleMany, { n: num(c.stale) }) : "";
   const openOne = all.find((l) => l.id === open) ?? null;
 
-  const apply = (r: { ok: true; data: LeadsPage } | { ok: false }, ok: string) => {
+  const apply = (r: { ok: true; data: LeadsPage } | { ok: false }, ok: string, fail = t.failed) => {
+    setUndoId(null);
     if (r.ok) {
       setData(r.data);
       if (ok) setToast(ok);
       return true;
     }
-    setToast(t.failed);
+    setToast(fail);
     return false;
+  };
+  const undo = async () => {
+    const id = undoId;
+    if (!id) return;
+    apply(await restoreLeadAction({ id }), t.undone, t.restoreFail);
   };
 
   return (
@@ -185,6 +199,15 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
         </label>
       </div>
 
+      {tab === "archived" ? (
+        <div role="note" className="flex gap-2 text-[14px] leading-[1.6] text-[#4B5563]">
+          <span className="flex pt-0.5">
+            <InfoIcon />
+          </span>
+          <span>{t.archNote}</span>
+        </div>
+      ) : null}
+
       {shown.length ? (
         <ul className="m-0 flex flex-col gap-2.5 p-0">
           {shown.map((l) => {
@@ -208,6 +231,7 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
                   <span className="text-[12px] text-[#6B7280]">
                     {sourceLabel(l.source, t)} · {whenText(l.at, now, lang)}
                   </span>
+                  {l.archivedAt ? <span className="text-[12px] text-[#6B7280]">{fill(t.removedOnShort, { d: dayText(removedOn(l.at), lang) })}</span> : null}
                 </div>
                 <div className="flex flex-wrap items-start gap-1.5 min-[900px]:flex-col min-[900px]:items-end">
                   <span className={`${pill} ${ST_STYLE[l.status]}`}>{statusLabel(l.status, t)}</span>
@@ -223,8 +247,10 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
           <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#EAF3DE] text-[#3B6D11]">
             <CircleCheck size={24} />
           </span>
-          <h2 className="m-0 text-[19px] font-bold">{all.length === 0 ? t.emptyNoneTitle : t.emptyTitle}</h2>
-          <p className="m-0 max-w-[460px] text-[15px] leading-[1.6] text-[#4B5563]">{all.length === 0 ? t.emptyNone : q ? t.emptySearch : t.emptyTab}</p>
+          <h2 className="m-0 text-[19px] font-bold">{all.length === 0 ? t.emptyNoneTitle : tab === "archived" && !q ? t.archEmptyTitle : t.emptyTitle}</h2>
+          <p className="m-0 max-w-[460px] text-[15px] leading-[1.6] text-[#4B5563]">
+            {all.length === 0 ? t.emptyNone : q ? t.emptySearch : tab === "archived" ? t.archEmpty : t.emptyTab}
+          </p>
         </div>
       )}
 
@@ -240,8 +266,15 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
           onStatus={async (status) => apply(await setLeadStatus({ id: openOne.id, status }), t.saved)}
           onOwner={async (ownerId) => apply(await setLeadOwner({ id: openOne.id, ownerId }), t.saved)}
           onNote={async (text) => apply(await addLeadNote({ id: openOne.id, text }), t.noteSaved)}
-          onDelete={async () => {
-            if (apply(await removeLead({ id: openOne.id }), t.deleted)) setOpen(null);
+          onArchive={async () => {
+            const id = openOne.id;
+            if (apply(await archiveLeadAction({ id }), t.archived, t.archFail)) {
+              setOpen(null);
+              setUndoId(id);
+            }
+          }}
+          onRestore={async () => {
+            if (apply(await restoreLeadAction({ id: openOne.id }), fill(t.restored, { s: statusLabel(openOne.status, t) }), t.restoreFail)) setOpen(null);
           }}
           me={me}
           canAct={canAct}
@@ -249,8 +282,15 @@ export function LeadsView({ lang, me, initial, canAct = true }: { lang: LeadsLan
       ) : null}
 
       {toast ? (
-        <Toast onClose={closeToast} closeLabel={t.close} place="content">
-          {toast}
+        <Toast key={toast} onClose={closeToast} closeLabel={t.close} place="content">
+          <span className="flex flex-wrap items-center gap-x-3">
+            <span>{toast}</span>
+            {undoId ? (
+              <button type="button" onClick={undo} className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-bold text-[#A3E635]">
+                {t.undo}
+              </button>
+            ) : null}
+          </span>
         </Toast>
       ) : null}
     </>
@@ -275,7 +315,8 @@ function LeadDrawer({
   onStatus,
   onOwner,
   onNote,
-  onDelete,
+  onArchive,
+  onRestore,
   canAct,
 }: {
   canAct: boolean;
@@ -289,7 +330,8 @@ function LeadDrawer({
   onStatus: (s: LeadStatus) => Promise<boolean>;
   onOwner: (id: string | null) => Promise<boolean>;
   onNote: (text: string) => Promise<boolean>;
-  onDelete: () => Promise<void>;
+  onArchive: () => Promise<void>;
+  onRestore: () => Promise<void>;
 }) {
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
@@ -297,7 +339,12 @@ function LeadDrawer({
   const [ask, setAsk] = useState(false);
   useEscape(ask ? () => setAsk(false) : onClose);
   const name = displayName(l, t);
-  const notes = [...l.notes].reverse();
+  const archived = !!l.archivedAt;
+  const removed = dayText(removedOn(l.at), lang);
+  // The archive shows in the history as "Archived by {b}." while archived.
+  const notes = [...l.notes, ...(l.archivedAt ? [{ at: l.archivedAt, by: l.archivedBy, kind: "note" as const, text: fill(t.archivedBy, { b: l.archivedBy || t.system }) }] : [])]
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .reverse();
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true);
     try {
@@ -314,6 +361,7 @@ function LeadDrawer({
     ...(l.city ? ([[t.city, answer(l.city, lang)]] as [string, React.ReactNode][]) : []),
     ...(l.platforms.length ? ([[t.listsOn, l.platforms.map((p) => answer(p, lang)).join(", ")]] as [string, React.ReactNode][]) : []),
     ...(l.lang ? ([[t.language, l.lang === "en" ? t.langEn : t.langAr]] as [string, React.ReactNode][]) : []),
+    [t.removedOn, removed],
   ];
 
   return (
@@ -335,6 +383,14 @@ function LeadDrawer({
           </button>
         </div>
         <div className="flex flex-1 flex-col gap-[18px] overflow-y-auto px-5 py-[18px]">
+          {archived ? (
+            <div role="note" className="flex gap-2.5 rounded-[10px] border border-[#D1D5DB] bg-[#F3F4F6] px-3.5 py-3 text-[14px] leading-[1.6] text-[#374151]">
+              <span className="flex pt-0.5">
+                <InfoIcon />
+              </span>
+              <span>{fill(t.archTxt, { d: dayText(l.archivedAt!, lang), b: l.archivedBy || t.system, x: removed })}</span>
+            </div>
+          ) : null}
           <a href={whatsappLink(l.mobile)} target="_blank" rel="noopener noreferrer" className={`${btn} h-11 bg-[#54821C] text-[15px] text-white no-underline`}>
             <Chat />
             {t.whatsapp}
@@ -360,7 +416,7 @@ function LeadDrawer({
             </div>
           ) : null}
 
-          {canAct && l.status !== "converted" ? (
+          {canAct && !archived && l.status !== "converted" ? (
             <div className="flex flex-col gap-2">
               <span className="text-[14px] font-semibold">{t.status}</span>
               <div className="flex flex-wrap gap-2">
@@ -376,7 +432,7 @@ function LeadDrawer({
 
           <label className="flex flex-col gap-2">
             <span className="text-[14px] font-semibold">{t.owner}</span>
-            <select value={l.ownerId ?? ""} disabled={busy || !canAct} onChange={(e) => run(() => onOwner(e.target.value || null))} className={input}>
+            <select value={l.ownerId ?? ""} disabled={busy || !canAct || archived} onChange={(e) => run(() => onOwner(e.target.value || null))} className={input}>
               <option value="">{t.unassigned}</option>
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -386,7 +442,7 @@ function LeadDrawer({
             </select>
           </label>
 
-          {canAct && (
+          {canAct && !archived && (
           <div className="flex flex-col gap-2">
             <label htmlFor="lead-note" className="text-[14px] font-semibold">
               {t.addNote}
@@ -445,31 +501,36 @@ function LeadDrawer({
           </div>
         </div>
         {canAct && (
-        <div className="border-t border-[#E5E7EB] px-5 py-4">
-          <button type="button" onClick={() => setAsk(true)} className={`${btn} h-10 border border-[#FCA5A5] bg-white px-3 text-[14px] text-[#B91C1C]`}>
-            <TrashIcon />
-            {t.deleteLead}
-          </button>
-        </div>
+          <div className="border-t border-[#E5E7EB] px-5 py-4">
+            {archived ? (
+              <button type="button" disabled={busy} onClick={() => run(onRestore)} className={`${btn} h-10 bg-[#54821C] px-4 text-[14px] text-white`}>
+                {t.restore}
+              </button>
+            ) : (
+              <button type="button" onClick={() => setAsk(true)} className={`${btn} h-10 border border-[#D1D5DB] bg-white px-4 text-[14px] text-[#111827]`}>
+                {t.archive}
+              </button>
+            )}
+          </div>
         )}
       </section>
 
       {ask ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(17,24,39,0.45)] p-4" onClick={(e) => (e.stopPropagation(), setAsk(false))}>
-          <section role="alertdialog" aria-modal="true" aria-label={t.deleteTitle} onClick={(e) => e.stopPropagation()} className="flex w-full max-w-[460px] flex-col rounded-2xl bg-white shadow-[0_20px_50px_rgba(0,0,0,0.25)]">
+          <section role="alertdialog" aria-modal="true" aria-label={t.archTitle} onClick={(e) => e.stopPropagation()} className="flex w-full max-w-[460px] flex-col rounded-2xl bg-white shadow-[0_20px_50px_rgba(0,0,0,0.25)]">
             <div className="flex items-start gap-3 border-b border-[#E5E7EB] px-5 py-4">
-              <h2 className="m-0 flex-1 text-[18px] font-bold">{t.deleteTitle}</h2>
+              <h2 className="m-0 flex-1 text-[18px] font-bold">{t.archTitle}</h2>
               <button type="button" onClick={() => setAsk(false)} aria-label={t.close} className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-[#4B5563]">
                 <XIcon />
               </button>
             </div>
             <div className="flex flex-col gap-3 px-5 py-4 text-[14px] leading-[1.6]">
               <strong>{name}</strong>
-              <p className="m-0 text-[#374151]">{t.deleteBody}</p>
+              <p className="m-0 text-[#374151]">{fill(t.archBody, { x: removed })}</p>
             </div>
             <div className="flex gap-3 border-t border-[#E5E7EB] px-5 py-4">
-              <button type="button" disabled={busy} onClick={() => run(onDelete)} className={`${btn} h-11 flex-1 border border-[#FCA5A5] bg-white text-[15px] text-[#B91C1C]`}>
-                {t.deleteGo}
+              <button type="button" disabled={busy} onClick={() => run(onArchive)} className={`${btn} h-11 flex-1 bg-[#54821C] text-[15px] text-white`}>
+                {t.archive}
               </button>
               <button type="button" onClick={() => setAsk(false)} className={secondary}>
                 {t.cancel}

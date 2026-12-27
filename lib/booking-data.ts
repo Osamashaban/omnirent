@@ -149,6 +149,10 @@ export type GuestView = {
   docNumber: string;
   note: string;
   dupOf: string | null;
+  // Archived guests (Claude Design GuestArchive) leave the list, search and
+  // the new-booking guest picker; the Don't rent warning still works.
+  archivedOn: string | null;
+  archivedBy: string;
 };
 
 export type UnitOption = {
@@ -367,6 +371,8 @@ export async function loadBookings(brokerId: string, names: { direct: string; de
       docNumber: g.docNumber,
       note: g.note,
       dupOf: g.deletedAt ? null : ((keys.get(g.phoneKey) ?? []).find((id) => id !== g.id) ?? null),
+      archivedOn: g.archivedAt ? iso(g.archivedAt) : null,
+      archivedBy: g.archivedByName,
     })),
     properties: props.filter((p) => !p.archivedAt).map((p) => ({ id: p.id, name: p.nickname })),
     units: options,
@@ -498,6 +504,8 @@ export async function createDirect(
       (await tx.guest.create({
         data: { brokerId, name: f.guestName.trim().slice(0, 120), phone: f.guestPhone.trim().slice(0, 40), phoneKey: phoneKey(f.guestPhone), country: "EG" },
       }));
+    // A new booking restores an archived guest (Claude Design GuestArchive).
+    if (guest?.archivedAt) await tx.guest.update({ where: { id: guest.id }, data: { archivedAt: null, archivedByName: "" } });
     const b = await tx.channelBooking.create({
       data: {
         brokerId,
@@ -963,7 +971,8 @@ export async function afterRevision(bookingId: string, rev: Revision, before: { 
       guestId = found.id;
       await prisma.guest.update({
         where: { id: found.id },
-        data: { phone: found.phone || d.phone, phoneKey: found.phoneKey || phoneKey(d.phone), email: found.email || d.email, country: found.country || d.country },
+        // A new booking restores an archived guest (Claude Design GuestArchive).
+        data: { phone: found.phone || d.phone, phoneKey: found.phoneKey || phoneKey(d.phone), email: found.email || d.email, country: found.country || d.country, archivedAt: null, archivedByName: "" },
       });
     } else {
       const g = await prisma.guest.create({
@@ -1100,20 +1109,27 @@ export async function mergeGuests(brokerId: string, keepId: string, dropId: stri
   return { ok: true };
 }
 
-// Delete a guest's personal data at their request. Not while they have a
-// current or upcoming booking. Bookings and amounts stay, without a name.
-export async function deleteGuestData(brokerId: string, id: string): Promise<{ ok: boolean; error?: "notFound" | "upcoming" }> {
+// Archive a guest (Claude Design GuestArchive; Ossama chose archive only, no
+// deleting for good). Not while they have a current or upcoming booking.
+// Stays, payments, notes and the Don't rent warning are kept.
+export async function archiveGuest(brokerId: string, id: string, byName: string): Promise<{ ok: boolean; error?: "notFound" | "upcoming"; next?: string }> {
   const g = await ownGuest(brokerId, id);
   if (!g || g.deletedAt) return { ok: false, error: "notFound" };
+  if (g.archivedAt) return { ok: true };
   const today = calendarToday();
-  const upcoming = await prisma.channelBooking.count({ where: { guestId: id, status: { not: "cancelled" }, departure: { gte: new Date(today) } } });
-  if (upcoming) return { ok: false, error: "upcoming" };
-  await prisma.$transaction([
-    prisma.guest.update({
-      where: { id },
-      data: { name: "", phone: "", phoneKey: "", email: "", emailKind: "", country: "", docType: "", docNumber: "", note: "", vip: false, blocked: false, blockReason: "", deletedAt: new Date() },
-    }),
-    prisma.channelBooking.updateMany({ where: { guestId: id }, data: { guest: "", guestRequest: "", arrivalTime: "" } }),
-  ]);
+  const upcoming = await prisma.channelBooking.findFirst({
+    // Same rule as the profile's upcoming stays: not cancelled, not checked
+    // out, and not over yet.
+    where: { guestId: id, status: { not: "cancelled" }, checkedOutAt: null, departure: { gte: new Date(today) } },
+    orderBy: { arrival: "asc" },
+    select: { id: true },
+  });
+  if (upcoming) return { ok: false, error: "upcoming", next: upcoming.id };
+  await prisma.guest.update({ where: { id }, data: { archivedAt: new Date(), archivedByName: byName.slice(0, 120) } });
   return { ok: true };
+}
+
+export async function restoreGuest(brokerId: string, id: string): Promise<boolean> {
+  const r = await prisma.guest.updateMany({ where: { id, brokerId, mergedIntoId: null, deletedAt: null }, data: { archivedAt: null, archivedByName: "" } });
+  return r.count === 1;
 }

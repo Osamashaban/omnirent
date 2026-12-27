@@ -306,7 +306,8 @@ test("only roles with the module can open the pages, and every Leads action chec
   // Design v106: changing anything needs "view and act", not only access.
   assert.match(src, /canAct\(user\.actKeys, "leads"\)/);
   const bodies = src.split(/\nexport async function /).slice(1);
-  assert.equal(bodies.length, 4);
+  // v108: delete for good became archive + restore (Ossama chose archive only).
+  assert.equal(bodies.length, 5);
   for (const b of bodies) {
     const name = b.slice(0, b.indexOf("("));
     assert.match(b, /\): Promise<Done> \{\n\s*const me = await member\(\);\s*\n\s*if \(!me\) return signedOut;/, name);
@@ -321,8 +322,10 @@ test("signing up with a lead's mobile moves the lead to Signed up", () => {
   assert.match(route, /await convertLeads\(phone, user\.broker\)/);
   const data = read("lib/leads-data.ts");
   assert.match(data, /status: "converted", brokerId: broker\.id/);
-  // Deleting a lead also removes its unfinished sign-up codes, so it can't come back.
-  assert.match(data.slice(data.indexOf("export async function deleteLead")), /phoneCode\.deleteMany\(\{ where: \{ phone: lead\.mobile, usedAt: null \} \}\)/);
+  // v108: Ops can no longer delete a lead for good (Ossama chose archive
+  // only); the 12-month clean-up is the only thing that removes leads.
+  assert.doesNotMatch(data, /prisma\.lead\.delete\(/);
+  assert.equal((data.match(/prisma\.lead\.deleteMany\(/g) ?? []).length, 1);
 });
 
 // ------------------------------------------------------ Landing page v2

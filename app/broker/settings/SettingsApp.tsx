@@ -56,6 +56,9 @@ import {
   UserPlus,
 } from "@/components/broker/team-icons";
 import { PauseBanner } from "@/components/broker/Paused";
+import { askEmailChange, cancelMyEmailChange, resendEmailChangeLink } from "@/app/actions/email-change";
+import { EMAIL_CHANGE_DICTS, checkForm, type FieldErrors } from "@/lib/email-change-rules";
+import type { EmailChangeView } from "@/lib/email-change";
 
 type Tab = "team" | "roles" | "billing" | "profile";
 type Errors = Record<string, string>;
@@ -157,7 +160,21 @@ function Dialog({ title, width, onClose, closeLabel, footer, children }: { title
   );
 }
 
-export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { lang: Lang; initial: SettingsData; startTab: Tab; alertPrefs: AlertPrefs; waFrom: string }) {
+export function SettingsApp({
+  lang,
+  initial,
+  startTab,
+  alertPrefs,
+  waFrom,
+  emailChange,
+}: {
+  lang: Lang;
+  initial: SettingsData;
+  startTab: Tab;
+  alertPrefs: AlertPrefs;
+  waFrom: string;
+  emailChange: EmailChangeView;
+}) {
   const t: TeamDict = TEAM_DICTS[lang];
   const router = useRouter();
   const path = usePathname();
@@ -427,14 +444,7 @@ export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { l
                     <Err text={errs.pmob} />
                   </div>
                 </div>
-                <div className="flex flex-wrap items-end gap-2.5">
-                  <div className="flex flex-[1_1_220px] flex-col gap-1.5">
-                    <label htmlFor="pmail" className="text-[14px] font-semibold">
-                      {t.emailSignIn}
-                    </label>
-                    <input id="pmail" value={data.me.email} readOnly dir="ltr" className="h-11 w-full rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 text-start text-[15px] text-[#111827]" />
-                  </div>
-                </div>
+                <SignInEmail lang={lang} email={data.me.email} initial={emailChange} closeLabel={t.close} onToast={setToast} />
                 <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                   <legend className="pb-2 text-[14px] font-semibold">{t.language}</legend>
                   <div className="flex gap-2">
@@ -714,7 +724,7 @@ export function SettingsApp({ lang, initial, startTab, alertPrefs, waFrom }: { l
       )}
 
       {toast && (
-        <Toast onClose={clearToast} closeLabel={t.close} place="content">
+        <Toast key={toast} onClose={clearToast} closeLabel={t.close} place="content">
           {toast}
         </Toast>
       )}
@@ -1206,3 +1216,187 @@ const IncLock = () =>
       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
     </>,
   );
+
+// My profile › Sign-in email (Claude Design ProfileEmail, v108): the current
+// email with "Change email", the waiting box while the link is out (resend,
+// cancel), the confirmed note, and the two dialogs.
+function SignInEmail({ lang, email, initial, closeLabel, onToast }: { lang: Lang; email: string; initial: EmailChangeView; closeLabel: string; onToast: (s: string) => void }) {
+  const t = EMAIL_CHANGE_DICTS[lang];
+  const [view, setView] = useState(initial);
+  useEffect(() => setView(initial), [initial]);
+  const [dlg, setDlg] = useState<"change" | "cancel" | null>(null);
+  const [pw, setPw] = useState("");
+  const [to, setTo] = useState("");
+  const [errs, setErrs] = useState<FieldErrors>({});
+  const [resendErr, setResendErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const close = () => {
+    setDlg(null);
+    setErrs({});
+    setPw("");
+  };
+  async function go(call: () => ReturnType<typeof askEmailChange>, onFail: (e: FieldErrors) => void) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await call();
+      if (r.ok) {
+        setView(r.view);
+        onToast(r.toast);
+        setResendErr("");
+        close();
+        setTo("");
+      } else if (r.signedOut) window.location.reload();
+      else onFail(r.errors);
+    } catch {
+      onFail({ form: t.errSend });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const bold = (s: string) => (
+    <strong dir="ltr" className="inline-block [unicode-bidi:isolate]">
+      {s}
+    </strong>
+  );
+  const parts = (text: string, vals: Record<string, React.ReactNode>) =>
+    text.split(/(\{\w+\})/).map((x, i) => {
+      const k = x.match(/^\{(\w+)\}$/)?.[1];
+      return <span key={i}>{k && k in vals ? vals[k] : x}</span>;
+    });
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-[#F3F4F6] pt-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <div className="flex-[1_1_200px]">
+          <div className="text-[13px] text-[#6B7280]">{t.signInEmail}</div>
+          <div className="mt-0.5 text-[15px] font-semibold">
+            <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+              {email}
+            </span>
+          </div>
+        </div>
+        {!view.pending && (
+          <button type="button" onClick={() => setDlg("change")} className={B.secondary}>
+            {t.change}
+          </button>
+        )}
+      </div>
+      {view.pending && (
+        <div role="status" className="flex flex-col gap-2.5 rounded-[10px] border border-[#FCD34D] bg-[#FFFBEB] px-4 py-3.5 text-[#78350F]">
+          <div className="text-[14px] leading-[1.7]">
+            <strong>{t.pendingTitle}</strong>
+            <br />
+            {parts(t.pendingBody, { n: bold(view.pending), c: <span dir="ltr" className="inline-block [unicode-bidi:isolate]">{email}</span> })}
+          </div>
+          <Err text={resendErr} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => go(() => resendEmailChangeLink(), (e) => setResendErr(e.form ?? t.errSend))} className={B.secondary}>
+              {t.resend}
+            </button>
+            <button type="button" onClick={() => setDlg("cancel")} className={`${btn} h-11 border-0 bg-transparent px-4 text-[15px] text-[#B91C1C]`}>
+              {t.cancelChange}
+            </button>
+          </div>
+        </div>
+      )}
+      {view.confirmed && (
+        <div role="status" className="rounded-[10px] border border-[#86EFAC] bg-[#F0FDF4] px-4 py-3.5 text-[14px] leading-[1.7] text-[#14532D]">
+          {parts(t.confirmedNote, { c: bold(email) })}
+        </div>
+      )}
+
+      {dlg === "change" && (
+        <Dialog
+          title={t.dlgTitle}
+          width={480}
+          onClose={close}
+          closeLabel={closeLabel}
+          footer={
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  // The form's own checks show at once; the server checks again.
+                  const local = checkForm({ password: pw, email: to }, email, lang);
+                  if (local.pw || local.em) return setErrs(local);
+                  go(() => askEmailChange({ password: pw, email: to }), setErrs);
+                }}
+                className={B.primary}
+              >
+                {t.send}
+              </button>
+              <button type="button" onClick={close} className={B.secondary}>
+                {t.cancel}
+              </button>
+            </>
+          }
+        >
+          <p className="m-0 text-[14px] leading-[1.7] text-[#374151]">{t.dlgBody}</p>
+          {errs.form && (
+            <div role="alert" className="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-[14px] leading-[1.6] text-[#991B1B]">
+              {errs.form}
+            </div>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="ecpw" className="text-[14px] font-semibold">
+              {t.currentPw}
+            </label>
+            <input
+              id="ecpw"
+              type="password"
+              autoComplete="current-password"
+              value={pw}
+              onChange={(e) => {
+                setPw(e.target.value);
+                setErrs((x) => ({ ...x, pw: "" }));
+              }}
+              className={input(Boolean(errs.pw))}
+            />
+            <Err text={errs.pw} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="ecem" className="text-[14px] font-semibold">
+              {t.newEmail}
+            </label>
+            <input
+              id="ecem"
+              type="email"
+              dir="ltr"
+              autoComplete="email"
+              value={to}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setErrs((x) => ({ ...x, em: "" }));
+              }}
+              className={`${input(Boolean(errs.em))} text-start`}
+            />
+            <Err text={errs.em} />
+          </div>
+        </Dialog>
+      )}
+      {dlg === "cancel" && (
+        <Dialog
+          title={t.cancelTitle}
+          width={440}
+          onClose={close}
+          closeLabel={closeLabel}
+          footer={
+            <>
+              <button type="button" disabled={busy} onClick={() => go(() => cancelMyEmailChange(), () => onToast(t.errSend))} className={B.danger}>
+                {t.cancelChange}
+              </button>
+              <button type="button" onClick={close} className={B.secondary}>
+                {t.back}
+              </button>
+            </>
+          }
+        >
+          <p className="m-0 text-[14px] leading-[1.7] text-[#374151]">{t.cancelBody}</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -51,6 +51,7 @@ export const PILL = {
   soon: "bg-[#FEE2E2] text-[#B91C1C]",
   later: "bg-[#FEF3C7] text-[#92400E]",
   request: "bg-[#FEF3C7] text-[#92400E]",
+  archived: "bg-[#F3F4F6] text-[#374151]",
 } as const;
 
 export function Pill({ tone, children }: { tone: keyof typeof PILL; children: React.ReactNode }) {
