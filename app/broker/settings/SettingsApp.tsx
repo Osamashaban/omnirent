@@ -57,7 +57,7 @@ import {
 } from "@/components/broker/team-icons";
 import { PauseBanner } from "@/components/broker/Paused";
 import { askEmailChange, cancelMyEmailChange, resendEmailChangeLink } from "@/app/actions/email-change";
-import { EMAIL_CHANGE_DICTS, type FieldErrors } from "@/lib/email-change-rules";
+import { EMAIL_CHANGE_DICTS, checkForm, type FieldErrors } from "@/lib/email-change-rules";
 import type { EmailChangeView } from "@/lib/email-change";
 
 type Tab = "team" | "roles" | "billing" | "profile";
@@ -724,7 +724,7 @@ export function SettingsApp({
       )}
 
       {toast && (
-        <Toast onClose={clearToast} closeLabel={t.close} place="content">
+        <Toast key={toast} onClose={clearToast} closeLabel={t.close} place="content">
           {toast}
         </Toast>
       )}
@@ -1315,7 +1315,17 @@ function SignInEmail({ lang, email, initial, closeLabel, onToast }: { lang: Lang
           closeLabel={closeLabel}
           footer={
             <>
-              <button type="button" disabled={busy} onClick={() => go(() => askEmailChange({ password: pw, email: to }), setErrs)} className={B.primary}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  // The form's own checks show at once; the server checks again.
+                  const local = checkForm({ password: pw, email: to }, email, lang);
+                  if (local.pw || local.em) return setErrs(local);
+                  go(() => askEmailChange({ password: pw, email: to }), setErrs);
+                }}
+                className={B.primary}
+              >
                 {t.send}
               </button>
               <button type="button" onClick={close} className={B.secondary}>
