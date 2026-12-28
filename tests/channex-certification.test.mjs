@@ -22,6 +22,7 @@ import {
   mergeAri,
   readyToSend,
   shouldRetry,
+  stayNights,
   taskIds,
   warningsOf,
 } from "../lib/ari-queue-rules.ts";
@@ -247,7 +248,9 @@ test("calendar saves and bookings go through the queue, not straight to Channex"
   assert.match(actions, /sendAfterHold\(current\.broker\.id\)/);
   assert.doesNotMatch(actions, /pushRestrictions|pushAvailability|channex\(/);
   const bookings = read("lib/booking-data.ts");
-  const push = bookings.slice(bookings.indexOf("export async function pushNights"), bookings.indexOf("\n}\n", bookings.indexOf("export async function pushNights")));
+  const nights = bookings.slice(bookings.indexOf("export async function pushNights"), bookings.indexOf("\n}\n", bookings.indexOf("export async function pushNights")));
+  assert.match(nights, /pushRanges\(/);
+  const push = bookings.slice(bookings.indexOf("export async function pushRanges"), bookings.indexOf("\n}\n", bookings.indexOf("export async function pushRanges")));
   assert.match(push, /queueAvailability\(/);
   assert.doesNotMatch(bookings, /pushAvailability|pushRestrictions/);
   assert.doesNotMatch(read("lib/home-data.ts"), /pushAvailability/);
@@ -270,4 +273,32 @@ test("no full sync runs on a timer: the full send happens only when a property i
 test("the full sync is two calls: all availability, then all prices and rules", () => {
   const sync = read("lib/channex-sync.ts");
   assert.match(sync, /pushAvailability\(ari\.availability, \{ source: "publish" \}\);\s*await pushRestrictions\(ari\.restrictions, \{ source: "publish" \}\)/);
+});
+
+test("a booking sends only the nights of the stay, not the departure night", () => {
+  // 1 night: 12 Jan to 13 Jan holds only the night of 12 Jan.
+  assert.deepEqual(stayNights([{ from: "2027-01-12", to: "2027-01-13" }]), [{ from: "2027-01-12", last: "2027-01-12" }]);
+  // Moved a week later: the old night and the new night, nothing in between.
+  assert.deepEqual(
+    stayNights([
+      { from: "2027-01-12", to: "2027-01-13" },
+      { from: "2027-01-19", to: "2027-01-20" },
+    ]),
+    [
+      { from: "2027-01-12", last: "2027-01-12" },
+      { from: "2027-01-19", last: "2027-01-19" },
+    ],
+  );
+  assert.deepEqual(stayNights([{ from: "2027-01-12", to: "2027-01-12" }]), []);
+});
+
+test("a moved booking sends its old and new nights in one availability call", () => {
+  const src = read("lib/booking-data.ts");
+  const fn = src.slice(src.indexOf("export async function pushRanges"), src.indexOf("const viewOf"));
+  assert.match(fn, /stayNights\(ranges\)/);
+  assert.match(fn, /calendarAri\(propertyId, r\.from, r\.last\)/);
+  assert.equal((fn.match(/queueAvailability\(/g) ?? []).length, 1, "one call for all the ranges");
+  assert.doesNotMatch(fn, /for \([^)]*\)\s*await queueAvailability/);
+  // Every edit that moves a booking goes through pushRanges, not one call per range.
+  assert.doesNotMatch(src, /for \(const \w+ of (editRanges|resend)[^)]*\)\s*await pushNights/);
 });

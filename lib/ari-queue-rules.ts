@@ -172,3 +172,10 @@ export function warningsOf(body: unknown): unknown[] {
   const w = (body as { meta?: { warnings?: unknown } } | null)?.meta?.warnings;
   return Array.isArray(w) ? w : [];
 }
+
+// The nights a booking holds, as inclusive date ranges for the availability
+// call: from the arrival to the night before departure (the departure day's
+// night is free again). Stretches with no night are left out.
+export function stayNights(ranges: { from: string; to: string }[]): { from: string; last: string }[] {
+  return ranges.filter((r) => r.to > r.from).map((r) => ({ from: r.from, last: addDays(r.to, -1) }));
+}

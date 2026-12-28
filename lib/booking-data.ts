@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { calendarAri, calendarToday, nightPrices } from "./calendar-data";
 import { queueAvailability } from "./ari-queue";
+import { stayNights } from "./ari-queue-rules";
 import { channexConfigured } from "./channex";
 import { platformById, initials } from "./channel-catalog";
 import { bookingFees, lifeStage, type FeeRow, type LifeStage, canStage, type StageAction } from "./booking-safety";
@@ -396,12 +397,20 @@ function event(bookingId: string, kind: string, params: Record<string, string | 
 // Goes through the queue (lib/ari-queue.ts), so it shares the rate limiter
 // and a failed send is kept and tried again.
 export async function pushNights(propertyId: string | null, from: string, to: string): Promise<void> {
-  if (!propertyId || !channexConfigured() || to <= from) return;
+  await pushRanges(propertyId, [{ from, to }]);
+}
+
+// Several stretches of nights (a booking moved to new dates: the old nights
+// and the new ones) sent together as one availability call.
+export async function pushRanges(propertyId: string | null, ranges: { from: string; to: string }[]): Promise<void> {
+  const open = stayNights(ranges);
+  if (!propertyId || !channexConfigured() || !open.length) return;
   try {
     const property = await prisma.property.findUnique({ where: { id: propertyId }, select: { brokerId: true, channexId: true } });
     if (!property?.channexId) return;
-    const ari = await calendarAri(propertyId, from, to);
-    await queueAvailability(property.brokerId, propertyId, ari.availability);
+    const values: Awaited<ReturnType<typeof calendarAri>>["availability"] = [];
+    for (const r of open) values.push(...(await calendarAri(propertyId, r.from, r.last)).availability);
+    await queueAvailability(property.brokerId, propertyId, values);
   } catch (e) {
     console.error("[ari-queue] booking nights", e);
   }
@@ -648,7 +657,7 @@ export async function editDirect(
       note: "",
     });
   }
-  for (const r of editRanges(input, orig)) await pushNights(b.propertyId, r.from, r.to);
+  await pushRanges(b.propertyId, editRanges(input, orig));
   return { ok: true };
 }
 
@@ -876,8 +885,7 @@ export async function answerRequest(brokerId: string, byName: string, id: string
       }),
       event(booking.id, "altAccepted", {}, byName),
     ]);
-    for (const x of editRanges({ arrival: iso(r.arrival), departure: iso(r.departure) }, { arrival: iso(booking.arrival), departure: iso(booking.departure) }))
-      await pushNights(booking.propertyId, x.from, x.to);
+    await pushRanges(booking.propertyId, editRanges({ arrival: iso(r.arrival), departure: iso(r.departure) }, { arrival: iso(booking.arrival), departure: iso(booking.departure) }));
   }
   return { ok: true };
 }
@@ -1029,7 +1037,7 @@ export async function afterRevision(bookingId: string, rev: Revision, before: { 
     before ? { arrival: iso(before.arrival), departure: iso(before.departure), cancelled: before.status === "cancelled" } : null,
     linked,
   );
-  for (const r of resend) await pushNights(b.propertyId, r.arrival, r.departure);
+  await pushRanges(b.propertyId, resend.map((r) => ({ from: r.arrival, to: r.departure })));
 }
 
 // A revision for a direct booking we recorded with the partner ourselves:

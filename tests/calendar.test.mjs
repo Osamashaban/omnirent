@@ -427,7 +427,7 @@ test("linked closures are sent to the channels", async () => {
   assert.match(pub, /linkedClosed\(/, "publishes and booking pushes send linked closures");
   const bk = readFileSync(new URL("../lib/booking-data.ts", import.meta.url), "utf8");
   const after = bk.slice(bk.indexOf("export async function afterRevision"), bk.indexOf("\n}\n", bk.indexOf("export async function afterRevision")));
-  assert.match(after, /rentMode: "BOTH"[\s\S]*pushNights\(b\.propertyId/, "a platform booking on a linked property pushes the nights");
+  assert.match(after, /rentMode: "BOTH"[\s\S]*push(Nights|Ranges)\(b\.propertyId/, "a platform booking on a linked property pushes the nights");
 });
 
 // Design v88: team notes on days and the calendar's checks of the signed-in
