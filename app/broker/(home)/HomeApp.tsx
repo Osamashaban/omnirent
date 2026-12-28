@@ -5,6 +5,7 @@
 // help and "what happens when you go live". The check before going live and
 // the going-live dialogs. After going live: the daily dashboard.
 
+import { V110_DICTS } from "@/lib/v110-i18n";
 import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import { HOME_DICTS } from "@/lib/home-i18n";
 import { fill } from "@/lib/home-rules";
 import type { HomeData, Row, StageView, Tile } from "@/lib/home-data";
 import type { HomeAttention } from "@/lib/alert-data";
-import { askCallBack, bookSetupCall, confirmBookings, endTestBooking, finishLive, goLive, hideChecklist, runTestBooking, sendPlatform } from "@/app/actions/home";
+import { askCallBack, bookSetupCall, endTestBooking, finishLive, goLive, hideChecklist, runTestBooking, sendPlatform } from "@/app/actions/home";
 import { PauseBanner, PausedCard } from "@/components/broker/Paused";
 
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
@@ -297,19 +298,10 @@ export function HomeApp({ data: initial, att = null, revs = null }: { data: Home
                     ) : null}
                     {c.conf ? (
                       <div className="flex flex-wrap gap-2">
-                        <Link href="/broker/bookings" className={btnSmall}>
-                          {t.c3add}
+                        {/* Design v110: "Bookings you already have". */}
+                        <Link href="/broker/channels/bookings" className={btnSmall}>
+                          {V110_DICTS[data.lang].imp.homeAct}
                         </Link>
-                        <button
-                          type="button"
-                          className={btnSmall}
-                          onClick={async () => {
-                            const r = await confirmBookings();
-                            if (r.ok) setData(r.data);
-                          }}
-                        >
-                          {t.c3conf}
-                        </button>
                       </div>
                     ) : null}
                   </div>

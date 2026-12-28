@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { currenciesFor } from "@/lib/property-rules";
-import { Check, Chevron, Home, Search, X } from "@/components/ops/icons";
+import { HOSTEL_TYPE_ID, currenciesFor } from "@/lib/property-rules";
+import { V110_DICTS } from "@/lib/v110-i18n";
+import { Check, Chevron, Home, Info, Search, X } from "@/components/ops/icons";
 import { Card, Field, Grid, RadioCard, Select, TextInput } from "./fields";
 import type { StepProps } from "./types";
 
@@ -57,11 +58,33 @@ export function StepBasics({ form, update, errors, p, lang, options, ratesSaved 
           <div role="radiogroup" aria-label={p.propertyType} className="grid grid-cols-2 gap-2 min-[900px]:grid-cols-6">
             {mostUsed.map((t, i) => (
               <div key={t.id} className={i >= 4 ? "max-[899px]:hidden" : ""}>
-                <RadioCard name="typeId" checked={form.typeId === t.id} onChange={() => set({ typeId: t.id })} label={typeName(t)} compact />
+                <RadioCard
+                  name="typeId"
+                  checked={form.typeId === t.id}
+                  onChange={() => set({ typeId: t.id })}
+                  label={typeName(t)}
+                  description={t.id === HOSTEL_TYPE_ID ? V110_DICTS[lang].hostel.typeHostelSub : undefined}
+                  compact
+                />
               </div>
             ))}
           </div>
           {errors.typeId && <span className="text-[13px] text-[#B91C1C]">{p.errors[errors.typeId]}</span>}
+          {/* Design v110: why Hostel shows (hostel accounts), or how to get it. */}
+          <div role="note" className="flex items-start gap-2.5 rounded-lg bg-[#EFF6FF] px-3.5 py-3 text-[14px] leading-[1.6] text-[#1E3A8A]">
+            <Info size={18} className="mt-0.5 flex-none" />
+            <span>
+              {options.hostelAccount ? V110_DICTS[lang].hostel.hostelNote : V110_DICTS[lang].hostel.aptNote}
+              {!options.hostelAccount && options.whatsapp && (
+                <>
+                  {" "}
+                  <a href={options.whatsapp} target="_blank" rel="noreferrer" className="font-semibold text-[#1D4ED8] underline">
+                    WhatsApp
+                  </a>
+                </>
+              )}
+            </span>
+          </div>
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#4B5563]">
             <button
               type="button"

@@ -10,6 +10,18 @@ export type WizardOptions = {
   countries: { id: string; nameAr: string; nameEn: string; currency: string; timezone: string; cities: { id: string; nameAr: string; nameEn: string }[] }[];
   // Hostels: guests the Rooms and beds page's rooms hold (see StepContext).
   hostelHold?: number;
+  // Design v110: upcoming stays per saved unit type id, so lowering an
+  // identical quantity below a booked unit is stopped before saving.
+  // Design v110 hostel form: the account signed up as a hostel (Hostel is
+  // offered as a type), and the property's dorms and private rooms from the
+  // Rooms and beds page, shown on step 3 and the review.
+  hostelAccount?: boolean;
+  // Map tiles for the Location pin (MAP_TILE_URL, OpenStreetMap by default).
+  mapTiles?: string;
+  // Apartment accounts: the Omnirent team's WhatsApp, to ask for the Hostel plan.
+  whatsapp?: string | null;
+  hostelRooms?: { name: string; dorm: boolean; qty: number; beds: number; price: number }[];
+  upcoming?: Record<string, { apt: number; splitApt: number | null; arrival: string; departure: string }[]>;
 };
 
 export type StepProps = {
@@ -27,4 +39,6 @@ export type StepProps = {
   photos: Photo[];
   setPhotos: (photos: Photo[]) => void;
   photosReady: boolean;
+  // Design v110 hostel form: saves a draft, then opens Rooms and beds.
+  openRooms?: () => void;
 };

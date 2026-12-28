@@ -1,5 +1,6 @@
 "use client";
 
+import { V110_DICTS } from "@/lib/v110-i18n";
 import { TEAM_DICTS } from "@/lib/team-i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -8,12 +9,13 @@ import { publishProperty, saveProperty } from "@/app/actions/properties";
 import type { Lang } from "@/lib/i18n";
 import { CHANNEL_DICTS } from "@/lib/channel-i18n";
 import { PROPERTY_DICTS } from "@/lib/property-i18n";
-import { STEP_COUNT, checkStep, pricedUnits, type FormErrors, type PropertyForm, type StepContext } from "@/lib/property-rules";
+import { STEP_COUNT, checkStep, isHostelForm, pricedUnits, type FormErrors, type PropertyForm, type StepContext } from "@/lib/property-rules";
 import { AlertCircle, Check, Spinner } from "@/components/ops/icons";
 import { secondaryButtonClass, smallPrimaryButtonClass } from "@/components/ops/ui";
 import { StepBasics } from "./StepBasics";
 import { StepLocation } from "./StepLocation";
 import { StepUnits } from "./StepUnits";
+import { StepHostelRooms } from "./StepHostelRooms";
 import { StepPricing } from "./StepPricing";
 import { StepPolicies } from "./StepPolicies";
 import { StepTaxes } from "./StepTaxes";
@@ -84,6 +86,15 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
     });
   }, [form, step, ctx]);
   const reachable = Math.min(STEP_COUNT, Math.max(stepsDone + 1, step));
+  // Design v110 hostel form: 7 steps. Units and Pricing (4) give way to
+  // Rooms and beds on step 3, so step 4 is skipped and later steps show one
+  // number lower.
+  const hostel = isHostelForm(form);
+  const shown = hostel ? [1, 2, 3, 5, 6, 7, 8] : [1, 2, 3, 4, 5, 6, 7, 8];
+  const labelOf = (s: number) => (hostel ? V110_DICTS[lang].hostel.steps[shown.indexOf(s)] : p.steps[s - 1]);
+  const after = (s: number) => (hostel && s === 3 ? 5 : s + 1);
+  const before = (s: number) => (hostel && s === 5 ? 3 : s - 1);
+  const noRooms = hostel && !(options.hostelRooms ?? []).length;
 
   const goTo = (s: number) => {
     if (s < 1 || s > reachable) return;
@@ -119,7 +130,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
         } else if (result.error === "signedOut") {
           router.push("/broker/login");
         } else {
-          setNotice(result.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : result.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
+          setNotice(result.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : result.error === "countBooked" ? V110_DICTS[lang].names.countBooked : result.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
         }
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -136,7 +147,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
         router.refresh();
         return;
       }
-      const next = Math.min(step + 1, STEP_COUNT);
+      const next = Math.min(after(step), STEP_COUNT);
       // Keep the address in step with the saved property, so a refresh reopens it.
       if (!id || next !== step) {
         const base = window.location.pathname.replace(/\/properties\/(new|[^/]+\/edit)$/, `/properties/${result.id}/edit`);
@@ -153,6 +164,11 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
 
   // Saves like "Next", then starts the publish and shows its progress.
   const publish = async () => {
+    if (noRooms) {
+      setNotice(V110_DICTS[lang].hostel.publishBlocked);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (openChecks(reviewChecks(form, photos.length, ctx.hostelHold), reviewOk).length) {
       setNotice(p.rv.checkFirst);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -171,7 +187,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
       if (!saved.ok) {
         if ("errors" in saved) setErrors(saved.errors);
         else if (saved.error === "signedOut") return router.push("/broker/login");
-        else setNotice(saved.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : saved.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
+        else setNotice(saved.error === "unitBooked" ? CHANNEL_DICTS[lang].unitDeleteBlocked : saved.error === "countBooked" ? V110_DICTS[lang].names.countBooked : saved.error === "noRole" ? TEAM_DICTS[lang].notAllowed : p.saveFailed);
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
@@ -182,7 +198,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
       const res = await publishProperty(saved.id, reviewOk);
       if (res.ok) return setPublishing(saved.id);
       if (res.error === "signedOut") return router.push("/broker/login");
-      setNotice(res.error === "incomplete" ? p.publishIncomplete : res.error === "checks" ? p.rv.checkFirst : res.error === "busy" ? p.publishBusy : p.saveFailed);
+      setNotice(res.error === "noRooms" ? V110_DICTS[lang].hostel.publishBlocked : res.error === "incomplete" ? p.publishIncomplete : res.error === "checks" ? p.rv.checkFirst : res.error === "busy" ? p.publishBusy : p.saveFailed);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setNotice(p.saveFailed);
@@ -192,7 +208,28 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
   };
 
   const errorCount = Object.keys(errors).length;
-  const stepProps: StepProps = { form, update, errors, p, lang, options, ratesSaved, goTo, propertyId: id, photos, setPhotos, photosReady };
+  // Hostel step 3: save a draft (the property needs an id), then open
+  // Rooms and beds.
+  const openRooms = async () => {
+    if (!form.nickname.trim()) {
+      setErrors({ nickname: "required" });
+      setNotice(p.nicknameForDraft);
+      setStep(1);
+      return;
+    }
+    setSaving("draft");
+    try {
+      const r = await saveProperty({ id, step, mode: "draft", form });
+      if (r.ok) return router.push(`/broker/properties/${r.id}/rooms`);
+      if (!("errors" in r) && r.error === "signedOut") return router.push("/broker/login");
+      setNotice(p.saveFailed);
+    } catch {
+      setNotice(p.saveFailed);
+    } finally {
+      setSaving(null);
+    }
+  };
+  const stepProps: StepProps = { form, update, errors, p, lang, options, ratesSaved, goTo, propertyId: id, photos, setPhotos, photosReady, openRooms };
   const title = id ? p.editTitle : p.addTitle;
   const nextLabel = step === 6 && form.taxes.length === 0 ? p.skip : p.next;
 
@@ -226,19 +263,19 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
       {/* Phone: step name, "Step n of 8" and a progress bar. */}
       <div className="-mx-4 -mt-4 flex flex-col gap-2 border-b border-[#E5E7EB] bg-white px-4 py-3 min-[900px]:hidden">
         <div className="flex items-center justify-between text-[13px]">
-          <span className="font-bold">{p.steps[step - 1]}</span>
-          <span className="text-[#4B5563]">{p.stepOf(step)}</span>
+          <span className="font-bold">{labelOf(step)}</span>
+          <span className="text-[#4B5563]">{hostel ? V110_DICTS[lang].hostel.stepOf(shown.indexOf(step) + 1) : p.stepOf(step)}</span>
         </div>
         <span className="block h-1.5 overflow-hidden rounded-full bg-[#E5E7EB]">
-          <span className="block h-full rounded-full bg-[#54821C]" style={{ width: `${(step / STEP_COUNT) * 100}%` }} />
+          <span className="block h-full rounded-full bg-[#54821C]" style={{ width: `${((shown.indexOf(step) + 1) / shown.length) * 100}%` }} />
         </span>
       </div>
 
       <div className="flex items-start gap-6">
         <nav aria-label={p.stepsLabel} className="sticky top-6 hidden w-[264px] flex-none rounded-xl border border-[#E5E7EB] bg-white p-4 min-[900px]:block">
           <ol className="m-0 flex list-none flex-col gap-1 p-0">
-            {p.steps.map((label, i) => {
-              const s = i + 1;
+            {shown.map((s, i) => {
+              const label = labelOf(s);
               const done = s <= stepsDone && s !== step;
               const current = s === step;
               const canGo = s <= reachable;
@@ -260,7 +297,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
                             : "border-[1.5px] border-[#D1D5DB] text-[#6B7280]"
                       }`}
                     >
-                      {done ? <Check size={14} /> : s}
+                      {done ? <Check size={14} /> : i + 1}
                     </span>
                     <span className={`text-[14px] ${current ? "font-bold text-[#27500A]" : canGo ? "font-medium text-[#111827]" : "font-medium text-[#6B7280]"}`}>{label}</span>
                   </button>
@@ -283,7 +320,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
 
           {step === 1 && <StepBasics {...stepProps} />}
           {step === 2 && <StepLocation {...stepProps} />}
-          {step === 3 && <StepUnits {...stepProps} />}
+          {step === 3 && (hostel ? <StepHostelRooms {...stepProps} /> : <StepUnits {...stepProps} />)}
           {step === 4 && <StepPricing {...stepProps} />}
           {step === 5 && <StepPolicies {...stepProps} />}
           {step === 6 && <StepTaxes {...stepProps} />}
@@ -298,7 +335,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
                 {p.back}
               </Link>
             ) : (
-              <button type="button" onClick={() => goTo(step - 1)} className={secondaryButtonClass}>
+              <button type="button" onClick={() => goTo(before(step))} className={secondaryButtonClass}>
                 {p.back}
               </button>
             )}

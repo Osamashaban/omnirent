@@ -3,14 +3,17 @@
 import { Info } from "@/components/ops/icons";
 import { Card, Field, Grid, NumberInput, Select, TextInput, fieldInput } from "./fields";
 import type { StepProps } from "./types";
+import { OSM_TILES } from "@/lib/map-rules";
+import { PinMap } from "./PinMap";
 
 // Step 2: country, city, compound and address; coordinates and time zone.
-// The map to drag the pin waits for the map provider to be chosen; the
-// coordinates can be typed meanwhile.
+// The map (OpenStreetMap) has a pin to drag; the coordinates can also be
+// typed.
 export function StepLocation({ form, update, errors, p, lang, options, ratesSaved }: StepProps) {
   const set = (patch: Partial<typeof form>) => update((f) => ({ ...f, ...patch }));
   const name = (x: { nameAr: string; nameEn: string }) => (lang === "ar" ? x.nameAr : x.nameEn);
   const country = options.countries.find((c) => c.id === form.countryId);
+  const city = country?.cities.find((c) => c.id === form.cityId);
   return (
     <>
       <Card title={p.address}>
@@ -55,6 +58,15 @@ export function StepLocation({ form, update, errors, p, lang, options, ratesSave
       </Card>
 
       <Card title={p.mapLocation} body={p.mapBody}>
+        <PinMap
+          lat={form.latitude}
+          lng={form.longitude}
+          tiles={options.mapTiles ?? OSM_TILES}
+          city={city ? { id: city.id, nameEn: city.nameEn } : null}
+          country={country?.nameEn ?? ""}
+          label={p.mapLocation}
+          onMove={(latitude, longitude) => set({ latitude, longitude })}
+        />
         <Grid>
           <Field id="latitude" label={p.latitude} error={errors.latitude} p={p}>
             <NumberInput id="latitude" value={form.latitude} onChange={(v) => set({ latitude: v })} error={errors.latitude} placeholder="30.9012" />

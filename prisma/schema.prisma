@@ -340,8 +340,14 @@ model Broker {
   liveAt              DateTime?
   homeChecklistHidden Boolean   @default(false)
   // Hostels: the broker confirmed they added the bookings Hostelworld can't
-  // import.
+  // import. Design v110: set for every account once "Bookings you already
+  // have" is done (saved, or "I don't have any bookings yet").
   bookingsConfirmedAt DateTime?
+  // Design v110: when the broker last asked the platforms for their upcoming
+  // bookings, and which platforms (catalog ids). The bookings arrive by
+  // themselves through the webhook.
+  bookingsPulledAt    DateTime?
+  bookingsPulledFrom  String[]  @default([])
 
   // Ops › Onboarding (design Ops_Onboarding, v96). Customers pay offline for
   // now: Ops records each payment, and paidUntil is the last day it covers.
@@ -679,6 +685,11 @@ model UnitType {
   // the beds sold each night (beds x dorms), so the calendar and bookings
   // count beds.
   capacity   Int?
+  // Design v110: a name (and optional floor or door) for each identical
+  // unit, in order: [{ "n": "Chalet 1", "f": "Ground floor" }]. Entry i is
+  // apartment i + 1 on bookings (ChannelBooking.apt). Hostels: one entry per
+  // dorm or private room. Shorter than count = default names for the rest.
+  unitNames  Json     @default("[]")
   sortOrder  Int      @default(0)
   // Channex room type, set on the first publish.
   channexId  String?
@@ -1089,6 +1100,12 @@ model ChannelBooking {
   // A manual booking saved over taken nights: why. It shows under Needs
   // attention until the conflict is gone.
   conflictReason String    @default("")
+  // Design v110 "Bookings you already have": null until looked at, "fixed"
+  // once the broker fixed it on that page, "skipped" when they chose not to
+  // save it (it is then treated as cancelled: its nights stay open for sale;
+  // importPrev keeps the status it had, for Undo).
+  importState    String?
+  importPrev     String?
 
   payments BookingPayment[]
   events   BookingEvent[]

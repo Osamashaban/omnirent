@@ -1040,6 +1040,31 @@ export async function unitHasUpcomingBookings(unitTypeId: string): Promise<boole
   return n > 0;
 }
 
+// Design v110: each unit type's upcoming stays (not cancelled, leaving after
+// today), by the identical unit they are in. The wizard blocks lowering a
+// quantity below a unit that still has one, and the Units tab shows the next.
+export type UpcomingStay = { id: string; apt: number; splitApt: number | null; arrival: string; departure: string; guest: string };
+export async function upcomingStays(unitTypeIds: readonly string[]): Promise<Record<string, UpcomingStay[]>> {
+  if (!unitTypeIds.length) return {};
+  const rows = await prisma.channelBooking.findMany({
+    where: { unitTypeId: { in: [...unitTypeIds] }, status: { not: "cancelled" }, departure: { gt: new Date(calendarToday()) } },
+    select: { id: true, unitTypeId: true, apt: true, splitApt: true, arrival: true, departure: true, guest: true },
+    orderBy: { arrival: "asc" },
+  });
+  const out: Record<string, UpcomingStay[]> = {};
+  for (const r of rows) {
+    (out[r.unitTypeId!] ??= []).push({
+      id: r.id,
+      apt: r.apt,
+      splitApt: r.splitApt,
+      arrival: r.arrival.toISOString().slice(0, 10),
+      departure: r.departure.toISOString().slice(0, 10),
+      guest: r.guest,
+    });
+  }
+  return out;
+}
+
 // The Connected platforms column of the properties list: how many platforms
 // each property has a linked listing on.
 export async function connectedCounts(brokerId: string): Promise<Record<string, number>> {

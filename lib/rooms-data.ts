@@ -66,6 +66,7 @@ async function storedRooms(propertyId: string): Promise<StoredRoom[]> {
       capacity: true,
       count: true,
       adults: true,
+      unitNames: true,
       rates: { where: { parentId: null }, orderBy: { createdAt: "asc" }, take: 1, select: { price: true } },
       channelLinks: {
         where: { platform: { in: ["hw", "bdc"] }, confirmed: true },
@@ -93,6 +94,7 @@ async function storedRooms(propertyId: string): Promise<StoredRoom[]> {
       adults: t.adults,
       price: Number(t.rates[0]?.price ?? 0),
       upcoming: upcomingOf.get(t.id) ?? 0,
+      unitNames: t.unitNames,
       hw: hw ? { name: hw.name, beds: hw.guests } : null,
       bdc: bdc ? { name: bdc.name } : null,
     };

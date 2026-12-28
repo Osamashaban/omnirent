@@ -2,6 +2,7 @@
 // the signed-in broker company's id and only ever touches that company's own
 // properties.
 
+import { aptNamesOf } from "./unit-names";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { OPS_TIME_ZONE } from "./dates";
@@ -41,6 +42,8 @@ export type CalProperty = {
 // A unit type as the screens show it: the rules' CalType plus how the
 // non-refundable rate follows the standard one.
 export type CalTypeView = CalType & {
+  // Design v110: names of the identical units (empty = "Apartment n").
+  aptNames: string[];
   derived: { adjustment: string; value: number } | null;
 };
 
@@ -117,6 +120,7 @@ function toCalType(u: TypeRow): CalTypeView | null {
     propertyId: u.propertyId,
     name: u.name,
     count: Math.max(1, u.count),
+    aptNames: aptNamesOf(u.unitNames, u),
     price: Number(standard.price),
     minStay: Math.max(1, standard.minStay),
     maxStay: Math.max(0, standard.maxStay),

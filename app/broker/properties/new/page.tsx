@@ -8,6 +8,8 @@ import { blankForm } from "@/lib/property-rules";
 import { BrokerCloseBar, BrokerMain } from "@/components/broker/BrokerShell";
 import { channexConfigured } from "@/lib/channex";
 import { photoStorageConfigured } from "@/lib/photo-storage";
+import { whatsappLink } from "@/lib/support";
+import { HOSTEL_PLAN_MESSAGE } from "@/lib/v110-i18n";
 import { Wizard } from "../_wizard/Wizard";
 
 export const metadata: Metadata = { title: "Omnirent · Add property" };
@@ -19,7 +21,8 @@ export default async function NewPropertyPage() {
   const lang = await getLang();
   const p = PROPERTY_DICTS[lang];
   if (current.access.areas.props !== "edit") return <NoAccessPage current={current} lang={lang} title={p.properties} section="properties" />;
-  const [options, names] = await Promise.all([wizardOptions(null), defaultNames()]);
+  const hostel = current.broker.propertyKind === "hostel";
+  const [options, names] = await Promise.all([wizardOptions(null, 0, hostel), defaultNames()]);
   const mainCountry = options.countries.find((c) => c.cities.some((city) => city.id === current.broker.mainCityId)) ?? (options.countries.length === 1 ? options.countries[0] : null);
   return (
     <>
@@ -27,7 +30,7 @@ export default async function NewPropertyPage() {
       <BrokerMain>
         <Wizard
           lang={lang}
-          options={options}
+          options={{ ...options, hostelRooms: [], whatsapp: hostel ? null : whatsappLink(HOSTEL_PLAN_MESSAGE) }}
           id={null}
           initialForm={blankForm(names, mainCountry)}
           stepsDone={0}

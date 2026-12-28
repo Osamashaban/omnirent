@@ -5,6 +5,7 @@
 // details (side drawer on desktop, bottom sheet on phones) with the apartment
 // picker.
 
+import { aptName } from "@/lib/unit-names";
 import type { CalBooking, CalTypeView } from "@/lib/calendar-data";
 import type { CalendarDict } from "@/lib/calendar-i18n";
 import { BAR_COLORS, barState, daysBetween, weekday } from "@/lib/calendar-rules";
@@ -140,7 +141,7 @@ export function BookingDetails({
     [t.factGuests, String(b.guests)],
     [t.factTotal, formatMoney(b.total, b.currency, lang)],
   ];
-  if (multi) facts.push([t.factApartment, t.apartment(b.apt)]);
+  if (multi) facts.push([t.factApartment, aptName(type?.aptNames, b.apt, t.apartment)]);
   const slots = all.map((x) => ({ id: x.id, unitTypeId: x.unitTypeId, apt: x.apt, arrival: x.arrival, departure: x.departure, cancelled: false }));
   const apts = multi ? aptStatus(slots, b.unitTypeId, count, b, b.id) : [];
   const picker = multi && b.movable;
@@ -256,7 +257,7 @@ export function BookingDetails({
                 <select id="cal_unit" value={String(b.apt)} disabled={busy} onChange={(e) => onMove(Number(e.target.value))} className={field}>
                   {apts.map((a) => (
                     <option key={a.apt} value={a.apt}>
-                      {t.apartment(a.apt) + (a.apt !== b.apt && a.busy ? t.busySuffix : "")}
+                      {aptName(type?.aptNames, a.apt, t.apartment) + (a.apt !== b.apt && a.busy ? t.busySuffix : "")}
                     </option>
                   ))}
                 </select>
@@ -312,7 +313,7 @@ export function BookingDetails({
                             current ? "border-[5px] border-[#54821C]" : taken ? "border-[1.5px] border-[#D1D5DB]" : "border-[1.5px] border-[#9CA3AF]"
                           }`}
                         />
-                        <span className="flex-1 text-[14px] font-semibold">{t.apartment(a.apt)}</span>
+                        <span className="flex-1 text-[14px] font-semibold">{aptName(type?.aptNames, a.apt, t.apartment)}</span>
                         <span
                           className={`text-[12px] font-semibold ${current ? "text-[#27500A]" : taken ? "text-[#B91C1C]" : "text-[#15803D]"}`}
                         >

@@ -34,6 +34,9 @@ const en = {
   room1: "1 room",
   roomsN: "{q} rooms",
   perBed: "per bed per night",
+  // Design v110: default names for identical dorms and rooms ("Dorm 2").
+  dormBase: "Dorm",
+  roomBase: "Room",
   perRoom: "per room per night ({n} guests)",
   notMatched: "Not matched",
   mismatch: "Mismatch: {n} beds on Hostelworld",
@@ -128,6 +131,8 @@ const ar: RoomsDict = {
   room1: "غرفة واحدة",
   roomsN: "{q} غرف",
   perBed: "للسرير في الليلة",
+  dormBase: "مهجع",
+  roomBase: "غرفة",
   perRoom: "للغرفة في الليلة ({n} ضيوف)",
   notMatched: "غير مطابق",
   mismatch: "مختلف: {n} أسرّة على Hostelworld",

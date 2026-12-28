@@ -19,7 +19,10 @@ import { InfoBox, StatusChip, Thumb, TypeChip } from "../parts";
 import { HeaderActions } from "../PropertyActions";
 import { FlashToast } from "../FlashToast";
 import { CHANNEL_DICTS } from "@/lib/channel-i18n";
-import { loadChannels } from "@/lib/channel-data";
+import { loadChannels, upcomingStays } from "@/lib/channel-data";
+import { nameSlots, namesFor, readNames, slotOf } from "@/lib/unit-names";
+import { V110_DICTS } from "@/lib/v110-i18n";
+import { UnitCard, UnitRows } from "./UnitNames";
 import { ManageAllLink, PropertyChannels } from "../../channels/PropertyChannels";
 import { RetryPublish, SyncWatcher } from "../Publish";
 import { SyncLines, failureText, timeAgo } from "../sync-list";
@@ -83,6 +86,8 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   const policyName = (c: string) => (c ? (p.policies[c]?.[0] ?? c) : p.sameAsPropertyShort);
   // The Channels tab reads the broker's whole channel state (narrowed to this
   // property on screen), the same as the Channels page.
+  const stays = tab === "units" ? await upcomingStays(units.map((u) => u.id)) : {};
+  const typeName = property.propertyType ? name(property.propertyType) : p.defaultUnit;
   const channels = tab === "channels" ? await loadChannels(current.broker.id, current.user.name, current.broker.companyName) : null;
   const th = "px-4 py-3 text-start text-[12px] font-semibold text-[#374151]";
   const td = "border-t border-[#F3F4F6] px-4 py-3 text-[14px]";
@@ -207,46 +212,45 @@ export default async function PropertyPage({ params, searchParams }: Props) {
 
         {tab === "units" && (
           <>
-            <div className="overflow-x-auto rounded-xl border border-[#E5E7EB] bg-white">
-              <table className="w-full min-w-[760px] border-collapse">
-                <thead>
-                  <tr className="bg-[#F9FAFB]">
-                    <th className={th}>{p.colUnitType}</th>
-                    <th className={th}>{p.colKind}</th>
-                    <th className={th}>{p.colCount}</th>
-                    <th className={th}>{p.colCapacity}</th>
-                    <th className={th}>{p.colRooms}</th>
-                    <th className={th}>{p.colSync}</th>
-                    <th className="w-14" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {units.map((u) => (
-                    <tr key={u.id}>
-                      <td className={`${td} font-semibold`}>{u.name}</td>
-                      <td className={td}>
-                        <TypeChip>{u.kind === "DORM" ? ROOMS_DICTS[lang].dorm : u.kind === "PRIVATE" ? ROOMS_DICTS[lang].priv : u.kind === "ROOM" ? p.kindRoom : p.kindWhole}</TypeChip>
-                      </td>
-                      <td className={`${td} tabular-nums`}>{u.count}</td>
-                      <td className={td}>{p.capacity(u.adults, u.children, u.infants)}</td>
-                      <td className={td}>{p.roomsLine(u.bedrooms, u.beds, u.bathrooms)}</td>
-                      <td className={td}>{unitChip(u.id)}</td>
-                      <td className={`${td} text-end`}>
-                        {canEdit && status !== "archived" && (
-                          <Link
-                            href={isHostelKind(u.kind) ? `/broker/properties/${property.id}/rooms` : `/broker/properties/${property.id}/edit?step=3`}
-                            aria-label={p.editUnit(u.name)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4B5563] hover:bg-[#F3F4F6]"
-                          >
-                            <Pencil />
-                          </Link>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {/* Design v110: one card per unit type; identical units get a row
+                each with its name, floor or door and next booking. */}
+            {units.map((u, idx) => {
+              const kind = u.kind === "DORM" ? ROOMS_DICTS[lang].dorm : u.kind === "PRIVATE" ? ROOMS_DICTS[lang].priv : u.kind === "ROOM" ? p.kindRoom : p.kindWhole;
+              const base = u.kind === "DORM" ? ROOMS_DICTS[lang].dormBase : u.kind === "PRIVATE" ? ROOMS_DICTS[lang].roomBase : typeName;
+              const slots = nameSlots(u);
+              const named = slots > 1 && u.kind !== "WHOLE" && u.kind !== "ROOM";
+              const stored = readNames(u.unitNames);
+              const list = named ? namesFor(stored, slots, base) : [];
+              // A dorm's beds are named by their dorm.
+              const own = (stays[u.id] ?? []).map((x) => ({ ...x, apt: slotOf(u, x.apt) + 1, splitApt: x.splitApt ? slotOf(u, x.splitApt) + 1 : null }));
+              const edit = canEdit && status !== "archived" && (
+                <Link
+                  href={isHostelKind(u.kind) ? `/broker/properties/${property.id}/rooms` : `/broker/properties/${property.id}/edit?step=3`}
+                  aria-label={p.editUnit(u.name)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4B5563] hover:bg-[#F3F4F6]"
+                >
+                  <Pencil />
+                </Link>
+              );
+              return (
+                <UnitCard
+                  key={u.id}
+                  title={named ? (u.kind === "DORM" ? V110_DICTS[lang].names.dormsSub(u.name, slots) : u.kind === "PRIVATE" ? V110_DICTS[lang].names.roomsSub(u.name, slots) : V110_DICTS[lang].names.typeUnits(u.name, slots)) : u.name}
+                  open={idx === 0}
+                  action={edit}
+                  sub={
+                    <>
+                      <TypeChip>{kind}</TypeChip>
+                      <span>{[p.capacity(u.adults, u.children, u.infants), p.roomsLine(u.bedrooms, u.beds, u.bathrooms)].join(" · ")}</span>
+                      {unitChip(u.id)}
+                      {named && idx > 0 && <span className="w-full truncate">{list.map((x) => x.n).join(lang === "ar" ? "، " : ", ")}</span>}
+                    </>
+                  }
+                >
+                  {named ? <UnitRows lang={lang} unitTypeId={u.id} base={base} count={slots} stored={stored} stays={own} canEdit={canEdit && status !== "archived"} /> : undefined}
+                </UnitCard>
+              );
+            })}
             <InfoBox title={p.mappedUnits}>{p.mappedUnitsBody}</InfoBox>
           </>
         )}

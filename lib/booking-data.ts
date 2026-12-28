@@ -4,6 +4,7 @@
 // company's id and only touches that company's rows; ids from another
 // company are treated as not found.
 
+import { aptNamesOf } from "./unit-names";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { calendarAri, calendarToday, nightPrices } from "./calendar-data";
@@ -73,6 +74,8 @@ export type BookingView = {
   unitName: string;
   link: "whole" | "room" | null;
   count: number;
+  // Design v110: names of the unit type's identical units (empty = "Apartment n").
+  aptNames: string[];
   maxGuests: number;
   apt: number;
   split: { at: string; apt: number } | null;
@@ -160,6 +163,7 @@ export type UnitOption = {
   propertyId: string;
   name: string;
   count: number;
+  aptNames: string[];
   maxGuests: number;
   currency: string;
   link: "whole" | "room" | null;
@@ -215,7 +219,7 @@ function paramsOf(raw: Prisma.JsonValue): Record<string, string | number> {
   return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "string" || typeof v === "number")) as Record<string, string | number>;
 }
 
-type UnitInfo = { name: string; count: number; maxGuests: number; propertyName: string; propertyId: string; link: "whole" | "room" | null; unitRate: number | null };
+type UnitInfo = { name: string; count: number; aptNames: string[]; maxGuests: number; propertyName: string; propertyId: string; link: "whole" | "room" | null; unitRate: number | null };
 
 function toView(b: BookingRow, today: string, units: Map<string, UnitInfo>, props: Map<string, string>, directName: string, deletedName: string): BookingView {
   const pl = platformInfo(b.platform, directName);
@@ -240,6 +244,7 @@ function toView(b: BookingRow, today: string, units: Map<string, UnitInfo>, prop
     unitName: unit?.name ?? "-",
     link: unit?.link ?? null,
     count: unit?.count ?? 1,
+    aptNames: unit?.aptNames ?? [],
     maxGuests: unit?.maxGuests ?? 0,
     apt: b.apt,
     split: b.splitAt && b.splitApt ? { at: iso(b.splitAt), apt: b.splitApt } : null,
@@ -296,7 +301,7 @@ async function unitMap(brokerId: string) {
       rentMode: true,
       unitTypes: {
         orderBy: { sortOrder: "asc" },
-        select: { id: true, name: true, count: true, adults: true, children: true, kind: true, rates: { where: { parentId: null }, orderBy: { createdAt: "asc" }, take: 1, select: { price: true } } },
+        select: { id: true, name: true, count: true, capacity: true, unitNames: true, adults: true, children: true, kind: true, rates: { where: { parentId: null }, orderBy: { createdAt: "asc" }, take: 1, select: { price: true } } },
       },
       taxes: { where: { kind: "fee" }, orderBy: { sortOrder: "asc" }, select: { name: true, kind: true, logic: true, amount: true, inclusive: true } },
     },
@@ -308,10 +313,10 @@ async function unitMap(brokerId: string) {
       const link = p.rentMode === "BOTH" ? (u.kind === "WHOLE" ? "whole" : "room") : null;
       const price = u.rates[0] ? Number(u.rates[0].price) : 0;
       const unitRate = price > 0 ? price : null;
-      const info = { name: u.name, count: Math.max(1, u.count), maxGuests: Math.max(1, u.adults + u.children), propertyName: p.nickname, propertyId: p.id, link, unitRate } as UnitInfo;
+      const info = { name: u.name, count: Math.max(1, u.count), aptNames: aptNamesOf(u.unitNames, u), maxGuests: Math.max(1, u.adults + u.children), propertyName: p.nickname, propertyId: p.id, link, unitRate } as UnitInfo;
       units.set(u.id, info);
       const fees = p.taxes.map((x) => ({ name: x.name, kind: x.kind, logic: x.logic, amount: Number(x.amount), inclusive: x.inclusive }));
-      if (!p.archivedAt) options.push({ id: u.id, propertyId: p.id, name: u.name, count: info.count, maxGuests: info.maxGuests, currency: p.currency, link, unitRate, fees });
+      if (!p.archivedAt) options.push({ id: u.id, propertyId: p.id, name: u.name, count: info.count, aptNames: info.aptNames, maxGuests: info.maxGuests, currency: p.currency, link, unitRate, fees });
     }
   return { props, units, options };
 }
@@ -320,7 +325,8 @@ export async function loadBookings(brokerId: string, names: { direct: string; de
   const today = calendarToday();
   const [{ props, units, options }, rows, reqs, guests, broker] = await Promise.all([
     unitMap(brokerId),
-    prisma.channelBooking.findMany({ where: { brokerId }, include: bookingInclude, orderBy: { arrival: "asc" } }),
+    // Design v110: bookings skipped on "Bookings you already have" aren't listed.
+    prisma.channelBooking.findMany({ where: { brokerId, OR: [{ importState: null }, { importState: { not: "skipped" } }] }, include: bookingInclude, orderBy: { arrival: "asc" } }),
     prisma.bookingRequest.findMany({ where: { brokerId, status: "open", expiresAt: { gt: new Date() } }, orderBy: { expiresAt: "asc" } }),
     prisma.guest.findMany({ where: { brokerId, mergedIntoId: null }, orderBy: { createdAt: "asc" } }),
     prisma.broker.findUnique({ where: { id: brokerId }, select: { liveAt: true } }),

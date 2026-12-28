@@ -13,6 +13,10 @@ import { checkRoom, fill, formTexts, num, MAX_ROOM_TYPES, type RoomErrors, type 
 import type { RoomsData } from "@/lib/rooms-data";
 import { deleteHostelRoom, reloadRooms, saveHostelRoom } from "@/app/actions/rooms";
 import { PauseBanner } from "@/components/broker/Paused";
+import { renameUnits } from "@/app/actions/unit-names";
+import { checkNames, MAX_NAME } from "@/lib/unit-names";
+import { V110_DICTS } from "@/lib/v110-i18n";
+import type { RoomsLang } from "@/lib/rooms-i18n";
 
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const btn =
@@ -183,6 +187,7 @@ export function RoomsApp({ initial }: { initial: RoomsData }) {
           </div>
           <RoomsTable rows={data.rows} t={t} onEdit={(row) => setDlg({ kind: "form", row })} onDelete={(row) => setDlg({ kind: "del", row })} />
           <RoomCards rows={data.rows} t={t} onEdit={(row) => setDlg({ kind: "form", row })} onDelete={(row) => setDlg({ kind: "del", row })} />
+          {data.rows.some((r) => r.names.length > 1) && <RoomNames key={data.rows.map((r) => r.id + r.names.length).join()} rows={data.rows} lang={data.lang} onSaved={setToast} />}
         </>
       )}
 
@@ -573,5 +578,86 @@ function DeleteDialog({
         </button>
       </div>
     </Modal>
+  );
+}
+
+// Design v110 (board UnitNames, "Hostel · rooms"): a name for each identical
+// dorm or private room. It shows on bookings and the calendar.
+function RoomNames({ rows, lang, onSaved }: { rows: RoomRow[]; lang: RoomsLang; onSaved: (msg: string) => void }) {
+  const v = V110_DICTS[lang].names;
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="m-0 text-[18px] font-bold">{v.hostelTitle}</h2>
+        <p className="m-0 text-[14px] text-[#4B5563]">{v.hostelBody}</p>
+      </div>
+      {rows
+        .filter((r) => r.names.length > 1)
+        .map((r) => (
+          <RoomNameCard key={r.id} row={r} v={v} onSaved={onSaved} />
+        ))}
+    </section>
+  );
+}
+
+function RoomNameCard({ row, v, onSaved }: { row: RoomRow; v: (typeof V110_DICTS)["en"]["names"]; onSaved: (msg: string) => void }) {
+  const dorm = row.kind === "dorm";
+  const [names, setNames] = useState(row.names);
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const beds = Number(row.form.beds) || 1;
+  const save = async () => {
+    const errs = checkNames(names);
+    setErrors(Object.fromEntries(Object.entries(errs).map(([k, e]) => [k, e === "taken" ? v.errTaken : v.errName])));
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    try {
+      const r = await renameUnits(row.id, names);
+      if (r.ok) {
+        setNames(r.names);
+        onSaved(v.savedNames);
+      } else if ("errors" in r) {
+        setErrors(Object.fromEntries(Object.entries(r.errors).map(([k, e]) => [k, e === "taken" ? v.errTaken : v.errName])));
+      } else onSaved(v.renameFailed);
+    } catch {
+      onSaved(v.renameFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={`${card} flex flex-col gap-3 p-4`}>
+      <div className="flex flex-col gap-0.5">
+        <h3 className="m-0 text-[16px] font-bold">{dorm ? v.dormsSub(row.name, names.length) : v.roomsSub(row.name, names.length)}</h3>
+        <span className="text-[13px] text-[#4B5563]">{dorm ? v.soldBed(beds * names.length) : v.soldRoom}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-3 min-[700px]:grid-cols-3">
+        {names.map((x, j) => {
+          const id = `rn-${row.id}-${j}`;
+          return (
+            <div key={j} className="flex flex-col gap-1.5">
+              <label htmlFor={id} className="text-[13px] text-[#4B5563]">
+                {dorm ? v.dormN(j + 1) : v.roomN(j + 1)}
+              </label>
+              <input
+                id={id}
+                value={x.n}
+                maxLength={MAX_NAME}
+                aria-invalid={errors[j] ? true : undefined}
+                onChange={(e) => setNames(names.map((y, i) => (i === j ? { ...y, n: e.target.value } : y)))}
+                className="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] outline-none focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25 aria-[invalid=true]:border-[#DC2626]"
+              />
+              {errors[j] && <span className="text-[13px] text-[#B91C1C]">{errors[j]}</span>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-[13px] text-[#4B5563]">{dorm ? v.dormNote : v.roomNote}</span>
+        <button type="button" disabled={busy} onClick={save} className={btnPrimary}>
+          {v.saveNames}
+        </button>
+      </div>
+    </div>
   );
 }

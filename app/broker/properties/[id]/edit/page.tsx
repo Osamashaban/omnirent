@@ -7,10 +7,14 @@ import { getLang } from "@/lib/lang";
 import { prisma } from "@/lib/db";
 import { PROPERTY_DICTS } from "@/lib/property-i18n";
 import { defaultNames, loadPropertyInclude, wizardOptions } from "@/lib/property-data";
-import { STEP_COUNT, formFromStored, hostelHoldOf } from "@/lib/property-rules";
+import { STEP_COUNT, formFromStored, hostelHoldOf, isHostelKind } from "@/lib/property-rules";
+import { sizeOf } from "@/lib/rooms-rules";
+import { whatsappLink } from "@/lib/support";
+import { HOSTEL_PLAN_MESSAGE } from "@/lib/v110-i18n";
 import { BrokerCloseBar, BrokerMain } from "@/components/broker/BrokerShell";
 import { channexConfigured } from "@/lib/channex";
 import { photoStorageConfigured } from "@/lib/photo-storage";
+import { upcomingStays } from "@/lib/channel-data";
 import { Wizard } from "../../_wizard/Wizard";
 
 export const metadata: Metadata = { title: "Omnirent · Edit property" };
@@ -28,7 +32,19 @@ export default async function EditPropertyPage({ params, searchParams }: Props) 
   // An archived property can't be edited: show its page instead.
   if (property.archivedAt) redirect(`/broker/properties/${property.id}`);
   const p = PROPERTY_DICTS[lang];
-  const [options, names] = await Promise.all([wizardOptions(property.propertyTypeId, hostelHoldOf(property.unitTypes)), defaultNames()]);
+  const hostel = current.broker.propertyKind === "hostel";
+  // Design v110 hostel form: the dorms and private rooms from Rooms and beds.
+  const hostelRooms = property.unitTypes
+    .filter((u) => isHostelKind(u.kind))
+    .map((u) => {
+      const { beds, qty } = sizeOf(u);
+      return { name: u.name, dorm: u.kind === "DORM", qty, beds, price: Number(u.rates.find((r) => !r.parentId)?.price ?? 0) };
+    });
+  const [options, names, upcoming] = await Promise.all([
+    wizardOptions(property.propertyTypeId, hostelHoldOf(property.unitTypes), hostel),
+    defaultNames(),
+    upcomingStays(property.unitTypes.map((u) => u.id)),
+  ]);
   const reachable = Math.min(STEP_COUNT, property.stepsDone + 1);
   const asked = Number(query.step);
   const startStep = Number.isInteger(asked) && asked >= 1 && asked <= reachable ? asked : property.stepsDone >= STEP_COUNT - 1 ? 1 : reachable;
@@ -38,7 +54,7 @@ export default async function EditPropertyPage({ params, searchParams }: Props) 
       <BrokerMain>
         <Wizard
           lang={lang}
-          options={options}
+          options={{ ...options, upcoming, hostelRooms, whatsapp: hostel ? null : whatsappLink(HOSTEL_PLAN_MESSAGE) }}
           id={property.id}
           initialForm={formFromStored(property, names)}
           stepsDone={property.stepsDone}

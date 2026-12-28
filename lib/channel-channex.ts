@@ -219,6 +219,12 @@ export async function loadFutureReservations(channelId: string, listingId?: stri
   }
 }
 
+// Design v110 "Bookings you already have": the same pull, asked for by the
+// broker, so a failure is reported instead of passed over.
+export async function pullFutureReservations(channelId: string, listingId?: string): Promise<void> {
+  await channex("POST", `/channels/${channelId}/execute/load_future_reservations`, listingId ? { listing_id: listingId } : {});
+}
+
 // A short reason from a Channex error body, in the platform's words.
 export function channexMessage(body: unknown): string {
   const b = body as { errors?: unknown; error?: unknown; message?: unknown } | null;
