@@ -260,3 +260,11 @@ test("wording fixes from v110", () => {
   assert.equal(V110_DICTS.en.names.platformNote, "Photos, bed types and amenities are set on each platform, not here. We send prices and free dates, and receive bookings.");
 });
 
+
+test("title and description hints don't claim the text stays inside Omnirent (it is sent to Channex)", () => {
+  for (const lang of ["en", "ar"]) {
+    assert.doesNotMatch(PROPERTY_DICTS[lang].titleEnHint, /Omnirent/);
+    assert.doesNotMatch(PROPERTY_DICTS[lang].descriptionHint, /Omnirent/);
+  }
+  assert.equal(PROPERTY_DICTS.en.titleEnHint, "Guests don’t see this. Guests see the title you set on each platform.");
+});
