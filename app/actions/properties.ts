@@ -10,7 +10,8 @@ import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { channexConfigured } from "@/lib/channex";
 import { pushRestrictions } from "@/lib/channex-ari";
-import { unitHasUpcomingBookings } from "@/lib/channel-data";
+import { unitHasUpcomingBookings, upcomingStays } from "@/lib/channel-data";
+import { lowerBlocked } from "@/lib/unit-names";
 import { SYNC_STALE_MS, isSyncStage, readSyncError, sellWindow, type SyncError, type SyncStage } from "@/lib/channex-payload";
 import { runPublish } from "@/lib/channex-sync";
 import { may, notAllowed, propertyInScope } from "@/lib/team-access";
@@ -19,6 +20,7 @@ import { getCurrentBroker } from "@/lib/broker-auth";
 import { isRowId } from "@/lib/action-args";
 import { defaultNames, loadPropertyInclude, stepContext } from "@/lib/property-data";
 import {
+  isHostelForm,
   isHostelKind,
   STEP_COUNT,
   blankForm,
@@ -35,7 +37,7 @@ import {
 export type SaveResult =
   | { ok: true; id: string; form: PropertyForm; stepsDone: number; savedAt: number }
   | { ok: false; errors: FormErrors }
-  | { ok: false; error: "signedOut" | "noRole" | "notFound" | "failed" | "unitBooked" };
+  | { ok: false; error: "signedOut" | "noRole" | "notFound" | "failed" | "unitBooked" | "countBooked" };
 
 // Saves the whole form. "next" first checks the current step and refuses to
 // move on while it has mistakes; "draft" saves whatever is there, as long as
@@ -55,7 +57,8 @@ export async function saveProperty(input: { id: string | null; step: number; mod
     : null;
   if (input.id && !existing) return { ok: false, error: "notFound" };
 
-  const ctx = await stepContext(existing?.propertyTypeId ?? null, existing?.id ?? null);
+  const hostelAccount = current.broker.propertyKind === "hostel";
+  const ctx = await stepContext(existing?.propertyTypeId ?? null, existing?.id ?? null, hostelAccount);
   if (mode === "next") {
     const errors = checkStep(step, form, ctx);
     if (Object.keys(errors).length) return { ok: false, errors };
@@ -73,11 +76,16 @@ export async function saveProperty(input: { id: string | null; step: number; mod
     // Once rates are saved (step 4), their currency stays.
     currency: existing && existing.stepsDone >= 4 ? existing.currency : form.currency,
   };
-  const clean = cleanForm(safe);
+  const cleaned = cleanForm(safe);
+  // Design v110 hostel form: dorms and private rooms come from the Rooms and
+  // beds page; the wizard keeps no units or rates of its own.
+  const hostelForm = isHostelForm(safe);
+  const clean = hostelForm ? { ...cleaned, units: [] } : cleaned;
   const timezone = country
     ? ((await prisma.country.findUnique({ where: { id: country.id }, select: { timezone: true } }))?.timezone ?? "")
     : "";
-  const stepsDone = mode === "next" ? Math.max(existing?.stepsDone ?? 0, step) : (existing?.stepsDone ?? 0);
+  // A hostel's step 3 also completes step 4, which it doesn't have.
+  const stepsDone = mode === "next" ? Math.max(existing?.stepsDone ?? 0, hostelForm && step === 3 ? 4 : step) : (existing?.stepsDone ?? 0);
 
   // A unit type with upcoming bookings from a platform can't be removed.
   const keptIds = new Set(clean.units.map((u) => u.id));
@@ -86,6 +94,19 @@ export async function saveProperty(input: { id: string | null; step: number; mod
   const wizardUnits = (existing?.unitTypes ?? []).filter((u) => !isHostelKind(u.kind));
   for (const u of wizardUnits) {
     if (!keptIds.has(u.id) && (await unitHasUpcomingBookings(u.id))) return { ok: false, error: "unitBooked" };
+  }
+  // Design v110: lowering an identical quantity removes the last units; not
+  // while any of them has an upcoming booking.
+  const lowered = clean.units.filter((u) => {
+    const old = wizardUnits.find((w) => w.id === u.id);
+    return old && u.count < old.count;
+  });
+  if (lowered.length) {
+    const stays = await upcomingStays(lowered.map((u) => u.id));
+    for (const u of lowered) {
+      const old = wizardUnits.find((w) => w.id === u.id)!;
+      if (lowerBlocked(stays[u.id] ?? [], old.count, u.count)) return { ok: false, error: "countBooked" };
+    }
   }
 
   try {
@@ -171,7 +192,7 @@ export type SyncState = {
 export async function publishProperty(
   propertyId: string,
   reviewOk?: unknown,
-): Promise<{ ok: true } | { ok: false; error: "signedOut" | "noRole" | "notFound" | "incomplete" | "checks" | "busy" | "unavailable" }> {
+): Promise<{ ok: true } | { ok: false; error: "signedOut" | "noRole" | "notFound" | "incomplete" | "checks" | "busy" | "unavailable" | "noRooms" }> {
   const current = await getCurrentBroker();
   if (!current) return { ok: false, error: "signedOut" };
   if (!may(current, "props") || !propertyInScope(current, propertyId)) return notAllowed;
@@ -181,8 +202,10 @@ export async function publishProperty(
   if (!property) return { ok: false, error: "notFound" };
   const names = await defaultNames();
   const stored = formFromStored(property, names);
-  const ctx = await stepContext(property.propertyTypeId, property.id);
+  const ctx = await stepContext(property.propertyTypeId, property.id, current.broker.propertyKind === "hostel");
   if (firstIncompleteStep(stored, ctx) !== null) return { ok: false, error: "incomplete" };
+  // Design v110: a hostel is published only once it has a room or dorm.
+  if (isHostelForm(stored) && !property.unitTypes.some((u) => isHostelKind(u.kind))) return { ok: false, error: "noRooms" };
   // Design v106: warnings accepted, links confirmed and no errors left.
   const checks = reviewChecks(stored, property.photos.length, ctx.hostelHold);
   const ok = cleanOk(checks, reviewOk === undefined ? property.reviewOk : reviewOk);

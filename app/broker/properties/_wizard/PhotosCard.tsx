@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { deletePropertyPhoto, reorderPropertyPhotos, uploadPropertyPhoto, type Photo, type PhotosResult } from "@/app/actions/property-photos";
-import { Check, Spinner, X } from "@/components/ops/icons";
+import { Spinner, X } from "@/components/ops/icons";
 import { UploadIcon } from "@/components/broker/property-icons";
-import { GOOGLE_MIN_PHOTOS, MAX_PHOTOS, MAX_UPLOAD_BYTES, MIN_EDGE, checkPicked, fitSize, moveItem } from "@/lib/photo-rules";
+import { MAX_PHOTOS, MAX_UPLOAD_BYTES, MIN_EDGE, checkPicked, fitSize, moveItem } from "@/lib/photo-rules";
 import type { Lang } from "@/lib/i18n";
 import type { PropertyDict } from "@/lib/property-i18n";
 import { Card } from "./fields";
@@ -206,14 +206,6 @@ export function PhotosCard({ p, lang, propertyId, photos, setPhotos, ready }: Pr
     <Card title={p.photos} body={p.photosHint}>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="inline-flex h-6 items-center rounded-md bg-[#EAF3DE] px-2.5 text-[12px] font-semibold whitespace-nowrap text-[#27500A]">{p.photoCount(n)}</span>
-        {n >= GOOGLE_MIN_PHOTOS ? (
-          <span className="flex items-center gap-1 text-[#15803D]">
-            <Check size={14} />
-            {p.photosEnough}
-          </span>
-        ) : (
-          <span className="text-[#4B5563]">{p.photosNeedMore(GOOGLE_MIN_PHOTOS - n)}</span>
-        )}
       </div>
 
       {problems.length > 0 && (

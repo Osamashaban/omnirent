@@ -5,6 +5,7 @@
 // payment, move to another apartment, cancel a direct booking, and report to
 // Booking.com.
 
+import { aptName } from "@/lib/unit-names";
 import { useEffect, useMemo, useState } from "react";
 import type { BookingView, RequestView } from "@/lib/booking-data";
 import {
@@ -647,7 +648,7 @@ export function MoveDialog({ ctx, b, onClose }: { ctx: BookingsCtx; b: BookingVi
               o.busy ? "cursor-not-allowed border border-[#E5E7EB] opacity-55" : apt === o.a ? "cursor-pointer border-[1.5px] border-[#54821C] bg-[#F7FBF1]" : "cursor-pointer border border-[#D1D5DB]"
             }`}
           >
-            <span className="font-semibold">{t.apartment(o.a)}</span>
+            <span className="font-semibold">{aptName(b.aptNames, o.a, t.apartment)}</span>
             <span className={`text-[12px] font-semibold ${o.busy ? "text-[#B91C1C]" : "text-[#15803D]"}`}>
               {o.busy ? t.busy(o.busy.guestName, datesText(t, o.busy.arrival, o.busy.departure)) : t.freeWhole}
             </span>

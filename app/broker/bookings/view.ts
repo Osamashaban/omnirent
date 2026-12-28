@@ -2,14 +2,15 @@
 // guest stats. Shared by the Bookings and Guests pages; no server code.
 
 import type { BookingDict } from "@/lib/booking-i18n";
+import { aptName } from "@/lib/unit-names";
 import type { BookingView, BookingsData, GuestView, RequestView } from "@/lib/booking-data";
 import { DIRECT, aptStatus, clashWith, commissionPct, doubleBooked, guestTags, initialsOf, round2, type GuestTag, type Slot } from "@/lib/booking-rules";
 
 // The unit name is wrapped in bidi isolates so an English name like
 // "2-bedroom chalet" keeps its order inside Arabic text.
-export function unitLabel(t: BookingDict, b: Pick<BookingView, "unitName" | "count" | "apt">, long = false): string {
+export function unitLabel(t: BookingDict, b: Pick<BookingView, "unitName" | "count" | "apt"> & { aptNames?: string[] }, long = false): string {
   const name = `\u2068${b.unitName}\u2069`;
-  return b.count > 1 ? `${name} · ${long ? t.apartment(b.apt) : t.apt(b.apt)}` : name;
+  return b.count > 1 ? `${name} · \u2068${aptName(b.aptNames, b.apt, long ? t.apartment : t.apt)}\u2069` : name;
 }
 
 export function datesText(t: BookingDict, arrival: string, departure: string): string {

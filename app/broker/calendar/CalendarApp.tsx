@@ -1,5 +1,6 @@
 "use client";
 
+import { aptName } from "@/lib/unit-names";
 import { TEAM_DICTS } from "@/lib/team-i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -864,7 +865,7 @@ export function CalendarApp({
                                       className="sticky start-0 z-[3] flex h-9 flex-[0_0_232px] items-center px-3"
                                       style={{ background: target ? (bad ? "#FEF2F2" : "#F0FDF4") : "#FFFFFF" }}
                                     >
-                                      <span className="truncate ps-3.5 text-[13px] font-medium text-[#4B5563]">{t.apartment(apt)}</span>
+                                      <span className="truncate ps-3.5 text-[13px] font-medium text-[#4B5563]">{aptName(type.aptNames, apt, t.apartment)}</span>
                                     </div>
                                     {days.map((d) => {
                                       const w = weekday(d);

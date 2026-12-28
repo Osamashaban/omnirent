@@ -4,6 +4,8 @@
 // set-up call, and the daily dashboard once live. Everything is scoped to one
 // broker company.
 
+import { V110_DICTS } from "./v110-i18n";
+import { aptName, aptNamesOf } from "./unit-names";
 import { prisma } from "./db";
 import { getSiteSettings, DEFAULT_SETTINGS } from "./site-settings";
 import { whatsappDisplay, type SiteSettings } from "./trial-plans-rules";
@@ -134,7 +136,7 @@ async function gather(brokerId: string, today: string) {
         stepsDone: true,
         checkInTime: true,
         checkOutTime: true,
-        unitTypes: { select: { id: true, name: true, count: true, channexId: true, rates: { where: { parentId: null }, select: { price: true }, take: 1 } } },
+        unitTypes: { select: { id: true, name: true, kind: true, capacity: true, count: true, unitNames: true, channexId: true, rates: { where: { parentId: null }, select: { price: true }, take: 1 } } },
       },
     }),
     prisma.channelAccount.findMany({ where: { brokerId, state: { not: null } }, select: { platform: true, state: true } }),
@@ -221,7 +223,6 @@ async function gather(brokerId: string, today: string) {
   });
   const imported = upcoming.filter((b) => IMPORTABLE.includes(b.platform));
   const hostel = broker.propertyKind === "hostel";
-  const hwConnected = plat.get("hw")?.state === "connected";
 
   const liveSince = broker.liveAt ?? liveLinks[0]?.updatedAt ?? null;
   const live = !!liveSince;
@@ -244,7 +245,9 @@ async function gather(brokerId: string, today: string) {
     unmatched,
     matched,
     unpricedNights: unpriced.length,
-    bookingsOk: !hostel || !hwConnected || !!broker.bookingsConfirmedAt,
+    // Design v110: every account finishes "Bookings you already have" before
+    // going live.
+    bookingsOk: !!broker.bookingsConfirmedAt,
     live,
     liveDay,
   };
@@ -410,7 +413,7 @@ export function setupView(s: SetupInput, userName: string, lang: HomeLang, now: 
       ? {
           key: "bookings",
           t: t.c3,
-          sub: fill(c.bookings ? t.c3hostelOk : t.c3hostelNo, { n: num(s.imported.filter((p) => p === "bdc").length) }),
+          sub: c.bookings ? fill(t.c3hostelOk, { n: num(s.imported.filter((p) => p === "bdc").length) }) : V110_DICTS[lang].imp.homeDesc,
           ok: c.bookings,
           fix: false,
           conf: !c.bookings,
@@ -418,10 +421,10 @@ export function setupView(s: SetupInput, userName: string, lang: HomeLang, now: 
       : {
           key: "bookings",
           t: t.c3,
-          sub: fill(t.c3ok, { n: num(s.imported.length), p: names(importFrom.length ? importFrom : ["abb", "bdc"]) }),
+          sub: c.bookings ? fill(t.c3ok, { n: num(s.imported.length), p: names(importFrom.length ? importFrom : ["abb", "bdc"]) }) : V110_DICTS[lang].imp.homeDesc,
           ok: c.bookings,
           fix: false,
-          conf: false,
+          conf: !c.bookings,
         },
   ];
 
@@ -515,7 +518,7 @@ async function dashboard(brokerId: string, g: Awaited<ReturnType<typeof gather>>
       id: b.id,
       guest: b.guest || "—",
       tile: tileOf(b.platform, lang),
-      unit: ut ? (ut.count > 1 ? `${ut.name} · ${fill(t.aptN, { n: b.apt })}` : ut.name) : "",
+      unit: ut ? (ut.count > 1 ? `${ut.name} · ${aptName(aptNamesOf(ut.unitNames, ut), b.apt, (n) => fill(t.aptN, { n }))}` : ut.name) : "",
       time: kind === "arr" ? b.arrivalTime || prop?.checkInTime || "" : prop?.checkOutTime || "",
       pay: kind === "dep" ? null : b.collect === "ota" || paid >= n(b.total) - 0.001 ? "paid" : "unpaid",
     };

@@ -13,7 +13,14 @@
 // rate is a rate plan, and a derived rate follows its standard rate.
 // ---------------------------------------------------------------------------
 
+import { checkNames, cleanNames, readNames, type UnitName } from "./unit-names.ts";
+
 export const STEP_COUNT = 8;
+// Design v110: the "Hostel" property type (Ops › Property types, Hotels
+// group). Only accounts that signed up as a hostel can pick it, and its form
+// has 7 steps: step 3 "Rooms and beds" stands for steps 3 and 4.
+export const HOSTEL_TYPE_ID = "ptype_hostel";
+export const isHostelForm = (form: { typeId: string }): boolean => form.typeId === HOSTEL_TYPE_ID;
 export const MAX_UNITS = 50;
 export const MAX_TAXES = 20;
 
@@ -69,6 +76,9 @@ export type UnitForm = {
   beds: string;
   bathrooms: string;
   bathroom: "private" | "shared"; // rooms only
+  // Design v110: a name (and optional floor or door) for each identical
+  // unit; whole-unit mode only. Entry i is apartment i + 1 on bookings.
+  names: UnitName[];
   rate: RateForm;
 };
 
@@ -166,6 +176,7 @@ export function blankUnit(name: string, rate: RateForm): UnitForm {
     beds: "1",
     bathrooms: "1",
     bathroom: "private",
+    names: [],
     rate,
   };
 }
@@ -380,8 +391,7 @@ export function checkStep(step: number, form: PropertyForm, ctx: StepContext): F
     if (hasLat && !hasLng && !e.latitude) e.longitude = "required";
     if (hasLng && !hasLat && !e.longitude) e.latitude = "required";
   }
-  if (step === 3 && hostelOnly(form, ctx)) return e;
-  if (step === 4 && hostelOnly(form, ctx)) return e;
+  if ((step === 3 || step === 4) && (hostelOnly(form, ctx) || isHostelForm(form))) return e;
   if (step === 3) {
     if (!oneOf(RENT_MODES, form.rentMode)) e.rentMode = "pickOption";
     if (form.units.length === 0) e.units = "required";
@@ -396,6 +406,15 @@ export function checkStep(step: number, form: PropertyForm, ctx: StepContext): F
       else if (seen.has(name)) e[`${k}.name`] = "nameTaken";
       seen.add(name);
       if (!rooms) checkWholeNumber(e, `${k}.count`, u.count, 1);
+      // Design v110: each identical unit's name, unique in its type. Units
+      // without a name entry yet (saved before names existed) use the
+      // default name, so only names given and left blank, or repeated, are
+      // mistakes.
+      const count = parseNumber(u.count);
+      if (!rooms && count !== null && Number.isInteger(count) && count > 1 && count <= 500) {
+        const errs = checkNames(u.names.slice(0, count));
+        for (const [j, code] of Object.entries(errs)) e[`${k}.names.${j}`] = code === "taken" ? "nameTaken" : "required";
+      }
       checkWholeNumber(e, `${k}.adults`, u.adults, 1);
       checkWholeNumber(e, `${k}.children`, u.children, 0);
       checkWholeNumber(e, `${k}.infants`, u.infants, 0);
@@ -574,6 +593,7 @@ export type CleanUnit = {
   beds: number;
   bathrooms: number | null;
   bathroom: string | null;
+  unitNames: UnitName[];
   sortOrder: number;
   rate: CleanRate;
 };
@@ -630,6 +650,8 @@ function cleanUnit(u: UnitForm, kind: CleanUnit["kind"], sortOrder: number): Cle
     beds: int(u.beds, 1, 1),
     bathrooms: kind === "ROOM" ? null : optInt(u.bathrooms),
     bathroom: kind === "ROOM" ? (u.bathroom === "shared" ? "shared" : "private") : null,
+    // Only identical units have names; a single unit is its type's name.
+    unitNames: kind === "UNIT" && int(u.count, 1, 1) > 1 ? cleanNames(u.names, int(u.count, 1, 1)) : [],
     sortOrder,
     rate: cleanRate(u.rate, adults),
   };
@@ -736,6 +758,7 @@ export type StoredUnit = {
   beds: number;
   bathrooms: number | null;
   bathroom: string | null;
+  unitNames?: unknown;
   sortOrder: number;
   rates: StoredRate[];
 };
@@ -831,6 +854,7 @@ function unitToForm(u: StoredUnit, names: DefaultNames): UnitForm {
     beds: String(u.beds),
     bathrooms: str(u.bathrooms),
     bathroom: u.bathroom === "shared" ? "shared" : "private",
+    names: readNames(u.unitNames),
     rate: rateToForm(u.rates, names),
   };
 }
@@ -1022,6 +1046,7 @@ export function readForm(value: unknown, names: DefaultNames): PropertyForm | nu
       beds: s(u.beds, 10),
       bathrooms: s(u.bathrooms, 10),
       bathroom: u.bathroom === "shared" ? "shared" : "private",
+      names: readNames(u.names),
       rate: rate(u.rate),
     };
   };

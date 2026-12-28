@@ -7,6 +7,7 @@
 // bookings and Channex availability all count beds. A private room is kind
 // PRIVATE, `adults` = guests it sleeps and `count` = identical rooms.
 
+import { namesFor, readNames, type UnitName } from "./unit-names.ts";
 import { ROOMS_DICTS, type RoomsDict, type RoomsLang } from "./rooms-i18n.ts";
 import { formatMoney, currencyLabel } from "./property-rules.ts";
 
@@ -82,6 +83,8 @@ export type StoredRoom = {
   adults: number;
   price: number;
   upcoming: number;
+  // Design v110: a name for each identical dorm or room (UnitType.unitNames).
+  unitNames?: unknown;
   // Matched rooms on the platforms, if any.
   hw: { name: string; beds: number | null } | null;
   bdc: { name: string } | null;
@@ -121,6 +124,9 @@ export type RoomRow = {
   bdcTxt: string;
   bdcState: "ok" | "none";
   upcoming: number;
+  // Design v110: one name per identical dorm or room (defaults filled in),
+  // empty when there is only one.
+  names: UnitName[];
   form: RoomForm;
   hwNote: HwNote | null;
 };
@@ -151,6 +157,7 @@ export function roomRows(rooms: readonly StoredRoom[], currency: string, lang: R
       bdcTxt: r.bdc ? r.bdc.name : t.notMatched,
       bdcState: r.bdc ? "ok" : "none",
       upcoming: r.upcoming,
+      names: qty > 1 ? namesFor(readNames(r.unitNames), qty, dorm ? t.dormBase : t.roomBase) : [],
       form: { kind: dorm ? "dorm" : "private", name: r.name, beds: String(beds), qty: String(qty), price: String(r.price) },
       hwNote: r.hw ? { ...r.hw, mismatch: mism } : null,
     };

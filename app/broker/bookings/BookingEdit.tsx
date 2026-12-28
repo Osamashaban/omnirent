@@ -6,6 +6,7 @@
 // difference; the server checks availability again and closes the new nights
 // and reopens the old ones on every platform.
 
+import { aptName } from "@/lib/unit-names";
 import { useEffect, useState } from "react";
 import type { BookingView } from "@/lib/booking-data";
 import { nightsOf, plusDays, type EditError } from "@/lib/booking-rules";
@@ -201,7 +202,7 @@ export function EditPanel({ ctx, b, onClose }: { ctx: BookingsCtx; b: BookingVie
             <select id="eapt" value={f.apt} onChange={(e) => set({ apt: e.target.value })} className={select()}>
               {aptOpts.map((a) => (
                 <option key={a} value={a}>
-                  {t.apartment(a)}
+                  {aptName(unit?.aptNames ?? b.aptNames, a, t.apartment)}
                 </option>
               ))}
             </select>
@@ -240,7 +241,7 @@ export function EditPanel({ ctx, b, onClose }: { ctx: BookingsCtx; b: BookingVie
                       .filter((a) => String(a) !== f.apt)
                       .map((a) => (
                         <option key={a} value={a}>
-                          {t.apartment(a)}
+                          {aptName(unit?.aptNames ?? b.aptNames, a, t.apartment)}
                         </option>
                       ))}
                   </select>

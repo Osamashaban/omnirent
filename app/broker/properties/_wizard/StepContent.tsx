@@ -70,7 +70,7 @@ export function StepContent({ form, update, errors, p, lang, propertyId, photos,
         </Field>
       </Card>
 
-      <Card title={p.facilities} body={p.facilitiesHint}>
+      <Card title={p.facilities} body={p.facilitiesHint || undefined}>
         <div className="flex flex-wrap gap-2">
           {FACILITIES.map((key) => {
             const on = form.facilities.includes(key);

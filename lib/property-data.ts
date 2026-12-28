@@ -5,7 +5,8 @@ import { prisma } from "./db";
 import { getLang } from "./lang";
 import { PROPERTY_DICTS } from "./property-i18n";
 import type { Lang } from "./i18n";
-import { formatMoney, fromPrice, hostelHoldOf, listStatus, unitTotal, type DefaultNames, type ListStatus, type StepContext } from "./property-rules";
+import { tileUrl } from "./map-rules";
+import { HOSTEL_TYPE_ID, formatMoney, fromPrice, hostelHoldOf, listStatus, unitTotal, type DefaultNames, type ListStatus, type StepContext } from "./property-rules";
 
 export async function defaultNames(): Promise<DefaultNames> {
   const p = PROPERTY_DICTS[await getLang()];
@@ -15,10 +16,11 @@ export async function defaultNames(): Promise<DefaultNames> {
 // What a broker may pick: active apartment types (plus the property's current
 // type, so a type hidden later doesn't block editing), and visible countries
 // with their visible cities.
-export async function stepContext(currentTypeId: string | null, propertyId?: string | null): Promise<StepContext> {
+// Design v110: hostel accounts may also pick the Hostel type.
+export async function stepContext(currentTypeId: string | null, propertyId?: string | null, hostel = false): Promise<StepContext> {
   const [types, countries, rooms] = await Promise.all([
     prisma.propertyType.findMany({
-      where: { OR: [{ status: "ACTIVE", group: "APARTMENTS" }, ...(currentTypeId ? [{ id: currentTypeId }] : [])] },
+      where: { OR: [{ status: "ACTIVE", group: "APARTMENTS" }, ...(currentTypeId ? [{ id: currentTypeId }] : []), ...(hostel ? [{ id: HOSTEL_TYPE_ID, status: "ACTIVE" as const }] : [])] },
       select: { id: true },
     }),
     prisma.country.findMany({
@@ -91,10 +93,10 @@ export async function listProperties(brokerId: string, lang: Lang): Promise<Prop
 // The choices the wizard offers: active apartment types (plus the property's
 // current one), the six most used of them first, and visible countries with
 // their visible cities.
-export async function wizardOptions(currentTypeId: string | null, hostelHold = 0) {
+export async function wizardOptions(currentTypeId: string | null, hostelHold = 0, hostel = false) {
   const [types, countries] = await Promise.all([
     prisma.propertyType.findMany({
-      where: { OR: [{ status: "ACTIVE", group: "APARTMENTS" }, ...(currentTypeId ? [{ id: currentTypeId }] : [])] },
+      where: { OR: [{ status: "ACTIVE", group: "APARTMENTS" }, ...(currentTypeId ? [{ id: currentTypeId }] : []), ...(hostel ? [{ id: HOSTEL_TYPE_ID, status: "ACTIVE" as const }] : [])] },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: { id: true, nameAr: true, nameEn: true, _count: { select: { properties: true } } },
     }),
@@ -121,9 +123,14 @@ export async function wizardOptions(currentTypeId: string | null, hostelHold = 0
     .slice(0, 6)
     .sort((a, b) => a.order - b.order)
     .map((t) => t.id);
+  // Design v110: for a hostel account, Hostel comes first.
+  const hostelType = types.find((t) => t.id === HOSTEL_TYPE_ID);
+  const shown = hostelType ? [HOSTEL_TYPE_ID, ...mostUsed.filter((id) => id !== HOSTEL_TYPE_ID)] : mostUsed;
   return {
     types: types.map(({ id, nameAr, nameEn }) => ({ id, nameAr, nameEn })),
-    mostUsed,
+    mostUsed: shown,
+    hostelAccount: hostel,
+    mapTiles: tileUrl(process.env.MAP_TILE_URL),
     countries,
     hostelHold,
   };
