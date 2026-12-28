@@ -55,7 +55,19 @@ type Panel =
 const iconButton =
   "flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-[#4B5563] hover:bg-[#F3F4F6] disabled:opacity-50";
 
-export function CountriesView({ lang, countries, initialIso }: { lang: Lang; countries: CountryRow[]; initialIso: string }) {
+// canAct false (design v106 "View"): countries and cities show, but adding,
+// editing, hiding and deleting are hidden.
+export function CountriesView({
+  lang,
+  countries,
+  initialIso,
+  canAct = true,
+}: {
+  lang: Lang;
+  countries: CountryRow[];
+  initialIso: string;
+  canAct?: boolean;
+}) {
   const t = DICTS[lang];
   const name = useCallback((x: { nameAr: string; nameEn: string }) => (lang === "ar" ? x.nameAr : x.nameEn), [lang]);
   const [selectedIso, setSelectedIso] = useState(initialIso);
@@ -88,14 +100,14 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
   if (!country) {
     return (
       <>
-        <PageHeader crumb={t.geoBreadcrumb} title={t.countriesNav} intro={t.geoIntro} action={<AddCountryButton t={t} onClick={openAddCountry} />} />
+        <PageHeader crumb={t.geoBreadcrumb} title={t.countriesNav} intro={t.geoIntro} action={canAct ? <AddCountryButton t={t} onClick={openAddCountry} /> : undefined} />
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[#D1D5DB] bg-white px-6 py-12 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3DE] text-[#3B6D11]">
             <Globe size={26} />
           </span>
           <h2 className="m-0 text-[20px] font-bold">{t.noCountriesTitle}</h2>
           <p className="m-0 max-w-[460px] text-[15px] leading-[1.7] text-[#4B5563]">{t.noCountriesBody}</p>
-          <AddCountryButton t={t} onClick={openAddCountry} />
+          {canAct && <AddCountryButton t={t} onClick={openAddCountry} />}
         </div>
         {panel?.kind === "country" && (
           <CountryDrawer
@@ -166,16 +178,18 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
       </span>
       <h3 className="m-0 text-[18px] font-bold">{t.noCitiesYet(name(country))}</h3>
       <p className="m-0 max-w-[420px] text-[14px] leading-[1.6] text-[#4B5563]">{t.noCitiesBody}</p>
-      <button type="button" onClick={addCity} className={secondaryButtonClass}>
-        <Plus />
-        {t.addCity}
-      </button>
+      {canAct && (
+        <button type="button" onClick={addCity} className={secondaryButtonClass}>
+          <Plus />
+          {t.addCity}
+        </button>
+      )}
     </div>
   );
 
   return (
     <>
-      <PageHeader crumb={t.geoBreadcrumb} title={t.countriesNav} intro={t.geoIntro} action={<AddCountryButton t={t} onClick={openAddCountry} />} />
+      <PageHeader crumb={t.geoBreadcrumb} title={t.countriesNav} intro={t.geoIntro} action={canAct ? <AddCountryButton t={t} onClick={openAddCountry} /> : undefined} />
 
       {/* Desktop */}
       <div className="hidden items-start gap-5 min-[900px]:flex">
@@ -219,13 +233,17 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
               <h2 className="m-0 text-[22px] font-bold">{name(country)}</h2>
               <Badge tone={country.visible ? "green" : "grey"}>{country.visible ? t.visibleToBrokers : t.hiddenFromBrokers}</Badge>
               <span className="ms-auto" />
-              <button type="button" disabled={pending} onClick={toggleCountry} className={secondaryButtonClass}>
-                {country.visible ? t.hideCountry : t.showCountry}
-              </button>
-              <button type="button" onClick={() => setPanel({ kind: "country", country })} className={secondaryButtonClass}>
-                <Pencil />
-                {t.editCountry}
-              </button>
+              {canAct && (
+                <>
+                <button type="button" disabled={pending} onClick={toggleCountry} className={secondaryButtonClass}>
+                  {country.visible ? t.hideCountry : t.showCountry}
+                </button>
+                <button type="button" onClick={() => setPanel({ kind: "country", country })} className={secondaryButtonClass}>
+                  <Pencil />
+                  {t.editCountry}
+                </button>
+                </>
+              )}
             </div>
             {!country.visible && (
               <div role="note" className="flex gap-2.5 rounded-[10px] border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-3 text-[13px] leading-[1.6] text-[#92400E]">
@@ -265,10 +283,12 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
                 ))}
               </div>
               <SearchBox value={query} onChange={setQuery} label={t.searchCities} className="ms-auto min-w-[160px] flex-[0_1_240px]" />
-              <button type="button" onClick={addCity} className={smallPrimaryButtonClass}>
-                <Plus />
-                {t.addCity}
-              </button>
+              {canAct && (
+                <button type="button" onClick={addCity} className={smallPrimaryButtonClass}>
+                  <Plus />
+                  {t.addCity}
+                </button>
+              )}
             </div>
             {cities.length > 0 && (
               <table className="w-full border-collapse">
@@ -293,7 +313,7 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
                       </td>
                       <td className="border-b border-[#F3F4F6] px-4 py-3 text-[14px] text-[#4B5563]">{t.cityProperties(city.propertyCount)}</td>
                       <td className="w-[150px] border-b border-[#F3F4F6] px-4 py-3">
-                        <div className="flex justify-end gap-1">
+                        <div className={`flex justify-end gap-1 ${canAct ? "" : "hidden"}`}>
                           <button type="button" aria-label={t.editNamed(name(city))} onClick={() => editCity(city)} className={iconButton}>
                             <Pencil />
                           </button>
@@ -364,14 +384,16 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
         </div>
         <div className="flex gap-2">
           <SearchBox value={query} onChange={setQuery} label={t.searchCities} className="flex-1" icon={false} />
-          <button
-            type="button"
-            aria-label={t.addCity}
-            onClick={addCity}
-            className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white"
-          >
-            <Plus />
-          </button>
+          {canAct && (
+            <button
+              type="button"
+              aria-label={t.addCity}
+              onClick={addCity}
+              className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white"
+            >
+              <Plus />
+            </button>
+          )}
         </div>
         {cities.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -385,14 +407,14 @@ export function CountriesView({ lang, countries, initialIso }: { lang: Lang; cou
                   <span className="text-[13px] text-[#6B7280]">{t.phoneCityProperties(city.propertyCount)}</span>
                 </div>
                 <Badge tone={city.visible ? "green" : "grey"}>{city.visible ? t.statusVisible : t.statusHidden}</Badge>
-                <OptionsMenu
+                {canAct && <OptionsMenu
                   label={t.optionsFor(name(city))}
                   items={[
                     { label: t.edit, icon: <Pencil />, onClick: () => editCity(city) },
                     { label: city.visible ? t.hide : t.show, icon: city.visible ? <Eye /> : <EyeOff />, onClick: () => toggleCity(city) },
                     { label: t.deleteCity, icon: <Trash />, onClick: () => removeCity(city), danger: true },
                   ]}
-                />
+                />}
               </li>
             ))}
           </ul>

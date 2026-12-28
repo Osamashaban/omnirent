@@ -87,9 +87,15 @@ export function canMarkDone(level: string, kind: string): boolean {
 // ---------------------------------------------------------------------------
 // Who gets what (My profile › Alerts)
 
-export type AlertPrefs = { impWa: boolean; impEmail: boolean; infWa: boolean; infEmail: boolean };
-export const DEFAULT_PREFS: AlertPrefs = { impWa: false, impEmail: true, infWa: false, infEmail: true };
-export const PREF_KEYS = ["impWa", "impEmail", "infWa", "infEmail"] as const;
+// Ossama's rule (2026-12-27): email always goes for every alert; WhatsApp is
+// the owner's own switch per category (urgent, important, info, payment
+// receipts), off until they turn it on, and only on plans with WhatsApp.
+// impEmail/infEmail are kept for old saved settings but no longer used.
+export type AlertPrefs = { urgWa: boolean; impWa: boolean; impEmail: boolean; infWa: boolean; infEmail: boolean; rcptWa: boolean };
+export const DEFAULT_PREFS: AlertPrefs = { urgWa: false, impWa: false, impEmail: true, infWa: false, infEmail: true, rcptWa: false };
+export const PREF_KEYS = ["urgWa", "impWa", "impEmail", "infWa", "infEmail", "rcptWa"] as const;
+// The switches a person can change (email is mandatory).
+export const SWITCHABLE_KEYS = ["urgWa", "impWa", "infWa", "rcptWa"] as const;
 export type PrefKey = (typeof PREF_KEYS)[number];
 
 export function readPrefs(raw: unknown): AlertPrefs {
@@ -99,13 +105,29 @@ export function readPrefs(raw: unknown): AlertPrefs {
   return out;
 }
 
-// Urgent: WhatsApp and email, always. Important: email on by default,
-// WhatsApp optional. Info: email on by default, WhatsApp optional. Ops-only
-// alerts never go to the owner.
+// Payment receipt on WhatsApp (v109): only when Ops asked for it, the plan
+// includes WhatsApp and the owner switched receipts on. Email always goes.
+// Downgrade rule (v109, design version 1798382619-10b9): when an account
+// loses WhatsApp, every WhatsApp switch goes back to off. Returns null when
+// nothing needs changing.
+export function withWhatsAppOff(raw: unknown): AlertPrefs | null {
+  const prefs = readPrefs(raw);
+  if (!SWITCHABLE_KEYS.some((k) => prefs[k])) return null;
+  const out = { ...prefs };
+  for (const k of SWITCHABLE_KEYS) out[k] = false;
+  return out;
+}
+
+export function receiptOnWhatsApp(o: { asked: boolean; waPlan: boolean; rcptWa: boolean }): boolean {
+  return o.asked && o.waPlan && o.rcptWa;
+}
+
+// Email always; WhatsApp only when the person switched it on for that level.
+// Ops-only alerts never go to the owner. (The plan check is in delivery.)
 export function channelsFor(level: string, prefs: AlertPrefs): { wa: boolean; email: boolean } {
-  if (level === "urgent") return { wa: true, email: true };
-  if (level === "important") return { wa: prefs.impWa, email: prefs.impEmail };
-  if (level === "info") return { wa: prefs.infWa, email: prefs.infEmail };
+  if (level === "urgent") return { wa: prefs.urgWa, email: true };
+  if (level === "important") return { wa: prefs.impWa, email: true };
+  if (level === "info") return { wa: prefs.infWa, email: true };
   return { wa: false, email: false };
 }
 

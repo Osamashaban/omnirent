@@ -15,7 +15,7 @@ type Target = { id: string; nickname: string; units: number };
 
 // The "…" menu on each row of the list: Open, Edit, Duplicate, Archive.
 // Re-sync waits for the channel connection.
-export function RowMenu({ lang, id, nickname, units, archived }: { lang: Lang; units: number; archived: boolean } & Omit<Target, "units">) {
+export function RowMenu({ lang, id, nickname, units, archived, canEdit = true }: { lang: Lang; units: number; archived: boolean; canEdit?: boolean } & Omit<Target, "units">) {
   const p = PROPERTY_DICTS[lang];
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<"duplicate" | "archive" | null>(null);
@@ -50,17 +50,19 @@ export function RowMenu({ lang, id, nickname, units, archived }: { lang: Lang; u
             <Home size={18} />
             {p.open}
           </Link>
-          {!archived && (
+          {canEdit && !archived && (
             <Link role="menuitem" href={`/broker/properties/${id}/edit`} className={item}>
               <Pencil size={18} />
               {p.edit}
             </Link>
           )}
-          <button role="menuitem" type="button" className={item} onClick={() => (setOpen(false), setDialog("duplicate"))}>
-            <Copy />
-            {p.duplicate}
-          </button>
-          {!archived && (
+          {canEdit && (
+            <button role="menuitem" type="button" className={item} onClick={() => (setOpen(false), setDialog("duplicate"))}>
+              <Copy />
+              {p.duplicate}
+            </button>
+          )}
+          {canEdit && !archived && (
             <button
               role="menuitem"
               type="button"
@@ -80,9 +82,10 @@ export function RowMenu({ lang, id, nickname, units, archived }: { lang: Lang; u
 }
 
 // Duplicate, Archive and Edit at the top of the property page.
-export function HeaderActions({ lang, target, archived }: { lang: Lang; target: Target; archived: boolean }) {
+export function HeaderActions({ lang, target, archived, canEdit = true }: { lang: Lang; target: Target; archived: boolean; canEdit?: boolean }) {
   const p = PROPERTY_DICTS[lang];
   const [dialog, setDialog] = useState<"duplicate" | "archive" | null>(null);
+  if (!canEdit) return null;
   return (
     <div className="flex flex-wrap gap-3">
       <button type="button" className={secondaryButtonClass} onClick={() => setDialog("duplicate")}>

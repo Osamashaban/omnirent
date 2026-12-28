@@ -5,7 +5,7 @@ import { prisma } from "./db";
 import { getLang } from "./lang";
 import { PROPERTY_DICTS } from "./property-i18n";
 import type { Lang } from "./i18n";
-import { formatMoney, fromPrice, listStatus, unitTotal, type DefaultNames, type ListStatus, type StepContext } from "./property-rules";
+import { formatMoney, fromPrice, hostelHoldOf, listStatus, unitTotal, type DefaultNames, type ListStatus, type StepContext } from "./property-rules";
 
 export async function defaultNames(): Promise<DefaultNames> {
   const p = PROPERTY_DICTS[await getLang()];
@@ -15,8 +15,8 @@ export async function defaultNames(): Promise<DefaultNames> {
 // What a broker may pick: active apartment types (plus the property's current
 // type, so a type hidden later doesn't block editing), and visible countries
 // with their visible cities.
-export async function stepContext(currentTypeId: string | null): Promise<StepContext> {
-  const [types, countries] = await Promise.all([
+export async function stepContext(currentTypeId: string | null, propertyId?: string | null): Promise<StepContext> {
+  const [types, countries, rooms] = await Promise.all([
     prisma.propertyType.findMany({
       where: { OR: [{ status: "ACTIVE", group: "APARTMENTS" }, ...(currentTypeId ? [{ id: currentTypeId }] : [])] },
       select: { id: true },
@@ -25,10 +25,14 @@ export async function stepContext(currentTypeId: string | null): Promise<StepCon
       where: { visible: true },
       select: { id: true, currency: true, cities: { where: { visible: true }, select: { id: true } } },
     }),
+    propertyId
+      ? prisma.unitType.findMany({ where: { propertyId, kind: { in: ["DORM", "PRIVATE"] } }, select: { kind: true, count: true, adults: true } })
+      : Promise.resolve([]),
   ]);
   return {
     typeIds: types.map((t) => t.id),
     countries: countries.map((c) => ({ id: c.id, currency: c.currency, cityIds: c.cities.map((x) => x.id) })),
+    hostelHold: hostelHoldOf(rooms),
   };
 }
 
@@ -87,7 +91,7 @@ export async function listProperties(brokerId: string, lang: Lang): Promise<Prop
 // The choices the wizard offers: active apartment types (plus the property's
 // current one), the six most used of them first, and visible countries with
 // their visible cities.
-export async function wizardOptions(currentTypeId: string | null) {
+export async function wizardOptions(currentTypeId: string | null, hostelHold = 0) {
   const [types, countries] = await Promise.all([
     prisma.propertyType.findMany({
       where: { OR: [{ status: "ACTIVE", group: "APARTMENTS" }, ...(currentTypeId ? [{ id: currentTypeId }] : [])] },
@@ -121,5 +125,6 @@ export async function wizardOptions(currentTypeId: string | null) {
     types: types.map(({ id, nameAr, nameEn }) => ({ id, nameAr, nameEn })),
     mostUsed,
     countries,
+    hostelHold,
   };
 }

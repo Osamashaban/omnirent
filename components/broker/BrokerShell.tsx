@@ -23,6 +23,9 @@ import { REVIEW_DICTS } from "@/lib/review-i18n";
 import { SECTION_AREA, roleName, type AccessMap } from "@/lib/team-rules";
 import { alertsBadge } from "@/lib/alert-data";
 import { ALERT_DICTS } from "@/lib/alert-i18n";
+import { pauseView } from "@/lib/pause-view";
+import { planHasReviews } from "@/lib/plan-menu";
+import { PauseProvider } from "./Paused";
 
 export type BrokerSection = "home" | "alerts" | "properties" | "calendar" | "channels" | "bookings" | "guests" | "reviews" | "settings";
 
@@ -44,6 +47,8 @@ export async function BrokerFrame({
   children: React.ReactNode;
 }) {
   const alerts = await alertsBadge(current).catch(() => 0);
+  const pause = await pauseView(current, lang).catch(() => null);
+  const reviews = await planHasReviews(current).catch(() => true);
   return (
     <div
       lang={lang}
@@ -53,12 +58,14 @@ export async function BrokerFrame({
       <aside className="sticky top-0 hidden h-screen w-[248px] flex-none flex-col gap-5 border-e border-[#E5E7EB] bg-white px-3.5 py-5 min-[900px]:flex">
         <Brand />
         <CompanyCard current={current} p={p} />
-        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} alerts={alerts} lang={lang} />
+        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} alerts={alerts} lang={lang} reviews={reviews} />
         <div className="mt-auto">
           <UserCard current={current} p={p} lang={lang} />
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PauseProvider view={pause}>{children}</PauseProvider>
+      </div>
     </div>
   );
 }
@@ -86,11 +93,12 @@ export async function BrokerMenuBar({
   action?: React.ReactNode;
 }) {
   const alerts = await alertsBadge(current).catch(() => 0);
+  const reviews = await planHasReviews(current).catch(() => true);
   return (
     <header className={phoneBarClass}>
       <MobileMenu openLabel={p.openMenu} closeLabel={p.closeMenu} brand={<Brand />} footer={<UserCard current={current} p={p} lang={lang} />}>
         <CompanyCard current={current} p={p} />
-        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} alerts={alerts} lang={lang} />
+        <SideNav p={p} section={section} areas={current.access.areas} settings={TEAM_DICTS[lang].settings} alerts={alerts} lang={lang} reviews={reviews} />
       </MobileMenu>
       <span className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</span>
       {action ?? (
@@ -149,7 +157,24 @@ function CompanyCard({ current, p }: { current: CurrentBroker; p: PropertyDict }
 const navLinkClass =
   "flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] font-medium text-[#4B5563] no-underline aria-[current=page]:bg-[#EAF3DE] aria-[current=page]:font-semibold aria-[current=page]:text-[#27500A] hover:bg-[#F3F4F6]";
 
-function SideNav({ p, section, areas, settings, alerts, lang }: { p: PropertyDict; section: BrokerSection; areas: AccessMap; settings: string; alerts: number; lang: Lang }) {
+function SideNav({
+  p,
+  section,
+  areas,
+  settings,
+  alerts,
+  lang,
+  reviews,
+}: {
+  p: PropertyDict;
+  section: BrokerSection;
+  areas: AccessMap;
+  settings: string;
+  alerts: number;
+  lang: Lang;
+  // false when the account's plan doesn't include Reviews: the link is hidden.
+  reviews: boolean;
+}) {
   const links: { key: Exclude<BrokerSection, "alerts" | "settings">; href: string; label: string; icon: React.ReactNode }[] = [
     { key: "home", href: "/broker", label: p.home, icon: <HomeIcon /> },
     { key: "properties", href: "/broker/properties", label: p.properties, icon: <Building /> },
@@ -161,7 +186,7 @@ function SideNav({ p, section, areas, settings, alerts, lang }: { p: PropertyDic
     { key: "reviews", href: "/broker/reviews", label: REVIEW_DICTS[lang].title, icon: <StarIcon /> },
   ];
   const a = ALERT_DICTS[lang];
-  const shown = links.filter((l) => areas[SECTION_AREA[l.key]] !== "none");
+  const shown = links.filter((l) => areas[SECTION_AREA[l.key]] !== "none" && (l.key !== "reviews" || reviews));
   const item = (l: (typeof links)[number]) => (
     <Link key={l.key} href={l.href} aria-current={section === l.key ? "page" : undefined} className={navLinkClass}>
       {l.icon}

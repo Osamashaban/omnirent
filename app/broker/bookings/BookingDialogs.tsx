@@ -88,7 +88,7 @@ export function NewBookingPanel({
   onSaved: (id: string) => void;
 }) {
   const { t, data, busy } = ctx;
-  const preset = guestId ? data.guests.find((g) => g.id === guestId && !g.deleted) : undefined;
+  const preset = guestId ? data.guests.find((g) => g.id === guestId && !g.deleted && !g.archivedOn) : undefined;
   const [f, setF] = useState({
     p: from?.propertyId ?? (data.properties.length === 1 ? data.properties[0].id : ""),
     u: from?.unitTypeId ?? "",
@@ -96,7 +96,7 @@ export function NewBookingPanel({
     co: from?.co ?? "",
     adults: "2",
     children: "0",
-    mode: (preset ? "old" : data.guests.some((g) => !g.deleted) ? "old" : "new") as "old" | "new",
+    mode: (preset ? "old" : data.guests.some((g) => !g.deleted && !g.archivedOn) ? "old" : "new") as "old" | "new",
     gid: preset?.id ?? "",
     gq: "",
     gname: "",
@@ -151,7 +151,8 @@ export function NewBookingPanel({
   const matches = useMemo(() => {
     const q = f.gq.trim().toLowerCase();
     if (q.length < 2) return [];
-    return data.guests.filter((g) => !g.deleted && `${g.name} ${g.phone}`.toLowerCase().includes(q)).slice(0, 4);
+    // Archived guests are not offered here (Claude Design GuestArchive).
+    return data.guests.filter((g) => !g.deleted && !g.archivedOn && `${g.name} ${g.phone}`.toLowerCase().includes(q)).slice(0, 4);
   }, [f.gq, data.guests]);
   // "Don't rent" warns on any new booking with that name or number.
   const warn =

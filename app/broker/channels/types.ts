@@ -29,6 +29,9 @@ export type Ctx = {
   sugg: Record<string, string>;
   busy: boolean;
   open: (d: Dlg | null) => void;
+  // View-only roles: connect, manage and link buttons are hidden and no
+  // dialog that changes anything opens.
+  readOnly: boolean;
   say: (msg: string) => void;
   setTab: (t: Tab) => void;
   // Runs a server action, keeps its fresh data, and returns its answer

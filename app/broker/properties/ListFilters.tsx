@@ -26,7 +26,9 @@ export function ListFilters({
   cities,
   types,
   statuses,
+  canEdit = true,
 }: {
+  canEdit?: boolean;
   lang: Lang;
   q: string;
   city: string;
@@ -78,13 +80,15 @@ export function ListFilters({
       >
         <Filter />
       </button>
-      <Link
-        href="/broker/properties/new"
-        aria-label={p.addProperty}
-        className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#54821C] text-white min-[900px]:hidden"
-      >
-        <Plus />
-      </Link>
+      {canEdit && (
+        <Link
+          href="/broker/properties/new"
+          aria-label={p.addProperty}
+          className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#54821C] text-white min-[900px]:hidden"
+        >
+          <Plus />
+        </Link>
+      )}
       <div className={`flex flex-wrap gap-3 max-[899px]:w-full max-[899px]:gap-2 ${showFilters ? "" : "max-[899px]:hidden"}`}>
         {select("city", city, p.allCities, cities)}
         {select("type", type, p.allTypes, types)}

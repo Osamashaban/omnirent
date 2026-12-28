@@ -426,8 +426,14 @@ model BrokerUser {
   // turned off. Empty = the defaults (lib/alert-rules.ts).
   alertPrefs        Json        @default("{}")
 
+  // My profile › Change sign-in email (Claude Design ProfileEmail): wrong
+  // current-password tries, and the 15-minute lock after 3.
+  emailChangeFails       Int       @default(0)
+  emailChangeLockedUntil DateTime?
+
   sessions          BrokerSession[]
   tokens            BrokerToken[]
+  emailChanges      EmailChange[]
   propertiesCreated Property[]
   calendarEdits     CalendarDay[]
   calendarChanges   CalendarChange[]
@@ -1130,29 +1136,34 @@ model BookingEvent {
 // mobile number, then email). Repeat comes from the number of stays; VIP and
 // Don't rent are set by the broker's team. The guest never sees any of it.
 model Guest {
-  id           String    @id @default(cuid())
-  brokerId     String
-  broker       Broker    @relation(fields: [brokerId], references: [id], onDelete: Cascade)
-  name         String
-  phone        String    @default("")
+  id             String    @id @default(cuid())
+  brokerId       String
+  broker         Broker    @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  name           String
+  phone          String    @default("")
   // Digits only, for matching and duplicates.
-  phoneKey     String    @default("")
-  email        String    @default("")
+  phoneKey       String    @default("")
+  email          String    @default("")
   // "alias" (a Booking.com relay email) or "hidden" (the platform hid it).
-  emailKind    String    @default("")
+  emailKind      String    @default("")
   // ISO 3166 two-letter code.
-  country      String    @default("")
-  vip          Boolean   @default(false)
-  blocked      Boolean   @default(false)
-  blockReason  String    @default("")
+  country        String    @default("")
+  vip            Boolean   @default(false)
+  blocked        Boolean   @default(false)
+  blockReason    String    @default("")
   // "nid" or "pass".
-  docType      String    @default("")
-  docNumber    String    @default("")
-  note         String    @default("")
+  docType        String    @default("")
+  docNumber      String    @default("")
+  note           String    @default("")
   // Set when merged into another profile; the profile is then hidden.
-  mergedIntoId String?
+  mergedIntoId   String?
   // Personal data deleted at the guest's request; bookings stay without a name.
-  deletedAt    DateTime?
+  deletedAt      DateTime?
+  // Archived (Claude Design GuestArchive): hidden from the list, search and
+  // the new-booking guest picker; stays, payments, notes and the Don't rent
+  // warning are kept. A new booking restores the guest.
+  archivedAt     DateTime?
+  archivedByName String    @default("")
 
   bookings ChannelBooking[]
 
@@ -1273,32 +1284,36 @@ model PhoneCode {
 // a lead signs up with the same mobile it becomes "converted" and links to
 // the account. Leads are deleted after 12 months (Privacy policy).
 model Lead {
-  id          String     @id @default(cuid())
-  name        String
-  mobile      String // E.164
-  email       String     @default("")
-  type        String
-  city        String
-  units       String
-  platforms   String[]   @default([])
-  message     String?
-  lang        String
-  source      String     @default("landing")
-  ip          String?
+  id             String     @id @default(cuid())
+  name           String
+  mobile         String // E.164
+  email          String     @default("")
+  type           String
+  city           String
+  units          String
+  platforms      String[]   @default([])
+  message        String?
+  lang           String
+  source         String     @default("landing")
+  ip             String?
   // "new", "contacted", "converted" (signed up) or "lost" (not interested).
-  status      String     @default("new")
+  status         String     @default("new")
   // The Ops team member following it up.
-  ownerId     String?
-  owner       User?      @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId        String?
+  owner          User?      @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   // Unfinished sign-ups: the verified code they came from, so each makes
   // one lead only.
-  phoneCodeId String?    @unique
+  phoneCodeId    String?    @unique
   // The account made when they signed up with the same mobile.
-  brokerId    String?
-  broker      Broker?    @relation(fields: [brokerId], references: [id], onDelete: SetNull)
-  notes       LeadNote[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @default(now()) @updatedAt
+  brokerId       String?
+  broker         Broker?    @relation(fields: [brokerId], references: [id], onDelete: SetNull)
+  notes          LeadNote[]
+  // Archived (Claude Design LeadArchive): out of the lists and the late-leads
+  // banner. Still removed automatically 12 months after it came in.
+  archivedAt     DateTime?
+  archivedByName String     @default("")
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @default(now()) @updatedAt
 
   @@index([createdAt])
   @@index([ip, createdAt])
@@ -1586,4 +1601,30 @@ model PropertyPhoto {
   createdAt   DateTime @default(now())
 
   @@index([propertyId, position])
+}
+
+// A request to change a person's sign-in email (Claude Design ProfileEmail,
+// EmailConfirm). The old email keeps working until the link sent to the new
+// one is opened. Only hashes of the two link secrets are stored.
+model EmailChange {
+  id           String     @id @default(cuid())
+  brokerUserId String
+  brokerUser   BrokerUser @relation(fields: [brokerUserId], references: [id], onDelete: Cascade)
+  oldEmail     String
+  newEmail     String
+  // The "Confirm my new email" link sent to the new address.
+  tokenHash    String     @unique
+  // The "This wasn't me, cancel it" link sent to the old address.
+  stopHash     String     @unique
+  expiresAt    DateTime
+  confirmedAt  DateTime?
+  // Cancelled from My profile, replaced by a newer link, or stopped from the
+  // old address ("stopped").
+  endedAt      DateTime?
+  endedHow     String     @default("") // "cancelled", "replaced" or "stopped"
+  // The app language when it was asked: the messages go in it.
+  lang         String     @default("ar")
+  createdAt    DateTime   @default(now())
+
+  @@index([brokerUserId, createdAt])
 }

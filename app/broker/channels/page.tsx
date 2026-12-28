@@ -41,7 +41,7 @@ export default async function BrokerChannelsPage({ searchParams }: { searchParam
         section="channels"
         action={<PhoneBell label={t.bellLabel(unread)} count={unread} />}
       />
-      <ChannelsApp lang={lang} data={data} start={start} unitSync={board.units} syncAt={syncAt} />
+      <ChannelsApp lang={lang} data={data} start={start} unitSync={board.units} syncAt={syncAt} readOnly={current.access.areas.chan !== "edit"} />
     </>
   );
 }

@@ -271,7 +271,23 @@ export type StepContext = {
   typeIds: readonly string[];
   // Visible countries with their visible cities.
   countries: readonly { id: string; currency: string; cityIds: readonly string[] }[];
+  // Hostels: guests the dorms and private rooms of the Rooms and beds page
+  // hold together (0 or missing when the property has none). A hostel whose
+  // rooms are all there has no wizard units or wizard rates to fill.
+  hostelHold?: number;
 };
+
+// A hostel set up only on the Rooms and beds page: it has rooms there and no
+// unit types of its own in the wizard.
+export function hostelOnly(form: PropertyForm, ctx: Pick<StepContext, "hostelHold">): boolean {
+  return (ctx.hostelHold ?? 0) > 0 && form.units.length === 0;
+}
+
+// Guests the Rooms and beds page's rooms hold: a dorm's count is its beds,
+// a private room sleeps its adults, times the identical rooms.
+export function hostelHoldOf(units: readonly { kind: string; count: number; adults: number }[]): number {
+  return units.filter((u) => isHostelKind(u.kind)).reduce((n, u) => n + (u.kind === "DORM" ? u.count : u.count * Math.max(1, u.adults)), 0);
+}
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -364,6 +380,8 @@ export function checkStep(step: number, form: PropertyForm, ctx: StepContext): F
     if (hasLat && !hasLng && !e.latitude) e.longitude = "required";
     if (hasLng && !hasLat && !e.longitude) e.latitude = "required";
   }
+  if (step === 3 && hostelOnly(form, ctx)) return e;
+  if (step === 4 && hostelOnly(form, ctx)) return e;
   if (step === 3) {
     if (!oneOf(RENT_MODES, form.rentMode)) e.rentMode = "pickOption";
     if (form.units.length === 0) e.units = "required";
@@ -841,7 +859,8 @@ export function formFromStored(p: StoredProperty, names: DefaultNames): Property
     latitude: str(p.latitude),
     longitude: str(p.longitude),
     rentMode: p.rentMode,
-    units: units.length ? units : blank.units,
+    // A hostel with rooms on the Rooms and beds page gets no made-up unit.
+    units: units.length || sorted.some((u) => isHostelKind(u.kind)) ? units : blank.units,
     whole: whole ? unitToForm(whole, names) : blank.whole,
     cancellationPolicy: p.cancellationPolicy,
     checkInTime: p.checkInTime,

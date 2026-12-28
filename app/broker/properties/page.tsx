@@ -20,6 +20,7 @@ import { connectedCounts } from "@/lib/channel-data";
 import { loadSyncBoard } from "@/lib/sync-status-data";
 import { SYNC_DICTS } from "@/lib/sync-status";
 import { SyncPill } from "@/components/broker/SyncPill";
+import { LockedButton } from "@/components/broker/Paused";
 
 export const metadata: Metadata = { title: "Omnirent · Properties" };
 
@@ -46,6 +47,8 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
       <StatusChip status={r.status} label={p.status[r.status]} />
     );
   const all = everything.filter((r) => propertyVisible(current.access, r.id));
+  // View-only roles see the list but no add, edit, duplicate or archive.
+  const canEdit = current.access.areas.props === "edit";
   const ct = CHANNEL_DICTS[lang];
 
   const q = (params.q ?? "").slice(0, 100);
@@ -55,7 +58,9 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
       matchesSearch(r.search, q) &&
       (!params.city || r.cityId === params.city) &&
       (!params.type || r.typeId === params.type) &&
-      (!status || r.status === status),
+      // Archived properties leave the main list; the Archived status filter
+      // still shows them.
+      (status ? r.status === status : r.status !== "archived"),
   );
 
   // Filter choices come from the broker's own properties.
@@ -72,10 +77,13 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
             <h1 className="m-0 text-[28px] font-bold tracking-[-0.01em]">{p.properties}</h1>
             <p className="m-0 text-[15px] text-[#4B5563]">{p.listBody}</p>
           </div>
-          <Link href="/broker/properties/new" className={smallPrimaryButtonClass}>
-            <Plus />
-            {p.addProperty}
-          </Link>
+          {canEdit && (
+            <Link href="/broker/properties/new" className={smallPrimaryButtonClass}>
+              <Plus />
+              {p.addProperty}
+            </Link>
+          )}
+          {current.paused && current.roleAccess.areas.props === "edit" && <LockedButton label={p.addProperty} />}
         </div>
 
         {all.length === 0 ? (
@@ -83,10 +91,12 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
             icon={<Building size={24} />}
             title={p.emptyTitle}
             action={
-              <Link href="/broker/properties/new" className={smallPrimaryButtonClass}>
-                <Plus />
-                {p.addProperty}
-              </Link>
+              canEdit ? (
+                <Link href="/broker/properties/new" className={smallPrimaryButtonClass}>
+                  <Plus />
+                  {p.addProperty}
+                </Link>
+              ) : undefined
             }
           >
             {p.emptyBody}
@@ -94,6 +104,7 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
         ) : (
           <>
             <ListFilters
+              canEdit={canEdit}
               lang={lang}
               q={q}
               city={params.city ?? ""}
@@ -166,7 +177,7 @@ export default async function BrokerPropertiesPage({ searchParams }: Props) {
                             {chip(r)}
                           </td>
                           <td className="px-4 py-3 text-end">
-                            <RowMenu lang={lang} id={r.id} nickname={r.nickname} units={r.units} archived={r.status === "archived"} />
+                            <RowMenu lang={lang} id={r.id} nickname={r.nickname} units={r.units} archived={r.status === "archived"} canEdit={canEdit} />
                           </td>
                         </tr>
                       ))}

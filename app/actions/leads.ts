@@ -1,7 +1,7 @@
 "use server";
 
 // Changes made from Ops › Leads (Claude Design Ops_Leads, v98): status,
-// owner, notes and deleting a lead for good. Every action checks again that
+// owner, notes, and archiving or restoring a lead (Claude Design LeadArchive). Every action checks again that
 // the signed-in person's role has the Leads module: hiding a button is not a
 // permission check. Each one answers with the page's fresh data.
 
@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth";
 import { canAct } from "@/lib/access";
 import { isRowId } from "@/lib/action-args";
-import { deleteLead, loadLeads, saveNote, saveOwner, saveStatus } from "@/lib/leads-data";
+import { archiveLead, loadLeads, restoreLead, saveNote, saveOwner, saveStatus } from "@/lib/leads-data";
 import { NOTE_MAX, PICKABLE, type LeadStatus } from "@/lib/leads-rules";
 
 export type LeadsPage = Awaited<ReturnType<typeof loadLeads>>;
@@ -56,10 +56,19 @@ export async function addLeadNote(input: { id: unknown; text: unknown }): Promis
   return fresh();
 }
 
-export async function removeLead(input: { id: unknown }): Promise<Done> {
+export async function archiveLeadAction(input: { id: unknown }): Promise<Done> {
   const me = await member();
   if (!me) return signedOut;
   if (!isRowId(input?.id)) return failed;
-  if (!(await deleteLead(input.id))) return failed;
+  if (!(await archiveLead(input.id, { id: me.id, name: me.name }))) return failed;
+  return fresh();
+}
+
+// Restore from Archived, and the toast's Undo.
+export async function restoreLeadAction(input: { id: unknown }): Promise<Done> {
+  const me = await member();
+  if (!me) return signedOut;
+  if (!isRowId(input?.id)) return failed;
+  if (!(await restoreLead(input.id))) return failed;
   return fresh();
 }

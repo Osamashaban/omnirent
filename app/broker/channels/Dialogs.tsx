@@ -348,7 +348,7 @@ function GuideDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "guide" }> }) 
         width={560}
         footer={
           <>
-            <button type="button" onClick={go} disabled={ctx.busy} className={`${btn.primary} flex-1`}>
+            <button type="button" onClick={go} disabled={ctx.busy || ctx.readOnly} className={`${btn.primary} flex-1`}>
               {label}
             </button>
             <button type="button" onClick={close(ctx)} className={`${btn.secondary} max-[899px]:hidden`}>
@@ -479,7 +479,7 @@ function GuideDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "guide" }> }) 
           </div>
         )}
 
-        <button type="button" onClick={help} disabled={ctx.busy} className="cursor-pointer self-start border-0 bg-transparent p-0 text-start text-[14px] font-semibold text-[#3B6D11] underline">
+        <button type="button" onClick={help} disabled={ctx.busy || ctx.readOnly} className="cursor-pointer self-start border-0 bg-transparent p-0 text-start text-[14px] font-semibold text-[#3B6D11] underline">
           <span className="max-[899px]:hidden">{t.needHelp}</span>
           <span className="min-[900px]:hidden">{t.needHelpPhone}</span>
         </button>
@@ -796,7 +796,7 @@ function ManageDialog({ ctx, p }: { ctx: Ctx; p: Platform }) {
             {err}
           </span>
         )}
-        <button type="button" onClick={save} disabled={ctx.busy} className={`${btn.smallPrimary} self-start`}>
+        <button type="button" onClick={save} disabled={ctx.busy || ctx.readOnly} className={`${btn.smallPrimary} self-start`}>
           {t.savePrice}
         </button>
       </div>
@@ -879,7 +879,7 @@ function DiscDialog({ ctx, p, blocked }: { ctx: Ctx; p: Platform; blocked: boole
               {t.openCal}
             </a>
           ) : (
-            <button type="button" onClick={go} disabled={ctx.busy} className={`${btn.danger} flex-1`}>
+            <button type="button" onClick={go} disabled={ctx.busy || ctx.readOnly} className={`${btn.danger} flex-1`}>
               {t.disconnect}
             </button>
           )}
@@ -1134,7 +1134,7 @@ function RatesDialog({ ctx, p, u: unitTypeId, fresh }: { ctx: Ctx; p: Platform; 
       closeLabel={t.close}
       footer={
         <>
-          <button type="button" onClick={save} disabled={ctx.busy} className={`${btn.primary} flex-1`}>
+          <button type="button" onClick={save} disabled={ctx.busy || ctx.readOnly} className={`${btn.primary} flex-1`}>
             {t.saveRates}
           </button>
           <button type="button" onClick={close(ctx)} className={`${btn.secondary} max-[899px]:hidden`}>
@@ -1232,7 +1232,7 @@ function ActDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "act" }> }) {
                   <button
                     type="button"
                     onClick={() => (o.error?.code === "paused" ? ctx.open(p.how === "account" ? { k: "abb", wait: false } : { k: "guide", p: p.id, re: true }) : retry(o.linkId))}
-                    disabled={ctx.busy}
+                    disabled={ctx.busy || ctx.readOnly}
                     className="h-[34px] cursor-pointer self-start rounded-md border-0 bg-[#54821C] px-3 text-[13px] font-semibold text-white"
                   >
                     {o.error?.code === "paused" ? t.btnReconnect : t.tryAgain}
@@ -1326,7 +1326,7 @@ function CurDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "cur" }> }) {
       width={540}
       footer={
         <>
-          <button type="button" onClick={go} disabled={ctx.busy} className={`${btn.primary} flex-1`}>
+          <button type="button" onClick={go} disabled={ctx.busy || ctx.readOnly} className={`${btn.primary} flex-1`}>
             {t.continue}
           </button>
           <button type="button" onClick={close(ctx)} className={`${btn.secondary} max-[899px]:hidden`}>

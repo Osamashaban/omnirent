@@ -26,6 +26,7 @@ import {
   type HomeData,
 } from "@/lib/home-data";
 import { requestCallback } from "@/lib/onboarding-data";
+import { allows } from "@/lib/team-rules";
 
 type Fail = { ok: false; error: "signedOut" | "failed" | "noRole" };
 const signedOut: Fail = { ok: false, error: "signedOut" };
@@ -54,10 +55,12 @@ export async function confirmBookings(): Promise<{ ok: true; data: HomeData } | 
 }
 
 // "Call me back" on Choose your plan (v96): a note for Ops › Onboarding.
+// A paused account (trial ended, Claude Design AccountPaused) can still ask
+// to be called to pay, though its Home is view only while paused.
 export async function askCallBack(): Promise<{ ok: true } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
-  if (!may(current, "home")) return notAllowed;
+  if (!may(current, "home") && !(current.paused && allows(current.roleAccess.areas, "home", "edit"))) return notAllowed;
   await requestCallback(current.broker.id, { id: current.user.id, name: current.user.name });
   return { ok: true };
 }

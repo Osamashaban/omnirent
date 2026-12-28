@@ -1,44 +1,55 @@
 "use client";
 
-// My profile › Alerts (Claude Design v104, board AccSettingsAlerts): which
-// alert levels reach this person on WhatsApp and by email. Urgent is always
-// on; each other switch saves as soon as it is pressed.
+// My profile › Alerts (Claude Design v109, board AccSettingsAlerts): email
+// always goes for every level; WhatsApp is the person's own switch per row
+// (urgent, important, info, payment receipts), off until turned on. On a
+// trial or a plan without WhatsApp the column is dimmed and locked.
 
 import { useState } from "react";
 import { ALERT_DICTS } from "@/lib/alert-i18n";
-import { fill, type AlertPrefs, type PrefKey } from "@/lib/alert-rules";
+import { fill, type AlertPrefs } from "@/lib/alert-rules";
 import { saveAlertPref } from "@/app/actions/alerts";
 
 type Lang = "ar" | "en";
+type WaKey = "urgWa" | "impWa" | "infWa" | "rcptWa";
 
-function Sw({ on, locked, label, onClick }: { on: boolean; locked: boolean; label: string; onClick: () => void }) {
+function Lock() {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-disabled={locked}
-      aria-label={label}
-      onClick={onClick}
-      className={`relative h-6 w-11 flex-none rounded-full border-0 p-0 ${on ? "bg-[#54821C]" : "bg-[#D1D5DB]"} ${locked ? "cursor-not-allowed opacity-55" : "cursor-pointer"}`}
-    >
-      <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[inset-inline-start] duration-150 ${on ? "start-[23px]" : "start-[3px]"}`} />
-    </button>
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
   );
 }
 
-export function AlertPrefsCard({ lang, initial, waFrom, onToast }: { lang: Lang; initial: AlertPrefs; waFrom: string; onToast: (s: string) => void }) {
+export function AlertPrefsCard({
+  lang,
+  initial,
+  waFrom,
+  waPlan,
+  onToast,
+  onUpgrade,
+}: {
+  lang: Lang;
+  initial: AlertPrefs;
+  waFrom: string;
+  waPlan: boolean;
+  onToast: (s: string) => void;
+  onUpgrade: () => void;
+}) {
   const t = ALERT_DICTS[lang];
   const [prefs, setPrefs] = useState(initial);
   const [hint1, hint2] = t.profHint.split("{wa}");
-  const rows: { l: string; d: string; wa: PrefKey | null; em: PrefKey | null }[] = [
-    { l: t.urgent, d: t.lvUrgentDesc, wa: null, em: null },
-    { l: t.important, d: t.lvImportantDesc, wa: "impWa", em: "impEmail" },
-    { l: t.info, d: t.lvInfoDesc, wa: "infWa", em: "infEmail" },
+  const locked = !waPlan;
+  const rows: { l: string; d: string; sub: string; key: WaKey }[] = [
+    { l: t.urgent, d: t.lvUrgentDesc, sub: t.lvUrgentSub, key: "urgWa" },
+    { l: t.important, d: t.lvImportantDesc, sub: "", key: "impWa" },
+    { l: t.info, d: t.lvInfoDesc, sub: "", key: "infWa" },
+    { l: t.lvReceipts, d: t.lvReceiptsDesc, sub: "", key: "rcptWa" },
   ];
 
-  async function toggle(key: PrefKey | null) {
-    if (!key) return onToast(t.urgentLocked);
+  async function toggle(label: string, key: WaKey) {
+    if (locked) return onToast(t.waPaidToast);
     const before = prefs;
     const on = !prefs[key];
     setPrefs({ ...prefs, [key]: on });
@@ -47,8 +58,9 @@ export function AlertPrefsCard({ lang, initial, waFrom, onToast }: { lang: Lang;
       if (!r.ok) {
         setPrefs(before);
         if ("error" in r && r.error === "signedOut") return window.location.assign("/broker/login");
+        return onToast(r.toast || t.tFailed);
       }
-      onToast(r.toast || t.tFailed);
+      onToast(fill(on ? t.tWaOn : t.tWaOff, { l: label }));
     } catch {
       setPrefs(before);
       onToast(t.tFailed);
@@ -71,42 +83,59 @@ export function AlertPrefsCard({ lang, initial, waFrom, onToast }: { lang: Lang;
           {hint2 ?? ""}
         </span>
       </div>
+      {locked && (
+        <div role="note" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-[#D1D5DB] bg-[#F3F4F6] px-3.5 py-3 text-[14px] leading-[1.6] text-[#374151]">
+          <span className="flex">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </span>
+          <span className="flex-1">{t.waPaidNote}</span>
+          <button type="button" onClick={onUpgrade} className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-bold text-[#3B6D11] underline">
+            {t.waUpgrade}
+          </button>
+        </div>
+      )}
       <div role="table" aria-label={t.profTitle} className="flex flex-col overflow-hidden rounded-[10px] border border-[#E5E7EB]">
         <div role="row" className="flex gap-3 bg-[#F9FAFB] px-3.5 py-2.5 text-[13px] font-bold text-[#4B5563]">
           <span role="columnheader" className="flex-1">
             {t.colLevel}
           </span>
-          <span role="columnheader" className="w-16 text-center">
+          <span role="columnheader" className={`w-16 text-center ${locked ? "opacity-45" : ""}`}>
             {t.colWa}
           </span>
-          <span role="columnheader" className="w-16 text-center">
+          <span role="columnheader" className="w-[104px] text-center">
             {t.colEmail}
           </span>
         </div>
         {rows.map((r) => {
-          const lock = !r.wa;
+          const on = !locked && prefs[r.key];
           return (
-            <div key={r.l} role="row" className="flex items-center gap-3 border-t border-[#F3F4F6] px-3.5 py-3">
+            <div key={r.key} role="row" className="flex items-center gap-3 border-t border-[#F3F4F6] px-3.5 py-3">
               <span role="cell" className="flex flex-1 flex-col gap-0.5">
-                <span className="flex items-center gap-1.5 text-[15px] font-semibold">
-                  {r.l}
-                  {lock && (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#F3F4F6] px-2 py-[3px] text-[12px] font-bold text-[#374151]">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
-                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                      </svg>
-                      {t.alwaysOn}
-                    </span>
-                  )}
-                </span>
+                <span className="text-[15px] font-semibold">{r.l}</span>
                 <span className="text-[13px] leading-[1.5] text-[#6B7280]">{r.d}</span>
+                {r.sub && <span className="text-[12px] leading-[1.5] text-[#92400E]">{r.sub}</span>}
               </span>
-              <span role="cell" className="flex w-16 justify-center">
-                <Sw on={lock || prefs[r.wa as PrefKey]} locked={lock} label={fill("{c} · {l}", { c: t.colWa, l: r.l })} onClick={() => toggle(r.wa)} />
+              <span role="cell" className={`flex w-16 justify-center ${locked ? "opacity-45" : ""}`}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-disabled={locked}
+                  aria-label={fill("{c} · {l}", { c: t.colWa, l: r.l })}
+                  onClick={() => toggle(r.l, r.key)}
+                  className={`relative h-6 w-11 flex-none cursor-pointer rounded-full border-0 p-0 ${on ? "bg-[#54821C]" : "bg-[#D1D5DB]"}`}
+                >
+                  <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[inset-inline-start] duration-150 ${on ? "start-[23px]" : "start-[3px]"}`} />
+                </button>
               </span>
-              <span role="cell" className="flex w-16 justify-center">
-                <Sw on={lock || prefs[r.em as PrefKey]} locked={lock} label={fill("{c} · {l}", { c: t.colEmail, l: r.l })} onClick={() => toggle(r.em)} />
+              <span role="cell" className="flex w-[104px] justify-center">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#F3F4F6] px-2 py-[3px] text-[12px] font-bold text-[#374151]">
+                  <Lock />
+                  {t.alwaysOn}
+                </span>
               </span>
             </div>
           );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAct } from "@/lib/access";
 import { getDict } from "@/lib/lang";
 import { moduleDescription, moduleName } from "@/lib/i18n";
 import { roleIsProtected } from "@/lib/user-rules";
@@ -53,6 +53,7 @@ export default async function RolesPage() {
           moduleNames: r.modules.map((g) => moduleName(t, g.module)),
         }))}
         modules={modules.map((m) => ({ id: m.id, name: moduleName(t, m), description: moduleDescription(t, m) }))}
+        canAct={canAct(me.actKeys, "users_roles")}
       />
     </AppShell>
   );

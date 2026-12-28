@@ -53,10 +53,24 @@ export function PhoneBell({ label, count: initial }: { label: string; count: num
 
 export type Start = { connected?: string; abb?: "failed" | "reconnected" };
 
-export function ChannelsApp({ lang, data: initial, start, unitSync, syncAt }: { lang: Lang; data: ChannelsData; start: Start; unitSync?: Record<string, UnitSync>; syncAt?: Record<string, string | null> }) {
+export function ChannelsApp({
+  lang,
+  data: initial,
+  start,
+  unitSync,
+  syncAt,
+  readOnly = false,
+}: {
+  lang: Lang;
+  data: ChannelsData;
+  start: Start;
+  unitSync?: Record<string, UnitSync>;
+  syncAt?: Record<string, string | null>;
+  readOnly?: boolean;
+}) {
   const t = CHANNEL_DICTS[lang];
   const [tab, setTab] = useState<Tab>("plat");
-  const { ctx, dlg, setDlg, toast, setToast, closeToast } = useChannels(lang, initial, setTab, unitSync, syncAt);
+  const { ctx, dlg, setDlg, toast, setToast, closeToast } = useChannels(lang, initial, setTab, unitSync, syncAt, readOnly);
   const { data } = ctx;
   const [bell, setBell] = useState(false);
   const [phoneNotifs, setPhoneNotifs] = useState(false);
@@ -105,8 +119,8 @@ export function ChannelsApp({ lang, data: initial, start, unitSync, syncAt }: { 
     const p = platformById(n.go);
     if (!p) return;
     const st = platformState(data, p);
-    if (st === "rej") setDlg({ k: "guide", p: p.id, prop: data.conns.find((c) => c.platform === p.id && c.state === "rej")?.propertyId ?? null });
-    else if (st !== "off" && st !== "na") setDlg({ k: "manage", p: p.id });
+    if (st === "rej") ctx.open({ k: "guide", p: p.id, prop: data.conns.find((c) => c.platform === p.id && c.state === "rej")?.propertyId ?? null });
+    else if (st !== "off" && st !== "na") ctx.open({ k: "manage", p: p.id });
   };
   const markAll = () => {
     setRead(new Set(data.notices.map((n) => n.id)));

@@ -36,8 +36,8 @@ export function ManageAllLink({ label }: { label: string }) {
   );
 }
 
-export function PropertyChannels({ lang, data: initial, propertyId }: { lang: Lang; data: ChannelsData; propertyId: string }) {
-  const { ctx: all, dlg, toast, closeToast } = useChannels(lang, initial, toChannels);
+export function PropertyChannels({ lang, data: initial, propertyId, readOnly = false }: { lang: Lang; data: ChannelsData; propertyId: string; readOnly?: boolean }) {
+  const { ctx: all, dlg, toast, closeToast } = useChannels(lang, initial, toChannels, {}, {}, readOnly);
   const [sel, setSel] = useState<Set<string>>(new Set());
 
   // The same data, narrowed to this property's unit types.
@@ -103,7 +103,7 @@ export function PropertyChannels({ lang, data: initial, propertyId }: { lang: La
             <button type="button" onClick={i.fix} className={`${btn.smallPrimary} max-[899px]:flex-1`}>
               {i.fixLbl}
             </button>
-            <button type="button" onClick={i.dismiss} disabled={ctx.busy} className={`${btn.smallSecondary} max-[899px]:flex-1`}>
+            <button type="button" onClick={i.dismiss} disabled={ctx.busy || ctx.readOnly} className={`${btn.smallSecondary} max-[899px]:flex-1`}>
               {t.dismiss}
             </button>
           </span>
@@ -173,7 +173,7 @@ export function PropertyChannels({ lang, data: initial, propertyId }: { lang: La
                         </span>
                       </td>
                       <td className="border-t border-[#F3F4F6] px-4 py-3 align-middle text-[14px]">
-                        {s.can && <Switch on={s.on} label={s.on ? t.syncOn : t.syncOff} onClick={s.toggle} disabled={ctx.busy} size="sm" />}
+                        {s.can && <Switch on={s.on} label={s.on ? t.syncOn : t.syncOff} onClick={s.toggle} disabled={ctx.busy || ctx.readOnly} size="sm" />}
                       </td>
                     </tr>
                   );
@@ -226,7 +226,7 @@ export function PropertyChannels({ lang, data: initial, propertyId }: { lang: La
                   {s.can && (
                     <div className="flex items-center justify-between border-t border-[#F3F4F6] pt-1.5">
                       <span className="text-[13px] font-semibold">{t.colSyncing}</span>
-                      <Switch on={s.on} onClick={s.toggle} disabled={ctx.busy} size="sm" />
+                      <Switch on={s.on} onClick={s.toggle} disabled={ctx.busy || ctx.readOnly} size="sm" />
                     </div>
                   )}
                 </li>
@@ -240,10 +240,10 @@ export function PropertyChannels({ lang, data: initial, propertyId }: { lang: La
               className="fixed inset-x-3 bottom-4 z-30 flex items-center gap-2 rounded-xl bg-[#111827] px-3 py-2.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.2)] min-[900px]:hidden"
             >
               <span className="flex-1 text-[13px] font-semibold">{t.selected(sel.size)}</span>
-              <button type="button" onClick={confirmSel} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-white px-2.5 text-[12px] font-semibold text-[#111827]">
+              <button type="button" onClick={confirmSel} disabled={ctx.busy || ctx.readOnly} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-white px-2.5 text-[12px] font-semibold text-[#111827]">
                 {t.confirmSugg}
               </button>
-              <button type="button" onClick={syncSel} disabled={ctx.busy} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-[#54821C] px-2.5 text-[12px] font-semibold text-white">
+              <button type="button" onClick={syncSel} disabled={ctx.busy || ctx.readOnly} className="flex h-9 cursor-pointer items-center rounded-lg border-0 bg-[#54821C] px-2.5 text-[12px] font-semibold text-white">
                 {t.startSync}
               </button>
             </div>

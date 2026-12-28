@@ -3,6 +3,7 @@
 // timeline, and the check-in, offline payment, trial extension and team
 // owner changes. Customers pay offline for now; nothing here charges anyone.
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { getSiteSettings } from "./site-settings";
 import { calendarToday } from "./calendar-data";
@@ -10,7 +11,14 @@ import { setupSnapshot, type SetupSnapshot } from "./home-data";
 import { ONBOARDING_DICTS, type OnboardingLang } from "./onboarding-i18n";
 import { writeOpsLog, readOpsLog, type OpsLogRow } from "./ops-log";
 import { TEMPLATES, sendTemplate } from "./whatsapp";
+import { readPrefs, receiptOnWhatsApp } from "./alert-rules";
+import { waAllowedOrReset } from "./alert-data";
+import { accountModules, whatsAppAllowed } from "./plan-modules";
+import { brokerAppUrl } from "./channel-data";
+import { sendEmail } from "./email";
+import { button, esc, h1, layout, p as para } from "./broker-emails";
 import {
+  fill,
   addDays,
   extendedTrialEnd,
   info,
@@ -23,6 +31,8 @@ import {
   expectedFor,
   egp,
   type Account,
+  type Call,
+  type CallStatus,
   type Checkin,
   type NoteData,
   type PaymentInput,
@@ -37,6 +47,20 @@ export async function onboardingPlans() {
 const iso = (d: Date) => calendarToday(d);
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const checkin = (v: string | null): Checkin | null => (v === "done" || v === "missed" ? v : null);
+
+// The owner's latest set-up call that wasn't replaced by a newer booking.
+const openCallQuery = {
+  where: { status: { in: ["booked", "done", "missed"] } },
+  orderBy: { createdAt: "desc" as const },
+  take: 1,
+} satisfies Prisma.Broker$setupCallsArgs;
+
+type CallRow = { id: string; day: Date; time: string; lang: string; status: string; createdAt: Date };
+function callOf(c: CallRow | undefined): Call | null {
+  if (!c) return null;
+  const status: CallStatus = c.status === "done" || c.status === "missed" ? c.status : "booked";
+  return { id: c.id, day: day(c.day)!, time: c.time, lang: c.lang === "en" ? "en" : "ar", status, booked: iso(c.createdAt) };
+}
 
 // Accounts on a trial: owners who signed up themselves (Ops-invited brokers
 // have no trial and don't show here).
@@ -56,7 +80,9 @@ export type PaymentView = {
   voidReason: string;
   until: string;
 };
-export type AccountView = Account & { plan: string; notes: NoteView[]; noteCount: number; payments: PaymentView[] };
+// waPlan: the plan includes WhatsApp alerts; rcptWa: the owner switched
+// WhatsApp on for payment receipts (Claude Design v109, OpsPaySafe).
+export type AccountView = Account & { plan: string; notes: NoteView[]; noteCount: number; payments: PaymentView[]; waPlan: boolean; rcptWa: boolean };
 
 export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
   const site = await getSiteSettings();
@@ -72,6 +98,7 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
       users: { orderBy: { createdAt: "asc" }, take: 1 },
       onboardingNotes: { orderBy: { createdAt: "asc" } },
       payments: { orderBy: { createdAt: "desc" } },
+      setupCalls: openCallQuery,
     },
   });
 
@@ -110,7 +137,10 @@ export async function loadOnboarding(lang: OnboardingLang, now = new Date()) {
       c2: checkin(b.checkinDay2),
       c9: checkin(b.checkinDay9),
       ownerId: b.opsOwnerId,
+      call: callOf(b.setupCalls[0]),
       plan: b.planId && PLANS.some((p) => p.id === b.planId) ? b.planId : hostel ? site.hostelTrialPlan : site.trialPlan,
+      waPlan: whatsAppAllowed(accountModules(site, b, now), b.paidUntil, now),
+      rcptWa: user ? readPrefs(user.alertPrefs).rcptWa : false,
       notes: b.onboardingNotes.map((n) => ({ d: iso(n.createdAt), t: noteText(n.data as NoteData, lang, planName) })),
       noteCount: b.onboardingNotes.length,
       payments: b.payments.map((p) => ({
@@ -173,6 +203,7 @@ export async function needsActionCount(now = new Date()): Promise<number> {
       setupStep: true,
       setupStepSince: true,
       setupWaiting: true,
+      setupCalls: { ...openCallQuery, select: { id: true, day: true, time: true, lang: true, status: true, createdAt: true } },
     },
   });
   let n = 0;
@@ -195,6 +226,7 @@ export async function needsActionCount(now = new Date()): Promise<number> {
       c2: checkin(b.checkinDay2),
       c9: checkin(b.checkinDay9),
       ownerId: null,
+      call: callOf(b.setupCalls[0]),
     };
     const i = info(a, today, t);
     if (onPage(a, i) && i.needs) n++;
@@ -293,13 +325,31 @@ export async function savePayment(
     { amount: egp(amountCents / 100, "en"), account: found.b.companyName, months, units: Number(f.units), diff: differs, plan: plan?.en ?? f.plan },
     brokerId,
   );
-  // The receipt goes on WhatsApp only when Ops turned it on (off by default).
+  // Claude Design v109: the receipt always goes to the owner by email; on
+  // WhatsApp only when Ops turned it on, the plan includes WhatsApp and the
+  // owner switched payment receipts on.
+  const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { name: true, email: true, mobile: true, alertPrefs: true } });
+  const lang = "ar"; // the product is Arabic-first; owners have no saved language yet
+  if (owner?.email) {
+    const link = `${brokerAppUrl()}/receipt/${encodeURIComponent(saved.id)}`;
+    const amount = egp(amountCents / 100, lang);
+    const t = ONBOARDING_DICTS[lang];
+    await sendEmail({
+      to: owner.email,
+      subject: fill(t.rcptMailSubject, { a: amount }),
+      html: layout(lang, h1(t.rcptMailTitle) + para(esc(fill(t.rcptMailBody, { n: found.b.companyName, a: amount, d: until }))) + button(link, t.rcptMailButton)),
+      text: `${fill(t.rcptMailBody, { n: found.b.companyName, a: amount, d: until })}\n\n${link}`,
+    }).catch((e) => console.error("[payments] receipt email failed", e));
+  }
+  // The payment may have changed the plan: without WhatsApp, the switches
+  // are turned off (v109 downgrade rule), whether or not a receipt was asked.
+  const broker = await prisma.broker.findUnique({ where: { id: brokerId }, select: { id: true, planId: true, propertyKind: true, paidUntil: true } });
+  const waPlan = broker ? await waAllowedOrReset(broker) : false;
   let receipt: "sent" | "off" | "failed" = "off";
-  if (f.sendReceipt) {
-    const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { mobile: true } });
-    const lang = "ar"; // the product is Arabic-first; owners have no saved language yet
-    const r =
-      owner?.mobile
+  if (f.sendReceipt && owner) {
+    const allowed = receiptOnWhatsApp({ asked: true, waPlan, rcptWa: readPrefs(owner.alertPrefs).rcptWa });
+    if (allowed) {
+      const r = owner.mobile
         ? await sendTemplate({
             to: owner.mobile,
             template: TEMPLATES.receipt,
@@ -307,9 +357,10 @@ export async function savePayment(
             lines: [found.b.companyName, egp(amountCents / 100, lang), until],
             alertId: saved.id,
           })
-        : { status: "failed" as const, error: "no mobile" };
-    receipt = r.status === "sent" ? "sent" : "failed";
-    if (receipt === "sent") await prisma.brokerPayment.update({ where: { id: saved.id }, data: { receiptSent: true } });
+        : ({ status: "failed", error: "no mobile" } as const);
+      receipt = r.status === "sent" ? "sent" : "failed";
+      if (receipt === "sent") await prisma.brokerPayment.update({ where: { id: saved.id }, data: { receiptSent: true } });
+    }
   }
   return { until, wasPaused: found.i.paused, receipt };
 }
@@ -382,4 +433,54 @@ export async function requestCallback(brokerId: string, by: By, now = new Date()
   if (recent) return;
   const data: NoteData = { kind: "callback" };
   await prisma.onboardingNote.create({ data: { brokerId, kind: "callback", data, byId: null, byName: by.name, createdAt: now } });
+}
+
+// ---------------------------------------------------------------------------
+// Set-up calls (Claude Design OpsOnbCalls). The caller has checked the
+// Onboarding module "act" level.
+
+async function latestCall(brokerId: string) {
+  const b = await prisma.broker.findFirst({ where: { id: brokerId, ...onTrial }, select: { id: true } });
+  if (!b) return null;
+  return prisma.setupCall.findFirst({ where: { brokerId, status: { in: ["booked", "done", "missed"] } }, orderBy: { createdAt: "desc" } });
+}
+
+export async function markCallDone(brokerId: string, by: By, note: string, now = new Date()): Promise<boolean> {
+  const call = await latestCall(brokerId);
+  if (!call || call.status === "done") return false;
+  const data: NoteData = { kind: "call", out: "done", note: note.trim().slice(0, 1000) };
+  await prisma.$transaction([
+    prisma.setupCall.update({ where: { id: call.id }, data: { status: "done" } }),
+    prisma.onboardingNote.create({ data: { brokerId, kind: "call", data, byId: by.id, byName: by.name, createdAt: now } }),
+  ]);
+  return true;
+}
+
+export async function markCallMissed(brokerId: string, by: By, why: string, now = new Date()): Promise<boolean> {
+  const call = await latestCall(brokerId);
+  if (!call || call.status !== "booked") return false;
+  const data: NoteData = { kind: "call", out: "missed", why };
+  await prisma.$transaction([
+    prisma.setupCall.update({ where: { id: call.id }, data: { status: "missed" } }),
+    prisma.onboardingNote.create({ data: { brokerId, kind: "call", data, byId: by.id, byName: by.name, createdAt: now } }),
+  ]);
+  return true;
+}
+
+// Moves the call (booked or missed) to a new day and time; it is booked
+// again. Returns the owner's first name and mobile for the WhatsApp message.
+export async function moveCall(brokerId: string, by: By, day: string, time: string, now = new Date()): Promise<{ name: string; mobile: string } | null> {
+  const call = await latestCall(brokerId);
+  if (!call || call.status === "done") return null;
+  const data: NoteData = { kind: "call", out: "moved", day, time };
+  await prisma.$transaction([
+    prisma.setupCall.update({ where: { id: call.id }, data: { status: "booked", day: new Date(`${day}T00:00:00Z`), time } }),
+    prisma.onboardingNote.create({ data: { brokerId, kind: "call", data, byId: by.id, byName: by.name, createdAt: now } }),
+  ]);
+  const owner = await prisma.brokerUser.findFirst({ where: { brokerId }, orderBy: { createdAt: "asc" }, select: { name: true, mobile: true } });
+  return { name: owner?.name.split(" ")[0] ?? "", mobile: owner?.mobile ?? "" };
+}
+
+export async function currentCall(brokerId: string): Promise<Call | null> {
+  return callOf((await latestCall(brokerId)) ?? undefined);
 }

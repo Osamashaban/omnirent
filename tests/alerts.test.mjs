@@ -21,6 +21,7 @@ import {
   DEFAULT_PREFS,
   readPrefs,
   channelsFor,
+  SWITCHABLE_KEYS,
   canSee,
   canFix,
   recipients,
@@ -134,20 +135,32 @@ test("only price, question, warning and info alerts can be marked done by hand",
 // ---------------------------------------------------------------------------
 // Who gets what
 
-test("default settings: email on, WhatsApp off for Important and Info", () => {
-  assert.deepEqual(DEFAULT_PREFS, { impWa: false, impEmail: true, infWa: false, infEmail: true });
+// Changed on purpose (Ossama, 2026-12-27): email is mandatory for every alert
+// and WhatsApp is the person's own switch for every level, urgent included,
+// off until they turn it on. Before, urgent always went by WhatsApp and email
+// could be turned off.
+test("default settings: email on, every WhatsApp switch off", () => {
+  assert.deepEqual(DEFAULT_PREFS, { urgWa: false, impWa: false, impEmail: true, infWa: false, infEmail: true, rcptWa: false });
   assert.deepEqual(readPrefs(null), DEFAULT_PREFS);
   assert.deepEqual(readPrefs([]), DEFAULT_PREFS);
   assert.deepEqual(readPrefs({ impWa: true, infEmail: "yes", other: true }), { ...DEFAULT_PREFS, impWa: true });
+  assert.deepEqual(readPrefs({ urgWa: true, rcptWa: true }), { ...DEFAULT_PREFS, urgWa: true, rcptWa: true });
 });
 
-test("Urgent always goes by WhatsApp and email, whatever the settings", () => {
-  const off = { impWa: false, impEmail: false, infWa: false, infEmail: false };
-  assert.deepEqual(channelsFor("urgent", off), { wa: true, email: true });
-  assert.deepEqual(channelsFor("important", off), { wa: false, email: false });
-  assert.deepEqual(channelsFor("important", { ...off, impWa: true }), { wa: true, email: false });
-  assert.deepEqual(channelsFor("info", { ...off, infEmail: true }), { wa: false, email: true });
-  assert.deepEqual(channelsFor("ops", { impWa: true, impEmail: true, infWa: true, infEmail: true }), { wa: false, email: false });
+test("email always goes; WhatsApp only when switched on for that level", () => {
+  const off = { urgWa: false, impWa: false, impEmail: false, infWa: false, infEmail: false, rcptWa: false };
+  assert.deepEqual(channelsFor("urgent", off), { wa: false, email: true });
+  assert.deepEqual(channelsFor("urgent", { ...off, urgWa: true }), { wa: true, email: true });
+  assert.deepEqual(channelsFor("important", off), { wa: false, email: true });
+  assert.deepEqual(channelsFor("important", { ...off, impWa: true }), { wa: true, email: true });
+  assert.deepEqual(channelsFor("info", off), { wa: false, email: true });
+  assert.deepEqual(channelsFor("info", { ...off, infWa: true }), { wa: true, email: true });
+  assert.deepEqual(channelsFor("important", { ...off, urgWa: true, infWa: true }), { wa: false, email: true }, "one level's switch doesn't open another");
+  assert.deepEqual(channelsFor("ops", { urgWa: true, impWa: true, impEmail: true, infWa: true, infEmail: true, rcptWa: true }), { wa: false, email: false });
+});
+
+test("only WhatsApp switches can be changed, never email", () => {
+  assert.deepEqual([...SWITCHABLE_KEYS], ["urgWa", "impWa", "infWa", "rcptWa"]);
 });
 
 test("a person sees and gets an alert only for areas and properties their role opens", () => {
@@ -167,10 +180,10 @@ test("recipients: the owner first, people without access left out, Ops-only to n
   const noBook = member({ id: "n", name: "Nour", areas: { ...member().areas, book: "none" } });
   const list = recipients([admin, noBook, owner], "urgent", "request", "p1");
   assert.deepEqual(list.map((d) => d.member.id), ["o", "a"]);
-  assert.ok(list.every((d) => d.wa && d.email));
+  assert.ok(list.every((d) => d.email && !d.wa), "email always, WhatsApp off by default");
   assert.deepEqual(recipients([owner], "ops", "missed", null), []);
-  const quiet = member({ prefs: { impWa: false, impEmail: false, infWa: false, infEmail: false } });
-  assert.deepEqual(recipients([quiet], "info", "booking", null), [], "nothing on = not sent");
+  const quiet = member({ prefs: { urgWa: false, impWa: false, impEmail: false, infWa: false, infEmail: false, rcptWa: false } });
+  assert.deepEqual(recipients([quiet], "info", "booking", null).map((d) => d.email), [true], "email can't be turned off");
 });
 
 // ---------------------------------------------------------------------------

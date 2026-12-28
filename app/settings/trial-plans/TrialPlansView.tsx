@@ -70,7 +70,11 @@ export function TrialPlansView({
   initial,
   loadError,
   meName,
+  canAct = true,
 }: {
+  // false (design v106 "View"): every tab shows, but all fields, switches and
+  // buttons inside the tabs are switched off and nothing can be saved.
+  canAct?: boolean;
   lang: TrialPlansLang;
   initial: TrialPlansPage | null;
   loadError: boolean;
@@ -664,7 +668,7 @@ export function TrialPlansView({
                   <span className="text-[13px] text-[#6B7280]">{other(ft)}</span>
                 </div>
                 <span className={`${pill} bg-[#F3F4F6] text-[#374151]`}>{forText(ft.for)}</span>
-                <span className="text-[13px] text-[#4B5563]">{fill(t.inPlans, { n: num(used) })}</span>
+                <span className="text-[13px] text-[#4B5563]">{used === 1 ? t.inOnePlan : fill(t.inPlans, { n: num(used) })}</span>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
@@ -1095,20 +1099,22 @@ export function TrialPlansView({
           </button>
         ))}
       </div>
-      {tab === "trial" && trialTab}
-      {tab === "plans" && plansTab}
-      {tab === "modules" && modulesTab}
-      {tab === "extras" && extrasTab}
-      {tab === "features" && featuresTab}
-      {tab === "contact" && contactTab}
-      {tab === "history" && historyTab}
+      <fieldset disabled={!canAct} className="m-0 flex min-w-0 flex-col gap-[18px] border-0 p-0">
+        {tab === "trial" && trialTab}
+        {tab === "plans" && plansTab}
+        {tab === "modules" && modulesTab}
+        {tab === "extras" && extrasTab}
+        {tab === "features" && featuresTab}
+        {tab === "contact" && contactTab}
+        {tab === "history" && historyTab}
+      </fieldset>
       {saveErr && (
         <div role="alert" className="flex items-center gap-2.5 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-[14px] text-[#991B1B]">
           <AlertIcon size={18} />
           {t.saveFailed}
         </div>
       )}
-      {dirty && (
+      {canAct && dirty && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2.5 rounded-xl bg-[#111827] px-4 py-3.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
           <span className="flex-[1_1_200px] text-[14px] font-semibold">{ch.length === 1 ? t.oneUnsaved : fill(t.nUnsaved, { n: num(ch.length) })}</span>
           <button
@@ -1135,7 +1141,7 @@ export function TrialPlansView({
           </button>
         </div>
       )}
-      {dialog}
+      {canAct && dialog}
       {toast && (
         <div
           role="status"

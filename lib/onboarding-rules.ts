@@ -78,11 +78,24 @@ export type Account = {
   c2: Checkin | null;
   c9: Checkin | null;
   ownerId: string | null;
+  // The owner's latest set-up call (Claude Design OpsOnbCalls), if any.
+  call?: Call | null;
+};
+
+export type CallStatus = "booked" | "done" | "missed";
+export type Call = {
+  id: string;
+  day: string; // the call's day
+  time: string; // "14:00"
+  lang: "ar" | "en";
+  status: CallStatus;
+  booked: string; // the day the owner booked it
+  why?: string; // missed: "noans", "move" or "us"
 };
 
 export type CheckinState = Checkin | "today" | "overdue" | "later" | "na";
-export type Tab = "action" | "setup" | "first10" | "trial" | "all";
-export const TABS: Tab[] = ["action", "setup", "first10", "trial", "all"];
+export type Tab = "action" | "calls" | "setup" | "first10" | "trial" | "all";
+export const TABS: Tab[] = ["action", "calls", "setup", "first10", "trial", "all"];
 
 export type Info = {
   trialLeft: number | null; // days until the trial's last day (negative once ended)
@@ -119,6 +132,10 @@ export function info(a: Account, today: string, t: OnboardingDict): Info {
   if (c9 === "overdue") acts.push(fill(t.actD9Overdue, { n: num(daysBetween(addDays(a.live!, 8), today)) }));
   if (paused) acts.push(t.actPaused);
   else if (trialEnding) acts.push(fill(t.actTrialEnds, { n: num(trialLeft!) }));
+  const cs = a.call ? callState(a.call, today) : null;
+  if (cs === "today") acts.push(fill(t.actCallToday, { t: a.call!.time }));
+  if (cs === "missed") acts.push(t.actCallMissed);
+  if (cs === "passed") acts.push(fill(t.actCallPassed, { d: shortDay(a.call!.day, ONBOARDING_LANG_OF(t)) }));
   const stepDays = daysBetween(a.stepSince, today);
   if (!a.live && a.waiting && stepDays >= 3) acts.push(fill(t.actWaiting, { p: a.waiting, n: num(stepDays) }));
   else if (!a.live && stepDays >= 3) acts.push(fill(t.actStuck, { s: t.steps[a.step], n: num(stepDays) }));
@@ -128,12 +145,13 @@ export function info(a: Account, today: string, t: OnboardingDict): Info {
 // Who is on the page: every account from sign-up until 10 days after going
 // live, plus any whose trial ends in 3 days or less or has ended unpaid.
 export function onPage(a: Account, i: Info): boolean {
-  return !a.live || (i.liveDay ?? 0) <= 10 || i.trialEnding || i.paused;
+  return !a.live || (i.liveDay ?? 0) <= 10 || i.trialEnding || i.paused || openCall(a);
 }
 
 export function inTab(tab: Tab, a: Account, i: Info): boolean {
   if (tab === "all") return true;
   if (tab === "action") return i.needs;
+  if (tab === "calls") return openCall(a);
   if (tab === "setup") return !a.live;
   if (tab === "first10") return !!a.live && (i.liveDay ?? 99) <= 10;
   return i.trialEnding || i.paused;
@@ -306,7 +324,8 @@ export type NoteData =
   | { kind: "checkin"; check: string; out: string; note: string }
   | { kind: "payment"; amountCents: number; method: string; plan: string; months: number; until: string }
   | { kind: "trial"; until: string }
-  | { kind: "callback" };
+  | { kind: "callback" }
+  | { kind: "call"; out: "booked" | "done" | "missed" | "moved"; day?: string; time?: string; note?: string; why?: string };
 
 export function noteText(n: NoteData, lang: OnboardingLang, planName: (id: string) => string): string {
   const t = ONBOARDING_DICTS[lang];
@@ -319,6 +338,16 @@ export function noteText(n: NoteData, lang: OnboardingLang, planName: (id: strin
     return fill(t.nPaid, { a: egp(n.amountCents / 100, lang), m: t.methods[n.method] ?? n.method, p: planName(n.plan), n: num(n.months), d: dateText(n.until, lang) });
   }
   if (n.kind === "trial") return fill(t.nTrial, { d: dateText(n.until, lang) });
+  if (n.kind === "call") {
+    const w = n.day && n.time ? `${shortDay(n.day, lang)} ${n.time}` : "";
+    if (n.out === "booked") return fill(t.nBooked, { w });
+    if (n.out === "moved") return fill(t.nMovedCall, { w });
+    if (n.out === "missed") {
+      const why = missedWhy(n.why ?? "", t);
+      return fill(t.nMissedCall, { w: lang === "en" ? why.charAt(0).toLowerCase() + why.slice(1) : why });
+    }
+    return `${t.nDoneCall}${n.note?.trim() ? ` ${n.note.trim()}` : ""}`;
+  }
   return t.nCallback;
 }
 
@@ -326,4 +355,95 @@ export function noteText(n: NoteData, lang: OnboardingLang, planName: (id: strin
 export function localMobile(e164: string): string {
   const m = /^\+20(1\d)(\d)(\d{3})(\d{4})$/.exec(e164);
   return m ? `0${m[1]}${m[2]} ${m[3]} ${m[4]}` : e164;
+}
+
+// ---------------------------------------------------------------------------
+// Set-up calls (Claude Design OpsOnbCalls, 2026-12-26)
+
+// Booked or missed calls are open; a done call is closed.
+export function openCall(a: Account): boolean {
+  return !!a.call && a.call.status !== "done";
+}
+
+// "passed": still booked, but its day is over and nobody marked it.
+export type CallState = "today" | "booked" | "passed" | "missed" | "done";
+export function callState(c: Call, today: string): CallState {
+  if (c.status === "done") return "done";
+  if (c.status === "missed") return "missed";
+  if (c.day === today) return "today";
+  return c.day < today ? "passed" : "booked";
+}
+
+const DOW_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DOW_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
+// "Sat, Dec 26" / "السبت 26 ديسمبر"
+export function shortDay(iso: string, lang: OnboardingLang): string {
+  const [, m, d] = iso.split("-").map(Number);
+  const w = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return lang === "ar" ? `${DOW_AR[w]} ${d} ${MON_AR[m - 1]}` : `${DOW_EN[w]}, ${MON_EN[m - 1]} ${d}`;
+}
+
+// The days Ops can move a call to: today and the next days, skipping
+// Fridays, 7 in all, as designed.
+export function callDays(today: string): string[] {
+  const out: string[] = [];
+  for (let k = 0; out.length < 7; k++) {
+    const d = addDays(today, k);
+    if (new Date(`${d}T00:00:00Z`).getUTCDay() !== 5) out.push(d);
+  }
+  return out;
+}
+export const CALL_TIMES = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"] as const;
+export const MISSED_WHY = ["noans", "move", "us"] as const;
+
+// "Today · Sun, Dec 27" / "Tomorrow · Mon, Dec 28" / "Tue, Dec 29"
+export function dayLabel(iso: string, today: string, lang: OnboardingLang): string {
+  const t = ONBOARDING_DICTS[lang];
+  const day = shortDay(iso, lang);
+  if (iso === today) return `${t.callToday} · ${day}`;
+  if (iso === addDays(today, 1)) return `${t.callTomorrow} · ${day}`;
+  return day;
+}
+
+// The table cell: "Today 14:00 · Arabic", "Missed · Sat, Dec 26", "Done".
+export function callShort(c: Call, today: string, lang: OnboardingLang): string {
+  const t = ONBOARDING_DICTS[lang];
+  const st = callState(c, today);
+  if (st === "done") return t.callDone;
+  if (st === "missed") return fill(t.callMissedOn, { d: shortDay(c.day, lang) });
+  const day = c.day === today ? t.callToday : c.day === addDays(today, 1) ? t.callTomorrow : shortDay(c.day, lang);
+  return `${day} ${c.time} · ${c.lang === "ar" ? t.langAr : t.langEn}`;
+}
+
+export function callLabel(c: Call, today: string, lang: OnboardingLang): string {
+  const t = ONBOARDING_DICTS[lang];
+  const st = callState(c, today);
+  return st === "done" ? t.callDone : st === "missed" ? t.callMissed : st === "today" ? t.callToday : t.callBooked;
+}
+
+export function missedWhy(why: string, t: OnboardingDict): string {
+  return ({ noans: t.whyNoans, move: t.whyMove, us: t.whyUs } as Record<string, string>)[why] ?? "";
+}
+
+// Reschedule: a day from callDays, a time from CALL_TIMES, different from the
+// current time, and not already past today (nowTime is Cairo's "HH:MM").
+export function checkReschedule(
+  input: { day: unknown; time: unknown },
+  current: Call | null,
+  today: string,
+  nowTime: string,
+): { ok: true; day: string; time: string } | { ok: false; error: "invalid" | "same" | "past" } {
+  if (typeof input.day !== "string" || !callDays(today).includes(input.day)) return { ok: false, error: "invalid" };
+  if (typeof input.time !== "string" || !(CALL_TIMES as readonly string[]).includes(input.time)) return { ok: false, error: "invalid" };
+  if (current && current.status === "booked" && current.day === input.day && current.time === input.time) return { ok: false, error: "same" };
+  if (input.day === today && input.time <= nowTime) return { ok: false, error: "past" };
+  return { ok: true, day: input.day, time: input.time };
+}
+
+export function callCounts(list: { a: Account }[], today: string) {
+  return {
+    today: list.filter((x) => x.a.call && callState(x.a.call, today) === "today").length,
+    missed: list.filter((x) => x.a.call && callState(x.a.call, today) === "missed").length,
+  };
 }

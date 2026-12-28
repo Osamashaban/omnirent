@@ -14,6 +14,7 @@ import { fill } from "@/lib/home-rules";
 import type { HomeData, Row, StageView, Tile } from "@/lib/home-data";
 import type { HomeAttention } from "@/lib/alert-data";
 import { askCallBack, bookSetupCall, confirmBookings, endTestBooking, finishLive, goLive, hideChecklist, runTestBooking, sendPlatform } from "@/app/actions/home";
+import { PauseBanner, PausedCard } from "@/components/broker/Paused";
 
 const card = "rounded-xl border border-[#E5E7EB] bg-white";
 const btn =
@@ -169,6 +170,7 @@ export function HomeApp({ data: initial, att = null, revs = null }: { data: Home
 
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3.5 p-4 min-[900px]:gap-[18px] min-[900px]:px-9 min-[900px]:pt-6 min-[900px]:pb-9">
+      <PauseBanner />
       {data.trial ? (
         <div role="note" className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-xl border border-[#C0DD97] bg-[#EAF3DE] px-4 py-3 text-[14px] text-[#27500A]">
           <span className="flex">
@@ -185,6 +187,8 @@ export function HomeApp({ data: initial, att = null, revs = null }: { data: Home
         <h1 className="m-0 text-[22px] font-bold min-[900px]:text-[28px]">{data.greet}</h1>
         <p className="m-0 text-[15px] text-[#4B5563]">{data.today}</p>
       </div>
+
+      <PausedCard />
 
       {setup ? (
         <div className="grid items-start gap-3.5 min-[900px]:grid-cols-[minmax(0,1fr)_320px] min-[900px]:gap-[18px]">

@@ -157,6 +157,15 @@ export function accountModules(
   return out;
 }
 
+// WhatsApp alerts (Ossama 2026-12-27, design v109): only paying accounts whose
+// plan includes WhatsApp. A trial counts as free even when its trial plan
+// includes WhatsApp. An extra Ops granted to this account also counts.
+export function whatsAppAllowed(m: AccountModules, paidUntil: Date | null, now: Date): boolean {
+  if (m.fromExtra.waAlerts) return true;
+  const paid = !!paidUntil && paidUntil.toISOString().slice(0, 10) >= cairoDay(now);
+  return paid && m.waAlerts;
+}
+
 // Can the owner invite one more person? `inUse` = team members besides the
 // owner who are invited or active.
 export function teamFull(limit: TeamLimit, inUse: number): boolean {

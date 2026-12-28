@@ -46,7 +46,9 @@ function BillPill({ t, channexType }: { t: Dict; channexType: string }) {
   return billingFor(channexType) === "property" ? <Badge tone="blue">{t.perProperty}</Badge> : <Badge tone="lime">{t.perUnit}</Badge>;
 }
 
-export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[] }) {
+// canAct false (design v106 "View"): types show and can be opened, but Add,
+// Edit, Archive and Restore are hidden.
+export function PropertyTypesView({ lang, types, canAct = true }: { lang: Lang; types: TypeRow[]; canAct?: boolean }) {
   const t = DICTS[lang];
   const name = useCallback((x: { nameAr: string; nameEn: string }) => (lang === "ar" ? x.nameAr : x.nameEn), [lang]);
   const [tab, setTab] = useState<Tab>("ACTIVE");
@@ -87,12 +89,12 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
       say(result.ok ? t.typeArchived(name(row)) : t.somethingWrong);
     });
 
-  const addButton = (
+  const addButton = canAct ? (
     <button type="button" onClick={() => openAdd()} className={smallPrimaryButtonClass}>
       <Plus />
       {t.addType}
     </button>
-  );
+  ) : undefined;
 
   const overlays = (
     <>
@@ -112,7 +114,7 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
         />
       )}
       {panel?.kind === "view" && (
-        <ViewDrawer t={t} lang={lang} type={panel.type} onClose={close} onEdit={() => setPanel({ kind: "edit", type: panel.type })} />
+        <ViewDrawer t={t} lang={lang} type={panel.type} onClose={close} onEdit={canAct ? () => setPanel({ kind: "edit", type: panel.type }) : undefined} />
       )}
       {panel?.kind === "archive" && (
         <ConfirmDialog
@@ -159,10 +161,12 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
       </span>
       <h2 className="m-0 text-[20px] font-bold">{q ? t.noTypeCalled(query.trim()) : t.noTypesHere}</h2>
       <p className="m-0 max-w-[460px] text-[15px] leading-[1.7] text-[#4B5563]">{t.noTypeBody}</p>
-      <button type="button" onClick={() => openAdd(query.trim())} className={secondaryButtonClass}>
-        <Plus />
-        {q ? t.addNamedType(query.trim()) : t.addType}
-      </button>
+      {canAct && (
+        <button type="button" onClick={() => openAdd(query.trim())} className={secondaryButtonClass}>
+          <Plus />
+          {q ? t.addNamedType(query.trim()) : t.addType}
+        </button>
+      )}
     </div>
   );
 
@@ -241,7 +245,11 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
                       <td className={`${td} tabular-nums text-[#4B5563]`}>{row.inUse}</td>
                       <td className={`${td} w-[140px]`}>
                         <div className="flex gap-1">
-                          {row.status === "ARCHIVED" ? (
+                          {!canAct ? (
+                            <button type="button" aria-label={t.viewNamed(name(row))} onClick={() => setPanel({ kind: "view", type: row })} className={iconButton}>
+                              <Eye />
+                            </button>
+                          ) : row.status === "ARCHIVED" ? (
                             <button
                               type="button"
                               disabled={pending}
@@ -282,14 +290,16 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
       <div className="flex flex-col gap-3 min-[900px]:hidden">
         <div className="flex gap-2">
           <SearchBox value={query} onChange={setQuery} label={t.searchTypes} className="flex-1" icon={false} />
-          <button
-            type="button"
-            aria-label={t.addType}
-            onClick={() => openAdd()}
-            className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white"
-          >
-            <Plus />
-          </button>
+          {canAct && (
+            <button
+              type="button"
+              aria-label={t.addType}
+              onClick={() => openAdd()}
+              className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white"
+            >
+              <Plus />
+            </button>
+          )}
         </div>
         <div className="flex gap-2">
           {tabs.map(([k, label]) => (
@@ -320,7 +330,16 @@ export function PropertyTypesView({ lang, types }: { lang: Lang; types: TypeRow[
                   </span>
                 </div>
                 <BillPill t={t} channexType={row.channexType} />
-                {row.status === "ARCHIVED" ? (
+                {!canAct ? (
+                  <button
+                    type="button"
+                    aria-label={t.viewNamed(name(row))}
+                    onClick={() => setPanel({ kind: "view", type: row })}
+                    className="flex h-11 w-11 cursor-pointer items-center justify-center text-[#4B5563]"
+                  >
+                    <Eye />
+                  </button>
+                ) : row.status === "ARCHIVED" ? (
                   <button
                     type="button"
                     aria-label={t.restore}
@@ -818,7 +837,7 @@ function ChannexList({ t, value, onPick, onClose }: { t: Dict; value: string; on
   );
 }
 
-function ViewDrawer({ t, lang, type, onClose, onEdit }: { t: Dict; lang: Lang; type: TypeRow; onClose: () => void; onEdit: () => void }) {
+function ViewDrawer({ t, lang, type, onClose, onEdit }: { t: Dict; lang: Lang; type: TypeRow; onClose: () => void; onEdit?: () => void }) {
   const rows: [string, React.ReactNode][] = [
     [t.groupLabel, t.groupNames[type.group]],
     [t.channexType, <span key="c" dir="auto" className="font-mono">{t.term(type.channexType)}</span>],
@@ -835,7 +854,7 @@ function ViewDrawer({ t, lang, type, onClose, onEdit }: { t: Dict; lang: Lang; t
       widthClass="min-[900px]:w-[520px]"
       footer={
         <>
-          {type.status !== "ARCHIVED" && (
+          {type.status !== "ARCHIVED" && onEdit && (
             <button type="button" onClick={onEdit} className={`${smallPrimaryButtonClass} flex-1`}>
               <Pencil />
               {t.edit}

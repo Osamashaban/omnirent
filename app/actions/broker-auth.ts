@@ -25,6 +25,18 @@ import { sendEmail } from "@/lib/email";
 import { brokerResetEmail } from "@/lib/broker-emails";
 import { getLang } from "@/lib/lang";
 import { sendNewPasswordLink } from "@/lib/password-link";
+import { resetLinkAccountEmail } from "@/lib/reset-link";
+import { getSiteSettings } from "@/lib/site-settings";
+import { whatsappLinkFor } from "@/lib/trial-plans-rules";
+import { whatsappLink } from "@/lib/support";
+import { RESET_LINKS_PER_HOUR, type ResendResult } from "@/lib/reset-link-rules";
+
+async function supportLink(): Promise<string> {
+  const site = await getSiteSettings();
+  const message = (await getLang()) === "ar" ? "مرحباً Omnirent، حسابي موقوف." : "Hi Omnirent, my account is suspended.";
+  if (site.whatsappNumber.trim()) return `${whatsappLinkFor(site.whatsappCountry || "+20", site.whatsappNumber)}?text=${encodeURIComponent(message)}`;
+  return whatsappLink(message) ?? "";
+}
 
 // Used when the email has no account, so a wrong email takes as long as a
 // wrong password and the timing does not reveal who has an account.
@@ -35,7 +47,7 @@ export type BrokerSignInState = {
   keep?: boolean;
   emailError?: true;
   passwordError?: true;
-  alert?: { kind: "wrong"; attemptsLeft: number } | { kind: "locked" | "deactivated" | "notActivated" | "closed" };
+  alert?: { kind: "wrong"; attemptsLeft: number } | { kind: "suspended"; whatsapp: string } | { kind: "locked" | "deactivated" | "notActivated" | "closed" };
 };
 
 export async function brokerSignIn(_prev: BrokerSignInState, form: FormData): Promise<BrokerSignInState> {
@@ -68,8 +80,10 @@ export async function brokerSignIn(_prev: BrokerSignInState, form: FormData): Pr
 
   const user = await prisma.brokerUser.findUnique({ where: { email }, include: { broker: true } });
 
-  // Someone invited who hasn't set a password yet, as the design asks.
-  if (user && user.status === "INVITED" && !user.passwordHash && user.broker.status === "ACTIVE") {
+  // Someone who hasn't set a password yet (invited, or signed up and never
+  // opened the set-password email), as the design asks. A deactivated person
+  // still gets the deactivated message below.
+  if (user && !user.passwordHash && user.status !== "DEACTIVATED" && user.broker.status === "ACTIVE") {
     return { ...state, alert: { kind: "notActivated" } };
   }
 
@@ -82,7 +96,10 @@ export async function brokerSignIn(_prev: BrokerSignInState, form: FormData): Pr
 
   // Only someone who knows the password learns that the account is off.
   if (user.broker.status !== "ACTIVE" && user.broker.closedAt) return { ...state, alert: { kind: "closed" } };
-  if (user.status !== "ACTIVE" || user.broker.status !== "ACTIVE") return { ...state, alert: { kind: "deactivated" } };
+  // The company suspended by Ops (Claude Design AccountPaused): sync is off
+  // too, and the owner is sent to WhatsApp.
+  if (user.broker.status !== "ACTIVE") return { ...state, alert: { kind: "suspended", whatsapp: await supportLink() } };
+  if (user.status !== "ACTIVE") return { ...state, alert: { kind: "deactivated" } };
 
   await prisma.$transaction([
     prisma.brokerAuthAttempt.create({ data: { kind: "SIGN_IN_OK", email, ip } }),
@@ -112,24 +129,27 @@ export async function brokerRequestReset(_prev: BrokerForgotState, form: FormDat
   redirect(`/broker/forgot-password/sent?email=${encodeURIComponent(email)}`);
 }
 
-async function sendResetLinkIfAllowed(email: string) {
+// Returns "limit" only when the person already has `perHour` links from the
+// last hour; every other outcome, including no such account, is "done", so
+// the answer never reveals who has an account.
+async function sendResetLinkIfAllowed(email: string, perHour = BROKER_MAX_RESETS_PER_EMAIL_PER_HOUR): Promise<"done" | "limit"> {
   const now = new Date();
   const details = await requestDetails();
   if (details.ip) {
     const fromIp = await prisma.brokerAuthAttempt.count({
       where: { ip: details.ip, kind: "RESET_REQUEST", createdAt: { gt: new Date(now.getTime() - BROKER_FAILURE_WINDOW_MS) } },
     });
-    if (fromIp >= BROKER_MAX_RESETS_PER_IP) return;
+    if (fromIp >= BROKER_MAX_RESETS_PER_IP) return "done";
   }
   await prisma.brokerAuthAttempt.create({ data: { kind: "RESET_REQUEST", email, ip: details.ip } });
 
   const user = await prisma.brokerUser.findUnique({ where: { email }, include: { broker: true } });
-  if (!user || user.status !== "ACTIVE" || user.broker.status !== "ACTIVE") return;
+  if (!user || user.status !== "ACTIVE" || user.broker.status !== "ACTIVE") return "done";
 
   const recent = await prisma.brokerToken.count({
     where: { brokerUserId: user.id, type: "RESET", createdAt: { gt: new Date(now.getTime() - 60 * 60 * 1000) } },
   });
-  if (recent >= BROKER_MAX_RESETS_PER_EMAIL_PER_HOUR) return;
+  if (recent >= perHour) return "limit";
 
   const secret = newSecret();
   await prisma.$transaction([
@@ -154,6 +174,29 @@ async function sendResetLinkIfAllowed(email: string) {
       link: `${brokerLinkBase(await baseUrl())}/reset-password?token=${secret}`,
     }),
   );
+  return "done";
+}
+
+// "Send a new link" on a reset link that can't be used (Claude Design
+// OwnerResetLink). With the old link it goes to that link's account; on a
+// broken link, to the email typed in. 3 an hour from this page.
+export async function brokerResendResetLink(token: unknown, typedEmail: unknown): Promise<ResendResult> {
+  try {
+    if (typeof typedEmail === "string" && typedEmail) {
+      const email = normalizeEmail(typedEmail).slice(0, 254);
+      if (!looksLikeEmail(email)) return "failed";
+      // A typed email always gets the same answer, so it can't be used to
+      // find out who has an account (the page counts its own sends).
+      await sendResetLinkIfAllowed(email, RESET_LINKS_PER_HOUR);
+      return "sent";
+    }
+    const email = typeof token === "string" ? await resetLinkAccountEmail(token) : null;
+    if (!email) return "failed";
+    const result = await sendResetLinkIfAllowed(email, RESET_LINKS_PER_HOUR);
+    return result === "limit" ? "limit" : "sent";
+  } catch {
+    return "failed";
+  }
 }
 
 // ---------------------------------------------------------------------------

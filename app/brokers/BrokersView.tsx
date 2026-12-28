@@ -45,13 +45,17 @@ const STATUS_TONE: Record<ListStatus, string> = {
   DEACTIVATED: "bg-[#F3F4F6] text-[#4B5563]",
 };
 
+// canAct false (design v106 "View"): the list shows, but add, edit, resend,
+// deactivate and reactivate are hidden.
 export function BrokersView({
   lang,
-  rows,
+  rows: allRows,
   counts,
   cities,
   filters,
+  canAct = true,
 }: {
+  canAct?: boolean;
   lang: Lang;
   rows: BrokerRow[];
   counts: Counts;
@@ -60,6 +64,7 @@ export function BrokersView({
 }) {
   const b = BROKER_DICTS[lang];
   const t = DICTS[lang];
+  const rows = canAct ? allRows : allRows.map((r) => ({ ...r, actions: { resend: false, reactivate: false, deactivate: false } }));
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -91,17 +96,19 @@ export function BrokersView({
           <h1 className="m-0 text-[28px] font-bold">{b.brokersTitle}</h1>
           <p className="m-0 max-w-[760px] text-[15px] leading-[1.6] text-[#4B5563]">{b.brokersBody}</p>
         </div>
-        <button type="button" onClick={add} className={smallPrimaryButtonClass}>
-          <Plus />
-          {b.addBroker}
-        </button>
+        {canAct && (
+          <button type="button" onClick={add} className={smallPrimaryButtonClass}>
+            <Plus />
+            {b.addBroker}
+          </button>
+        )}
       </div>
 
       {empty ? (
-        <EmptyState b={b} onAdd={add} />
+        <EmptyState b={b} onAdd={canAct ? add : undefined} />
       ) : (
         <>
-          <FilterBar b={b} counts={counts} filters={filters} onAdd={add} />
+          <FilterBar b={b} counts={counts} filters={filters} onAdd={canAct ? add : undefined} />
           {rowError && (
             <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEE2E2] px-3.5 py-3 text-[14px] font-semibold text-[#B91C1C]">
               <AlertCircle className="mt-0.5 flex-none text-[#DC2626]" />
@@ -112,7 +119,7 @@ export function BrokersView({
             <NoMatch b={b} q={filters.q} />
           ) : (
             <>
-              <BrokersTable b={b} rows={ordered} highlight={highlight} onPanel={setPanel} onRowResult={onRowResult} />
+              <BrokersTable b={b} rows={ordered} highlight={highlight} onPanel={setPanel} onRowResult={onRowResult} canAct={canAct} />
               <BrokerCards b={b} rows={ordered} highlight={highlight} onRowResult={onRowResult} />
             </>
           )}
@@ -159,7 +166,7 @@ export function BrokersView({
 
 // ---------------------------------------------------------------------------
 
-function FilterBar({ b, counts, filters, onAdd }: { b: BrokerDict; counts: Counts; filters: Filters; onAdd: () => void }) {
+function FilterBar({ b, counts, filters, onAdd }: { b: BrokerDict; counts: Counts; filters: Filters; onAdd?: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const [q, setQ] = useState(filters.q);
@@ -241,14 +248,16 @@ function FilterBar({ b, counts, filters, onAdd }: { b: BrokerDict; counts: Count
             className="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[14px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25 min-[900px]:ps-10"
           />
         </label>
-        <button
-          type="button"
-          onClick={onAdd}
-          aria-label={b.addBroker}
-          className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white hover:bg-[#466D17] min-[900px]:hidden"
-        >
-          <Plus size={20} />
-        </button>
+        {onAdd && (
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={b.addBroker}
+            className="inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg bg-[#54821C] text-white hover:bg-[#466D17] min-[900px]:hidden"
+          >
+            <Plus size={20} />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -277,7 +286,7 @@ type RowProps = {
   onRowResult: (r: BrokerRowResult, id: string) => void;
 };
 
-function BrokersTable({ b, rows, highlight, onPanel, onRowResult }: RowProps & { onPanel: (p: Panel) => void }) {
+function BrokersTable({ b, rows, highlight, onPanel, onRowResult, canAct }: RowProps & { onPanel: (p: Panel) => void; canAct: boolean }) {
   const th = "whitespace-nowrap border-b border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3 text-start text-[12px] font-semibold text-[#4B5563]";
   const td = "border-b border-[#F3F4F6] px-4 py-3 align-middle text-[14px]";
   return (
@@ -324,7 +333,7 @@ function BrokersTable({ b, rows, highlight, onPanel, onRowResult }: RowProps & {
               </td>
               <td className={`${td} text-[#4B5563]`}>{row.last}</td>
               <td className={`${td} w-[250px]`}>
-                <RowActions b={b} row={row} onPanel={onPanel} onRowResult={onRowResult} />
+                <RowActions b={b} row={row} onPanel={onPanel} onRowResult={onRowResult} canAct={canAct} />
               </td>
             </tr>
           ))}
@@ -347,7 +356,19 @@ function CompanyTile({ initials }: { initials: string }) {
   );
 }
 
-function RowActions({ b, row, onPanel, onRowResult }: { b: BrokerDict; row: BrokerRow; onPanel: (p: Panel) => void; onRowResult: (r: BrokerRowResult, id: string) => void }) {
+function RowActions({
+  b,
+  row,
+  onPanel,
+  onRowResult,
+  canAct,
+}: {
+  b: BrokerDict;
+  row: BrokerRow;
+  onPanel: (p: Panel) => void;
+  onRowResult: (r: BrokerRowResult, id: string) => void;
+  canAct: boolean;
+}) {
   const [pending, startTransition] = useTransition();
   const run = (fn: () => Promise<BrokerRowResult>) => startTransition(async () => onRowResult(await fn(), row.id));
   return (
@@ -364,14 +385,16 @@ function RowActions({ b, row, onPanel, onRowResult }: { b: BrokerDict; row: Brok
           {b.reactivate}
         </button>
       )}
-      <button
-        type="button"
-        onClick={() => onPanel({ kind: "edit", row })}
-        aria-label={b.editLabel(row.company)}
-        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-[#4B5563] hover:bg-[#F3F4F6]"
-      >
-        <Pencil />
-      </button>
+      {canAct && (
+        <button
+          type="button"
+          onClick={() => onPanel({ kind: "edit", row })}
+          aria-label={b.editLabel(row.company)}
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-[#4B5563] hover:bg-[#F3F4F6]"
+        >
+          <Pencil />
+        </button>
+      )}
       {row.actions.deactivate && (
         <button type="button" onClick={() => onPanel({ kind: "deactivate", row })} className={`${rowButton} border-[#FECACA] text-[#B91C1C]`}>
           {b.deactivate}
@@ -425,7 +448,7 @@ function BrokerCard({ b, row, highlighted, onRowResult }: { b: BrokerDict; row: 
   );
 }
 
-function EmptyState({ b, onAdd }: { b: BrokerDict; onAdd: () => void }) {
+function EmptyState({ b, onAdd }: { b: BrokerDict; onAdd?: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[#D1D5DB] bg-white px-6 py-12 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3DE] text-[#3B6D11]">
@@ -433,10 +456,12 @@ function EmptyState({ b, onAdd }: { b: BrokerDict; onAdd: () => void }) {
       </span>
       <h2 className="m-0 text-[20px] font-bold">{b.emptyTitle}</h2>
       <p className="m-0 max-w-[460px] text-[15px] leading-[1.7] text-[#4B5563]">{b.emptyBody}</p>
-      <button type="button" onClick={onAdd} className={smallPrimaryButtonClass}>
-        <Plus />
-        {b.addBroker}
-      </button>
+      {onAdd && (
+        <button type="button" onClick={onAdd} className={smallPrimaryButtonClass}>
+          <Plus />
+          {b.addBroker}
+        </button>
+      )}
     </div>
   );
 }

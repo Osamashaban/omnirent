@@ -55,7 +55,7 @@ export async function saveProperty(input: { id: string | null; step: number; mod
     : null;
   if (input.id && !existing) return { ok: false, error: "notFound" };
 
-  const ctx = await stepContext(existing?.propertyTypeId ?? null);
+  const ctx = await stepContext(existing?.propertyTypeId ?? null, existing?.id ?? null);
   if (mode === "next") {
     const errors = checkStep(step, form, ctx);
     if (Object.keys(errors).length) return { ok: false, errors };
@@ -181,9 +181,10 @@ export async function publishProperty(
   if (!property) return { ok: false, error: "notFound" };
   const names = await defaultNames();
   const stored = formFromStored(property, names);
-  if (firstIncompleteStep(stored, await stepContext(property.propertyTypeId)) !== null) return { ok: false, error: "incomplete" };
+  const ctx = await stepContext(property.propertyTypeId, property.id);
+  if (firstIncompleteStep(stored, ctx) !== null) return { ok: false, error: "incomplete" };
   // Design v106: warnings accepted, links confirmed and no errors left.
-  const checks = reviewChecks(stored, property.photos.length);
+  const checks = reviewChecks(stored, property.photos.length, ctx.hostelHold);
   const ok = cleanOk(checks, reviewOk === undefined ? property.reviewOk : reviewOk);
   if (reviewOk !== undefined) await prisma.property.update({ where: { id: property.id }, data: { reviewOk: ok } });
   if (openChecks(checks, ok).length) return { ok: false, error: "checks" };

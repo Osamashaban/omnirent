@@ -20,6 +20,7 @@ import { BookingDetail } from "./BookingDetail";
 import { RequestPanel, hoursTo } from "./RequestPanel";
 import { DeclineDialog, NewBookingPanel, OfferDialog, type NewPreset } from "./BookingDialogs";
 import { attentionOf } from "./BookingStage";
+import { LockedButton, PauseBanner, PausedNote } from "@/components/broker/Paused";
 
 export type Dlg =
   | { k: "new"; guestId?: string; preset?: NewPreset }
@@ -34,8 +35,8 @@ export type Dlg =
 
 const selectClass = "h-10 w-auto rounded-lg border border-[#D1D5DB] bg-white px-3 text-[14px] text-[#111827]";
 
-export function BookingsApp({ lang, data: initial }: { lang: Lang; data: BookingsData }) {
-  const ctx = useBookings(lang, initial);
+export function BookingsApp({ lang, data: initial, readOnly = false }: { lang: Lang; data: BookingsData; readOnly?: boolean }) {
+  const ctx = useBookings(lang, initial, readOnly);
   const { t, data, over } = ctx;
   const router = useRouter();
   const path = usePathname();
@@ -65,9 +66,9 @@ export function BookingsApp({ lang, data: initial }: { lang: Lang; data: Booking
     const unit = data.units.find((u) => u.id === params.get("unit"));
     const iso = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
     const preset = unit ? { propertyId: unit.propertyId, unitTypeId: unit.id, ci: iso(params.get("ci")), co: iso(params.get("co")) } : undefined;
-    if (nw) setDlg({ k: "new", guestId: params.get("guest") ?? undefined, preset });
+    if (nw && !readOnly) setDlg({ k: "new", guestId: params.get("guest") ?? undefined, preset });
     router.replace(path, { scroll: false });
-  }, [params, data.bookings, data.units, path, router]);
+  }, [params, data.bookings, data.units, path, router, readOnly]);
 
   const guestById = useMemo(() => new Map(data.guests.map((g) => [g.id, g])), [data.guests]);
   const counts = useMemo(() => {
@@ -128,6 +129,7 @@ export function BookingsApp({ lang, data: initial }: { lang: Lang; data: Booking
 
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3 px-4 py-3 min-[900px]:gap-[18px] min-[900px]:px-9 min-[900px]:pb-9 min-[900px]:pt-6">
+      <PauseBanner />
       <div className="hidden flex-wrap items-end gap-4 min-[900px]:flex">
         <div className="flex min-w-[260px] flex-1 flex-col gap-1.5">
           <h1 className="m-0 text-[28px] font-bold">{t.bookings}</h1>
@@ -139,16 +141,17 @@ export function BookingsApp({ lang, data: initial }: { lang: Lang; data: Booking
             {t.export}
           </button>
         )}
-        {!emptyAccount && (
+        {!emptyAccount && !readOnly && (
           <button type="button" onClick={() => setDlg({ k: "new" })} className={bbtn.primary}>
             <Plus />
             {t.newBooking}
           </button>
         )}
+        {!emptyAccount && readOnly && <LockedButton label={t.newBooking} />}
       </div>
 
       {emptyAccount ? (
-        <EmptyAccount t={t} onNew={() => setDlg({ k: "new" })} />
+        <EmptyAccount t={t} onNew={readOnly ? undefined : () => setDlg({ k: "new" })} />
       ) : (
         <>
           {firstOver && (
@@ -303,11 +306,12 @@ export function BookingsApp({ lang, data: initial }: { lang: Lang; data: Booking
           {ctx.toast}
         </Toast>
       )}
+      <PausedNote text="guestNote" />
     </main>
   );
 }
 
-function EmptyAccount({ t, onNew }: { t: BookingsCtx["t"]; onNew: () => void }) {
+function EmptyAccount({ t, onNew }: { t: BookingsCtx["t"]; onNew?: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 px-2 py-12 text-center min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-dashed min-[900px]:border-[#E5E7EB] min-[900px]:bg-white min-[900px]:px-6">
       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3DE] text-[#3B6D11]">
@@ -323,10 +327,12 @@ function EmptyAccount({ t, onNew }: { t: BookingsCtx["t"]; onNew: () => void }) 
           <Plug />
           {t.connectPlatform}
         </Link>
-        <button type="button" onClick={onNew} className={`${bbtn.primary} max-[899px]:h-12`}>
-          <Plus />
-          {t.newBooking}
-        </button>
+        {onNew && (
+          <button type="button" onClick={onNew} className={`${bbtn.primary} max-[899px]:h-12`}>
+            <Plus />
+            {t.newBooking}
+          </button>
+        )}
       </div>
     </div>
   );

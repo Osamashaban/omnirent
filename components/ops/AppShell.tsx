@@ -15,13 +15,13 @@ import type { Dict, Lang } from "@/lib/i18n";
 import { LogoMark, Wordmark } from "./Logo";
 import { LangButton } from "./LangButton";
 import { MobileMenu } from "./MobileMenu";
-import { Bell, Briefcase, Building, Chevron, Flag, Inbox, LogOut, Settings } from "./icons";
+import { Bell, Briefcase, Building, Chevron, Flag, Inbox, LogOut, Receipt, Settings } from "./icons";
 import { Initials } from "./ui";
 import { needsActionCount } from "@/lib/onboarding-data";
 import { newLeadsCount } from "@/lib/leads-data";
 import { opsAlertsBadge } from "@/lib/alert-data";
 
-export type NavKey = "alerts" | "onboarding" | "leads" | "properties" | "brokers" | "users" | "property_types" | "countries" | "trial_plans";
+export type NavKey = "alerts" | "onboarding" | "leads" | "properties" | "brokers" | "listing_cost" | "users" | "property_types" | "countries" | "trial_plans";
 
 type Props = { user: CurrentUser; lang: Lang; t: Dict; active: NavKey; back: string; title: string; children: React.ReactNode };
 
@@ -93,6 +93,7 @@ function SideNav({
     { key: "leads", module: "leads", href: "/leads", label: t.leadsNav, icon: <Inbox />, badge: badges.leads },
     { key: "properties", module: "properties_view", href: "/properties", label: t.propertiesNav, icon: <Building /> },
     { key: "brokers", module: "brokers", href: "/brokers", label: t.brokersNav, icon: <Briefcase /> },
+    { key: "listing_cost", module: "listing_cost", href: "/listing-cost", label: t.listingCostNav, icon: <Receipt /> },
   ];
   const allowed = links.filter((l) => canAccess(user.moduleKeys, l.module));
   const shownTop = top.filter((l) => canAccess(user.moduleKeys, l.module));

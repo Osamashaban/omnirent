@@ -252,6 +252,8 @@ test("calendar saves and bookings go through the queue, not straight to Channex"
   assert.match(nights, /pushRanges\(/);
   const push = bookings.slice(bookings.indexOf("export async function pushRanges"), bookings.indexOf("\n}\n", bookings.indexOf("export async function pushRanges")));
   assert.match(push, /queueAvailability\(/);
+  assert.match(push, /stayNights\(ranges\)/, "the departure night isn't sent: it isn't part of the stay");
+  assert.match(push, /calendarAri\(propertyId, r\.from, r\.last\)/, "the departure night isn't sent: it isn't part of the stay");
   assert.doesNotMatch(bookings, /pushAvailability|pushRestrictions/);
   assert.doesNotMatch(read("lib/home-data.ts"), /pushAvailability/);
   const data = read("lib/calendar-data.ts");
