@@ -32,6 +32,14 @@ access is missing, and walk them through fixing it one step at a time, using
 when all four pass, start step 1. If something can only be fixed by Ossama
 (an invite he hasn't sent, a paid seat), say so plainly and wait.
 
+One exception: if Figma signs in and shows the person's seat on the Omnirent
+team, but file reads are refused only because the plan's monthly tool-call
+limit is used up, the Figma check counts as passed for starting the feature.
+Access is there; only the quota is gone. Say so in the thread and in the
+brief. Step 11 (add the design to Figma) is then done as soon as the limit
+resets or the plan is upgraded, and it must be done before step 12: nothing
+goes to production while a feature's Figma step is still open.
+
 ## No step is skipped
 
 Every step in `PIPELINE.md` runs, every time, for every feature, whoever asks
