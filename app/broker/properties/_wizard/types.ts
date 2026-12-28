@@ -8,6 +8,8 @@ export type WizardOptions = {
   types: { id: string; nameAr: string; nameEn: string }[];
   mostUsed: string[]; // type ids, most used first
   countries: { id: string; nameAr: string; nameEn: string; currency: string; timezone: string; cities: { id: string; nameAr: string; nameEn: string }[] }[];
+  // Hostels: guests the Rooms and beds page's rooms hold (see StepContext).
+  hostelHold?: number;
 };
 
 export type StepProps = {

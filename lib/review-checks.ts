@@ -44,7 +44,9 @@ export function nrPercent(u: UnitForm): number | null {
 // photoCount: the property's saved photos, when known. With none, a warning
 // the broker can accept ("I meant it"), since guests and the platforms expect
 // photos.
-export function reviewChecks(form: PropertyForm, photoCount?: number): ReviewCheck[] {
+// hostelHold: guests the Rooms and beds page's rooms hold (hostels), counted
+// with the wizard units for the maximum-guests check.
+export function reviewChecks(form: PropertyForm, photoCount?: number, hostelHold = 0): ReviewCheck[] {
   const out: ReviewCheck[] = [];
   const both = form.rentMode === "BOTH";
   if (both && form.units.length) {
@@ -59,7 +61,7 @@ export function reviewChecks(form: PropertyForm, photoCount?: number): ReviewChe
     if (cap(form.whole) < rooms) out.push({ id: "cap", kind: "warn", step: 3, v: { c: cap(form.whole), r: rooms } });
   }
   const max = parseNumber(form.maxGuests);
-  const hold = unitsHold(form);
+  const hold = unitsHold(form) + Math.max(0, hostelHold);
   if (max !== null && max > 0 && hold > 0 && max > hold) out.push({ id: "max", kind: "error", step: 5, v: { m: max, h: hold } });
   if (both && form.units.length) out.push({ id: "links", kind: "confirm", step: 3, v: { n: form.units.length } });
   if (photoCount === 0) out.push({ id: "photos", kind: "warn", step: 7, v: { n: 0 } });

@@ -88,7 +88,7 @@ export function StepReview({ form, p, lang, options, goTo, photos, ctx, reviewOk
   ];
 
   // Design v106: warnings to accept, errors to fix, links to confirm.
-  const checks = reviewChecks(form, photos.length);
+  const checks = reviewChecks(form, photos.length, ctx.hostelHold);
   const open = openChecks(checks, reviewOk);
   const checkText = (c: ReviewCheck) =>
     c.id === "price" ? p.rv.price(money(c.v.w), money(c.v.r)) : c.id === "nr" ? p.rv.nr(c.v.p) : c.id === "cap" ? p.rv.cap(c.v.c, c.v.r) : c.id === "max" ? p.rv.max(c.v.m, c.v.h) : c.id === "photos" ? p.rv.photos : p.rv.links(c.v.n);

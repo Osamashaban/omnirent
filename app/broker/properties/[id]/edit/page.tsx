@@ -7,7 +7,7 @@ import { getLang } from "@/lib/lang";
 import { prisma } from "@/lib/db";
 import { PROPERTY_DICTS } from "@/lib/property-i18n";
 import { defaultNames, loadPropertyInclude, wizardOptions } from "@/lib/property-data";
-import { STEP_COUNT, formFromStored } from "@/lib/property-rules";
+import { STEP_COUNT, formFromStored, hostelHoldOf } from "@/lib/property-rules";
 import { BrokerCloseBar, BrokerMain } from "@/components/broker/BrokerShell";
 import { channexConfigured } from "@/lib/channex";
 import { photoStorageConfigured } from "@/lib/photo-storage";
@@ -28,7 +28,7 @@ export default async function EditPropertyPage({ params, searchParams }: Props) 
   // An archived property can't be edited: show its page instead.
   if (property.archivedAt) redirect(`/broker/properties/${property.id}`);
   const p = PROPERTY_DICTS[lang];
-  const [options, names] = await Promise.all([wizardOptions(property.propertyTypeId), defaultNames()]);
+  const [options, names] = await Promise.all([wizardOptions(property.propertyTypeId, hostelHoldOf(property.unitTypes)), defaultNames()]);
   const reachable = Math.min(STEP_COUNT, property.stepsDone + 1);
   const asked = Number(query.step);
   const startStep = Number.isInteger(asked) && asked >= 1 && asked <= reachable ? asked : property.stepsDone >= STEP_COUNT - 1 ? 1 : reachable;

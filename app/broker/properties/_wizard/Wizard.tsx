@@ -67,6 +67,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
     () => ({
       typeIds: options.types.map((t) => t.id),
       countries: options.countries.map((c) => ({ id: c.id, currency: c.currency, cityIds: c.cities.map((x) => x.id) })),
+      hostelHold: options.hostelHold ?? 0,
     }),
     [options],
   );
@@ -152,7 +153,7 @@ export function Wizard({ lang, options, id: initialId, initialForm, stepsDone: i
 
   // Saves like "Next", then starts the publish and shows its progress.
   const publish = async () => {
-    if (openChecks(reviewChecks(form, photos.length), reviewOk).length) {
+    if (openChecks(reviewChecks(form, photos.length, ctx.hostelHold), reviewOk).length) {
       setNotice(p.rv.checkFirst);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;

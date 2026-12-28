@@ -377,3 +377,39 @@ test("a form sent to the server keeps only fields of the right kind", async () =
   assert.equal(read.adultsOnly, false);
   assert.deepEqual(read.units[0].rate.closedToArrival, [1]);
 });
+
+test("a hostel set up on the Rooms and beds page can be published: no wizard units or rates needed", async () => {
+  const { hostelOnly, hostelHoldOf } = await import("../lib/property-rules.ts");
+  const { reviewChecks } = await import("../lib/review-checks.ts");
+  // Su Cassa: 4-bed and 8-bed dorms (beds sold), a private single, 4 VIP singles.
+  const rooms = [
+    { kind: "DORM", count: 4, adults: 1 },
+    { kind: "DORM", count: 8, adults: 1 },
+    { kind: "PRIVATE", count: 1, adults: 1 },
+    { kind: "PRIVATE", count: 4, adults: 1 },
+    { kind: "UNIT", count: 3, adults: 2 },
+  ];
+  assert.equal(hostelHoldOf(rooms), 17);
+  assert.equal(hostelHoldOf([{ kind: "PRIVATE", count: 2, adults: 3 }]), 6);
+
+  const f = { ...fullForm(), units: [], maxGuests: "17" };
+  const hostelCtx = { ...CTX, hostelHold: 17 };
+  assert.equal(hostelOnly(f, hostelCtx), true);
+  assert.deepEqual(checkStep(3, f, hostelCtx), {});
+  assert.deepEqual(checkStep(4, f, hostelCtx), {});
+  assert.equal(firstIncompleteStep(f, hostelCtx), null);
+  // Without hostel rooms an empty unit list is still a mistake.
+  assert.equal(checkStep(3, f, CTX).units, "required");
+  assert.equal(firstIncompleteStep(f, CTX), 3);
+  // Wizard units still have to be complete, even at a hostel.
+  assert.equal(hostelOnly(fullForm(), hostelCtx), false);
+
+  // Max guests is checked against the rooms too.
+  assert.deepEqual(reviewChecks(f, 3, 17).map((c) => c.id), []);
+  assert.deepEqual(reviewChecks({ ...f, maxGuests: "18" }, 3, 17).map((c) => c.id), ["max"]);
+
+  // Reading it back: no made-up "Unit 1" next to the hostel rooms.
+  const stored = { ...cleanForm(fullForm()).property, unitTypes: [{ id: "d1", kind: "DORM", name: "4-bed", count: 4, adults: 1, children: 0, infants: 0, beds: 4, sortOrder: 0, rates: [] }], taxes: [] };
+  assert.deepEqual(formFromStored(stored, NAMES).units, []);
+  assert.equal(formFromStored({ ...stored, unitTypes: [] }, NAMES).units.length, 1);
+});
