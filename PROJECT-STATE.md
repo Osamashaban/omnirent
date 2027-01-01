@@ -227,6 +227,27 @@ Samer's approval and certification with Channex (production key).
 - Google, currency and help requests are emailed to `CHANNELS_TEAM_EMAIL`; there
   is no Ops screen for them yet.
 
+### Channels enhancements (Claude Design v111)
+
+Built 2027-01-01 on branch `v111-channels` (off staging), brief in the project
+files (v111/brief.md), waiting on Ossama's "deploy".
+
+- Calendar (iCal) links: `IcalLink` per apartment and platform, `IcalBlock`
+  date ranges. Blocks count as one booked unit (Calendar and Channex
+  availability). Our link is `/cal/<token>.ics`. Links are read every 15
+  minutes by `/api/cron/channels` (GitHub workflow `channels-cron.yml`,
+  `CRON_SECRET`), which also pulls missed bookings. Defaults chosen, which
+  Ossama can change: read every 15 minutes, available on every plan.
+- Price on this platform: percent or fixed, up or down, a value per unit type
+  (Channex mapping `derived_option`), platform min stay. The platform min stay
+  and "close on some platforms" (`ChannelClosure`) use the platform's own
+  Channex rate plans (derived from the standard rate, with their own min stay
+  and stop sell), ids in `ChannelLink.ownPlans`. A publish keeps them.
+- Check and connect: `POST /channels/connection_details` before connecting (10
+  platforms); the shape of Booking.com's connection types is unverified, so
+  the parser is tolerant. Inntopia is self-serve (ext guide).
+- Known gap: direct-booking clash checks don't look at calendar-link blocks.
+
 ## Bookings and Guests (broker Bookings and Guests pages)
 
 Added 2026-11-22 (branch `bookings-guests`, stacked on `channel-connections`),
