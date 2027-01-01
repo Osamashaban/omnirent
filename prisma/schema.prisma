@@ -698,6 +698,8 @@ model UnitType {
   calendar      CalendarDay[]
   calendarNotes CalendarNote[]
   channelLinks  ChannelLink[]
+  icalLinks     IcalLink[]
+  closures      ChannelClosure[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -929,8 +931,14 @@ model ChannelAccount {
   oauthAt          DateTime?
 
   // Price on this platform: "same", "up" or "down" by pricePct (1 to 50).
-  priceMode String @default("same")
-  pricePct  Int    @default(0)
+  priceMode   String @default("same")
+  pricePct    Int    @default(0)
+  // Design v111: "pct" (pricePct) or "fixed" (priceAmount per night, in the
+  // property's currency, 1 to 5,000).
+  priceKind   String @default("pct")
+  priceAmount Int    @default(0)
+  // Design v111: a longer min stay on this platform only (0 = none; 2 to 30).
+  minStay     Int    @default(0)
 
   connectedAt DateTime?
   checkedAt   DateTime? // last time a waiting connection was checked again
@@ -1017,6 +1025,14 @@ model ChannelLink {
   ratePlans  Json?
   // Channex mapping ids made for this link (Airbnb).
   mappingIds String[]       @default([])
+  // Design v111: a different price adjustment for this unit type on this
+  // platform (same kind and direction as the platform's; null = the
+  // platform's own value).
+  priceValue Int?
+  // Design v111: this platform's own copies of the unit type's Channex rate
+  // plans ({ [ratePlanId]: channexRatePlanId }), made when the platform has
+  // its own min stay or closed nights, so those reach this platform only.
+  ownPlans   Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1644,4 +1660,62 @@ model EmailChange {
   createdAt    DateTime   @default(now())
 
   @@index([brokerUserId, createdAt])
+}
+
+// Design v111: a calendar (iCal) link for a platform Omnirent doesn't connect
+// to (e.g. Gathern), one per apartment (unit type) and platform. Omnirent
+// reads the platform's link (importUrl) every 15 minutes and blocks those
+// nights, and serves its own link (/cal/<exportToken>.ics) with the booked
+// and closed nights for the platform to read.
+model IcalLink {
+  id          String    @id @default(cuid())
+  brokerId    String
+  unitTypeId  String
+  unitType    UnitType  @relation(fields: [unitTypeId], references: [id], onDelete: Cascade)
+  platform    String // the name the broker typed
+  importUrl   String?
+  exportToken String    @unique
+  checkedAt   DateTime?
+  // "ok", "bad" (couldn't read it) or null (not read yet).
+  status      String?
+  // Booked nights found on the last read.
+  nights      Int       @default(0)
+
+  blocks IcalBlock[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([brokerId])
+  @@index([unitTypeId])
+}
+
+// The nights a calendar link marks as taken, as read the last time (replaced
+// on every read). Each counts as one unit booked (lib/calendar-data.ts).
+model IcalBlock {
+  id         String   @id @default(cuid())
+  linkId     String
+  link       IcalLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  unitTypeId String
+  start      DateTime @db.Date
+  end        DateTime @db.Date // the morning it ends (not a night)
+
+  @@index([unitTypeId, start])
+  @@index([linkId])
+}
+
+// Design v111: a night closed on one platform only ("Close on Airbnb only"),
+// while the others stay open.
+model ChannelClosure {
+  id         String   @id @default(cuid())
+  brokerId   String
+  unitTypeId String
+  unitType   UnitType @relation(fields: [unitTypeId], references: [id], onDelete: Cascade)
+  platform   String
+  date       DateTime @db.Date
+
+  createdAt DateTime @default(now())
+
+  @@unique([unitTypeId, platform, date])
+  @@index([brokerId])
 }

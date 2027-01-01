@@ -139,6 +139,9 @@ export async function runPublish(propertyId: string): Promise<void> {
     await startStage(propertyId, "units");
     const keepRooms = new Set(p.units.map((u) => u.channexId).filter(Boolean));
     const keepRates = new Set(p.units.flatMap((u) => u.rates.map((r) => r.channexId)).filter(Boolean));
+    // Design v111: the platforms' own rate plans stay too.
+    const own = await prisma.channelLink.findMany({ where: { unitType: { propertyId }, ownPlans: { not: Prisma.DbNull } }, select: { ownPlans: true } });
+    for (const l of own) for (const id of Object.values((l.ownPlans ?? {}) as Record<string, string>)) keepRates.add(id);
     const listed = (path: string) => channex("GET", `${path}?filter[property_id]=${pid}&pagination[limit]=100`).then(answerIds);
     // Deleting a standard rate can take the rate that follows it along, so a
     // record that is already gone is fine.

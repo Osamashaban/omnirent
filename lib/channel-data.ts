@@ -12,8 +12,8 @@ import {
   ST_OF,
   checkRatePlans,
   defaultRatePlans,
-  derivedOption,
   linkKey,
+  parseCurrency,
   platformFromOta,
   readyMessage,
   settingsFor,
@@ -36,9 +36,15 @@ import { openSettings, sealSettings } from "./channel-secrets";
 import { CHANNEL_DICTS, dateRangeText, type NoticeArgs } from "./channel-i18n";
 import { sendEmail } from "./email";
 import { button, esc, h1, layout, p as para } from "./broker-emails";
-import { calendarToday } from "./calendar-data";
+import { calendarToday, ownPlanValues } from "./calendar-data";
+import { DAYS_AHEAD, addDays } from "./calendar-rules";
+import { pushRestrictions } from "./channex-ari";
+import { ownPlanPayload } from "./channex-payload";
+import { derivedFor, needsOwnPlans, type PlatformPrice, type PriceInput } from "./platform-price-rules";
 import type { Lang } from "./i18n";
 import { afterRevision, ownDirectRevision } from "./booking-data";
+import { loadIcal, type IcalView } from "./ical-data";
+import { checklist, failureOf, parseConnectionTypes, parseContracts, platformWords, type CheckFailure, type CheckItem, type Contract } from "./connect-check-rules";
 
 // ---------------------------------------------------------------------------
 // Addresses
@@ -68,13 +74,15 @@ export type ChannelsData = ChannelsState & {
   example: { unit: string; price: number; currency: string } | null;
   issues: IssueView[];
   notices: NoticeView[];
+  // Design v111: calendar links.
+  ical: IcalView[];
 };
 
 const st = (s: string | null | undefined) => (s ? ST_OF[s as DbState] : null);
 
 export async function loadChannels(brokerId: string, signer: string, company: string): Promise<ChannelsData> {
   const today = calendarToday();
-  const [accounts, conns, properties, listings, bookings, issues, notices] = await Promise.all([
+  const [accounts, conns, properties, listings, bookings, issues, notices, ical] = await Promise.all([
     prisma.channelAccount.findMany({ where: { brokerId } }),
     prisma.channelConnection.findMany({ where: { brokerId } }),
     prisma.property.findMany({
@@ -94,7 +102,7 @@ export async function loadChannels(brokerId: string, signer: string, company: st
             count: true,
             adults: true,
             children: true,
-            rates: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, parentId: true, price: true } },
+            rates: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, parentId: true, price: true, minStay: true } },
             channelLinks: true,
           },
         },
@@ -107,6 +115,7 @@ export async function loadChannels(brokerId: string, signer: string, company: st
     }),
     prisma.channelIssue.findMany({ where: { brokerId, dismissedAt: null }, orderBy: { createdAt: "desc" }, take: 50 }),
     prisma.channelNotice.findMany({ where: { brokerId }, orderBy: { createdAt: "desc" }, take: 50 }),
+    loadIcal(brokerId),
   ]);
 
   const props: PropView[] = properties.map((p) => ({ id: p.id, name: p.nickname, published: !!p.channexId && p.status !== "DRAFT", currency: p.currency }));
@@ -118,6 +127,8 @@ export async function loadChannels(brokerId: string, signer: string, company: st
       count: Math.max(1, u.count),
       guests: u.adults + u.children,
       rates: u.rates.map((r) => ({ id: r.id, name: r.name, derived: !!r.parentId })),
+      price: Number(u.rates.find((r) => !r.parentId)?.price ?? 0),
+      minStay: u.rates.find((r) => !r.parentId)?.minStay ?? 1,
     })),
   );
   const links: LinkView[] = properties.flatMap((p) =>
@@ -131,6 +142,7 @@ export async function loadChannels(brokerId: string, signer: string, company: st
         status: l.status,
         error: (l.error as LinkView["error"]) ?? null,
         ratePlans: (l.ratePlans as Record<string, string> | null) ?? null,
+        priceValue: l.priceValue,
       })),
     ),
   );
@@ -161,6 +173,9 @@ export async function loadChannels(brokerId: string, signer: string, company: st
         account: a.account,
         priceMode: a.priceMode as PriceMode,
         pricePct: a.pricePct,
+        priceKind: a.priceKind === "fixed" ? "fixed" : "pct",
+        priceAmount: a.priceAmount,
+        minStay: a.minStay,
       }),
     ),
     conns: conns.map(
@@ -192,6 +207,7 @@ export async function loadChannels(brokerId: string, signer: string, company: st
       read: !!n.readAt,
       at: n.createdAt.toISOString(),
     })),
+    ical,
   };
 }
 
@@ -400,6 +416,34 @@ export async function connectProperty(o: {
   await ensureWebhookQuietly();
   await notify(brokerId, p.id, "propConnected", { r: prop.nickname }, p.id);
   return { kind: "connected", listings: details.rooms.length, matches: await matchesFound(brokerId, p.id), bookings: 0, propertyId };
+}
+
+// Design v111 "Check and connect": what the platform says before connecting.
+// Booking.com lists its connection types (the checklist); others only pass or
+// fail, with their words; Hotelbeds lists its contracts; Inntopia its
+// products linked to our connection partner.
+export type CheckView =
+  | { kind: "list"; items: CheckItem[]; currency: string | null; own: string }
+  | { kind: "ok"; currency: string | null; own: string; contracts: Contract[] | null; products: number | null }
+  | { kind: "error"; failure: CheckFailure; words: string };
+
+export async function checkProperty(o: { brokerId: string; platform: Platform; propertyId: string; fields: Record<string, string> }): Promise<CheckView> {
+  const prop = await prisma.property.findFirst({ where: { id: o.propertyId, brokerId: o.brokerId, archivedAt: null }, select: { currency: true } });
+  if (!prop || !channexConfigured()) return { kind: "error", failure: "reach", words: "" };
+  const found = await settingsForPlatform(o.platform, o.fields);
+  if (!found) return { kind: "error", failure: "reach", words: "" };
+  const raw = await cx.checkRaw(found.code, found.settings);
+  if (!raw.passed) {
+    const words = raw.reached ? platformWords(raw.body) : "";
+    return { kind: "error", failure: raw.reached ? failureOf(words) : "reach", words };
+  }
+  const attrs = ((raw.details as { data?: { attributes?: unknown } } | null)?.data?.attributes ?? null) as unknown;
+  const currency = parseCurrency(raw.details);
+  const types = o.platform.id === "bdc" ? parseConnectionTypes(attrs) : null;
+  if (types) return { kind: "list", items: checklist(types), currency, own: prop.currency };
+  const contracts = o.platform.id === "hotelbeds" ? parseContracts(raw.details) : null;
+  const products = o.platform.id === "inntopia" ? (await cx.mappingDetails(found.code, found.settings)).rooms.length : null;
+  return { kind: "ok", currency, own: prop.currency, contracts, products };
 }
 
 // The whole account: Google (request), platforms with no guide (unk), and
@@ -662,6 +706,8 @@ function unitView(u: NonNullable<Awaited<ReturnType<typeof unitOf>>>): UnitView 
     count: u.count,
     guests: u.adults + u.children,
     rates: u.rates.map((r) => ({ id: r.id, name: r.name, derived: !!r.parentId })),
+    price: Number(u.rates.find((r) => !r.parentId)?.price ?? 0),
+    minStay: u.rates.find((r) => !r.parentId)?.minStay ?? 1,
   };
 }
 
@@ -791,7 +837,7 @@ async function linkFull(linkId: string) {
     where: { id: linkId },
     include: {
       listing: true,
-      unitType: { include: { property: { select: { id: true, brokerId: true, channexId: true, status: true } }, rates: { orderBy: { createdAt: "asc" } } } },
+      unitType: { include: { property: { select: { id: true, brokerId: true, channexId: true, status: true, currency: true } }, rates: { orderBy: { createdAt: "asc" } } } },
     },
   });
 }
@@ -815,13 +861,40 @@ export async function startLink(brokerId: string, linkId: string): Promise<SyncO
   const standard = link.unitType.rates.find((r) => !r.parentId);
   if (!prop.channexId || prop.status === "DRAFT" || !link.unitType.channexId || !standard?.channexId) return fail({ code: "unpublished", msg: "" });
   if (!channexConfigured()) return fail({ code: "reach", msg: "" });
-  const derived = derivedOption((acc?.priceMode ?? "same") as PriceMode, acc?.pricePct ?? 0);
+  const derived = derivedFor(priceOf(acc), link.priceValue);
+  // Design v111: the platform's own min stay, or nights closed there only,
+  // need its own copy of each rate; otherwise the shared rates are used.
+  const closedCount = await prisma.channelClosure.count({ where: { unitTypeId: link.unitTypeId, platform: p.id, date: { gte: new Date(calendarToday()) } } });
+  const needsOwn = needsOwnPlans(acc?.minStay ?? 0, closedCount);
+  const oldOwn = ((link.ownPlans ?? {}) as Record<string, string>) || {};
+  const own: Record<string, string> = needsOwn ? { ...oldOwn } : {};
   try {
     const channel = await channelFor(brokerId, p, prop.id, prop.channexId);
     for (const m of link.mappingIds) await cx.removeMapping(channel.id, m);
+    // The plan a platform rate maps to: the rate itself, or its own copy.
+    const planFor = async (rp: (typeof link.unitType.rates)[number]): Promise<string> => {
+      if (!needsOwn) return rp.channexId!;
+      if (!own[rp.id]) {
+        own[rp.id] = await cx.createRatePlan(
+          ownPlanPayload({
+            propertyId: prop.channexId!,
+            roomTypeId: link.unitType.channexId!,
+            parentId: standard.channexId!,
+            title: `${rp.name} · ${p.name}`,
+            currency: prop.currency,
+            meals: rp.meals,
+            occupancy: Math.min(rp.guests, link.unitType.adults),
+            adjustment: rp.parentId ? rp.adjustment : null,
+            adjustValue: Number(rp.adjustValue ?? 0),
+          }),
+        );
+        await prisma.channelLink.update({ where: { id: linkId }, data: { ownPlans: own } });
+      }
+      return own[rp.id];
+    };
     const ids: string[] = [];
     if (p.id === "abb") {
-      ids.push(await cx.createMapping(channel.id, standard.channexId, { listing_id: link.listing.externalId, ...(derived ? { derived_option: derived } : {}) }));
+      ids.push(await cx.createMapping(channel.id, await planFor(standard), { listing_id: link.listing.externalId, ...(derived ? { derived_option: derived } : {}) }));
     } else {
       const rates = (link.listing.rates as PlatformRate[]) ?? [];
       const map = (link.ratePlans as Record<string, string> | null) ?? {};
@@ -841,20 +914,45 @@ export async function startLink(brokerId: string, linkId: string): Promise<SyncO
         };
         const settings = channel.rateParams.length ? Object.fromEntries(Object.entries(all).filter(([k]) => channel.rateParams.includes(k))) : all;
         if (derived) settings.derived_option = derived;
-        ids.push(await cx.createMapping(channel.id, rp.channexId, settings));
+        ids.push(await cx.createMapping(channel.id, await planFor(rp), settings));
       }
     }
-    await prisma.channelLink.update({ where: { id: linkId }, data: { mappingIds: ids } });
+    // Own copies no longer mapped (or no longer needed) go.
+    const used = new Set(Object.values(own));
+    for (const [rateId, plan] of Object.entries(oldOwn)) {
+      if (needsOwn && used.has(plan) && own[rateId] === plan) continue;
+      await cx.deleteRatePlan(plan).catch(() => undefined);
+    }
+    await prisma.channelLink.update({ where: { id: linkId }, data: { mappingIds: ids, ownPlans: needsOwn ? own : Prisma.DbNull } });
     const problems = await cx.readiness(channel.id);
     if (problems.length) return fail({ code: "platform", msg: problems.join(" ").slice(0, 300) });
     await cx.activate(channel.id);
     await prisma.channelLink.update({ where: { id: linkId }, data: { syncOn: true, status: "live", error: Prisma.DbNull } });
+    if (needsOwn) await sendOwnPlans(link.unitType.property.id, Object.values(own));
     await cx.loadFutureReservations(channel.id, p.id === "abb" ? link.listing.externalId : undefined);
     return out(true, null);
   } catch (e) {
     if (e instanceof ChannexError && e.status >= 400 && e.status < 500) return fail({ code: "platform", msg: cx.channexMessage(e.body) });
     return fail({ code: "reach", msg: "" });
   }
+}
+
+// Design v111: the full min stay and stop sell of a link's own rate plans
+// (from today, as far as the calendar goes), right after they're mapped.
+async function sendOwnPlans(propertyId: string, plans: string[], range?: { from: string; to: string }): Promise<void> {
+  const from = range?.from ?? calendarToday();
+  const values = await ownPlanValues(propertyId, plans, from, range?.to ?? addDays(from, DAYS_AHEAD));
+  await pushRestrictions(values, { source: "publish" }).catch((e) => console.error("[channels] own plans", e));
+}
+
+// A platform's price as stored on its account.
+function priceOf(acc: { priceMode: string; priceKind: string; pricePct: number; priceAmount: number } | null): PlatformPrice {
+  return {
+    mode: (acc?.priceMode ?? "same") as PlatformPrice["mode"],
+    kind: acc?.priceKind === "fixed" ? "fixed" : "pct",
+    pct: acc?.pricePct ?? 0,
+    amount: acc?.priceAmount ?? 0,
+  };
 }
 
 // Turns syncing off for one link: its mappings are removed, and the channel
@@ -895,13 +993,31 @@ async function resumeAll(brokerId: string, platform: string) {
 }
 
 // A new price on the platform: links that sync get their mappings again.
-export async function saveMarkup(brokerId: string, platform: string, mode: PriceMode, pct: number) {
+export async function saveMarkup(brokerId: string, platform: string, input: PriceInput, typeIds: string[]) {
+  const { price, types, minStay } = input;
+  const data = { priceMode: price.mode, priceKind: price.kind, pricePct: price.pct, priceAmount: price.amount, minStay };
   await prisma.channelAccount.upsert({
     where: { brokerId_platform: { brokerId, platform } },
-    create: { brokerId, platform, priceMode: mode, pricePct: pct },
-    update: { priceMode: mode, pricePct: pct },
+    create: { brokerId, platform, ...data },
+    update: data,
   });
+  // Design v111: each unit type's own value (none = the platform's).
+  const links = await prisma.channelLink.findMany({ where: { platform, unitType: { property: { brokerId } } }, select: { id: true, unitTypeId: true } });
+  for (const l of links) if (typeIds.includes(l.unitTypeId)) await prisma.channelLink.update({ where: { id: l.id }, data: { priceValue: types[l.unitTypeId] ?? null } });
   await resumeAll(brokerId, platform);
+}
+
+// The general min stay the platform's own one must beat: the longest of the
+// standard rates of the unit types linked to it.
+export async function generalMinStay(brokerId: string, platform: string): Promise<{ typeIds: string[]; general: number }> {
+  const links = await prisma.channelLink.findMany({
+    where: { platform, unitType: { property: { brokerId, archivedAt: null } } },
+    select: { unitTypeId: true, unitType: { select: { rates: { where: { parentId: null }, select: { minStay: true } } } } },
+  });
+  return {
+    typeIds: [...new Set(links.map((l) => l.unitTypeId))],
+    general: Math.max(1, ...links.flatMap((l) => l.unitType.rates.map((r) => r.minStay))),
+  };
 }
 
 export async function disconnectPlatform(brokerId: string, platform: string): Promise<"ok" | "blocked"> {
@@ -1013,9 +1129,9 @@ export async function platformEvent(event: string, payload: Record<string, unkno
 // Booking changes the webhook may have missed, read when the Channels page
 // opens (at most every 15 minutes per company).
 const lastFeed = new Map<string, number>();
-export async function pullFeed(brokerId: string): Promise<void> {
+export async function pullFeed(brokerId: string, force = false): Promise<void> {
   if (!channexConfigured()) return;
-  if (Date.now() - (lastFeed.get(brokerId) ?? 0) < 15 * 60_000) return;
+  if (!force && Date.now() - (lastFeed.get(brokerId) ?? 0) < 15 * 60_000) return;
   lastFeed.set(brokerId, Date.now());
   const props = await prisma.property.findMany({ where: { brokerId, channexId: { not: null } }, select: { channexId: true } });
   const live = await prisma.channelLink.count({ where: { syncOn: true, unitType: { property: { brokerId } } } });
@@ -1030,6 +1146,20 @@ export async function pullFeed(brokerId: string): Promise<void> {
       // Read again next time.
     }
   }
+}
+
+// Design v111: the backup check for every account that syncs, from the
+// 15-minute job (not only when the Channels page opens). Returns how many
+// accounts were checked.
+export async function pullAllFeeds(): Promise<number> {
+  if (!channexConfigured()) return 0;
+  const rows = await prisma.channelLink.findMany({
+    where: { syncOn: true },
+    select: { unitType: { select: { property: { select: { brokerId: true } } } } },
+  });
+  const brokers = [...new Set(rows.map((r) => r.unitType.property.brokerId))];
+  for (const b of brokers) await pullFeed(b, true).catch(() => undefined);
+  return brokers.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,3 +1213,46 @@ export function messageFor(platform: Platform, property: string | null, pid: str
 }
 
 export { dateRangeText };
+
+// ---------------------------------------------------------------------------
+// Design v111: closing nights on some platforms only (Calendar)
+
+// The platforms each unit type syncs with now.
+export async function syncingPlatforms(brokerId: string, unitTypeIds: string[]): Promise<string[]> {
+  const rows = await prisma.channelLink.findMany({
+    where: { syncOn: true, unitTypeId: { in: unitTypeIds }, unitType: { property: { brokerId } } },
+    select: { platform: true },
+    distinct: ["platform"],
+  });
+  return rows.map((r) => r.platform);
+}
+
+// Closes (or opens again, `platforms` empty) these nights on the chosen
+// platforms only. Links whose need for their own rate plans changed are
+// started again (which makes or removes the copies and sends everything);
+// the others get the nights' min stay and stop sell again.
+export async function setClosures(brokerId: string, unitTypeIds: string[], dates: string[], platforms: string[]): Promise<void> {
+  if (!unitTypeIds.length || !dates.length) return;
+  const day = dates.map((d) => new Date(d));
+  await prisma.$transaction([
+    prisma.channelClosure.deleteMany({ where: { brokerId, unitTypeId: { in: unitTypeIds }, date: { in: day } } }),
+    prisma.channelClosure.createMany({
+      data: unitTypeIds.flatMap((unitTypeId) => platforms.flatMap((platform) => dates.map((d) => ({ brokerId, unitTypeId, platform, date: new Date(d) })))),
+      skipDuplicates: true,
+    }),
+  ]);
+  const sorted = [...dates].sort();
+  const range = { from: sorted[0], to: sorted[sorted.length - 1] };
+  const links = await prisma.channelLink.findMany({
+    where: { syncOn: true, unitTypeId: { in: unitTypeIds }, unitType: { property: { brokerId } } },
+    select: { id: true, platform: true, unitTypeId: true, ownPlans: true, unitType: { select: { propertyId: true } } },
+  });
+  const today = calendarToday();
+  for (const l of links) {
+    const acc = await prisma.channelAccount.findUnique({ where: { brokerId_platform: { brokerId, platform: l.platform } }, select: { minStay: true } });
+    const closed = await prisma.channelClosure.count({ where: { unitTypeId: l.unitTypeId, platform: l.platform, date: { gte: new Date(today) } } });
+    const has = !!l.ownPlans && Object.keys(l.ownPlans as object).length > 0;
+    if (needsOwnPlans(acc?.minStay ?? 0, closed) !== has) await startLink(brokerId, l.id).catch((e) => console.error("[channels] closure restart", e));
+    else if (has) await sendOwnPlans(l.unitType.propertyId, Object.values(l.ownPlans as Record<string, string>), range);
+  }
+}

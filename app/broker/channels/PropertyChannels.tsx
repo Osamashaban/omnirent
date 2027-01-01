@@ -4,6 +4,7 @@
 // PropPhoneChannels, version 80): the same cells and actions as Apartments &
 // links on the Channels page, for this property's unit types only.
 
+import { priceNote } from "@/lib/v111-i18n";
 import { useMemo, useState } from "react";
 import { Toast } from "@/components/ops/Overlay";
 import { AlertCircle } from "@/components/ops/icons";
@@ -64,8 +65,7 @@ export function PropertyChannels({ lang, data: initial, propertyId, readOnly = f
 
   const priceOf = (p: Platform) => {
     const acc = data.accounts.find((a) => a.platform === p.id);
-    if (!acc || acc.priceMode === "same" || !acc.pricePct) return t.samePrice;
-    return acc.priceMode === "up" ? t.priceUp(acc.pricePct) : t.priceDown(acc.pricePct);
+    return priceNote(acc, data.props[0]?.currency ?? "", ctx.lang, { up: t.priceUp, down: t.priceDown }) ?? t.samePrice;
   };
   const platformsOf = (u: UnitView) => cols.filter((p) => data.links.some((l) => l.unitTypeId === u.id && l.platform === p.id));
 

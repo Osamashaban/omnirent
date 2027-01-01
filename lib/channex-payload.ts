@@ -370,3 +370,38 @@ export function stageStates(status: string, stage: string | null): Record<SyncSt
   });
   return out;
 }
+
+// Design v111: a platform's own copy of a rate (for its own min stay or
+// nights closed there only). It follows the standard rate like the rate it
+// copies (price, less the same adjustment for a derived rate), and its
+// closed days and max stay, but keeps its own min stay and stop sell.
+export function ownPlanPayload(o: {
+  propertyId: string;
+  roomTypeId: string;
+  parentId: string;
+  title: string;
+  currency: string;
+  meals: string;
+  occupancy: number;
+  adjustment: string | null;
+  adjustValue: number;
+}) {
+  const rule = o.adjustment === "decrease_amount" ? "decrease_by_amount" : "decrease_by_percent";
+  return {
+    property_id: o.propertyId,
+    room_type_id: o.roomTypeId,
+    parent_rate_plan_id: o.parentId,
+    title: o.title.slice(0, 120),
+    currency: o.currency,
+    sell_mode: "per_room",
+    rate_mode: "derived",
+    meal_type: o.meals,
+    inherit_rate: true,
+    inherit_min_stay_arrival: false,
+    inherit_max_stay: true,
+    inherit_closed_to_arrival: true,
+    inherit_closed_to_departure: true,
+    inherit_stop_sell: false,
+    options: [{ occupancy: Math.max(1, o.occupancy), is_primary: true, derived_option: { rate: [[rule, money(o.adjustment ? o.adjustValue : 0)]] } }],
+  };
+}

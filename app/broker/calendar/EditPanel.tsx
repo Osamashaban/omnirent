@@ -25,7 +25,25 @@ type Props = {
   money: (n: number, type?: CalTypeView) => string;
   onSave: () => void;
   onClose: () => void;
+  // Design v111: "Close on some platforms", and "Open again on every
+  // platform" when some chosen nights are closed on some platforms only.
+  closeSome?: { label: string; onClick: () => void; reopen: { label: string; onClick: () => void } | null } | null;
 };
+
+function CloseSome({ c, busy }: { c: NonNullable<Props["closeSome"]>; busy: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button type="button" onClick={c.onClick} disabled={busy} className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-semibold text-[#B91C1C] disabled:opacity-60 max-[899px]:min-h-11">
+        {c.label}
+      </button>
+      {c.reopen && (
+        <button type="button" onClick={c.reopen.onClick} disabled={busy} className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-semibold text-[#3B6D11] disabled:opacity-60 max-[899px]:min-h-11">
+          {c.reopen.label}
+        </button>
+      )}
+    </div>
+  );
+}
 
 const field =
   "h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-[15px] text-[#111827] outline-none placeholder:text-[#9CA3AF] focus:border-[#54821C] focus:ring-2 focus:ring-[#54821C]/25";
@@ -96,6 +114,7 @@ export function EditPanel({
   money,
   propertyName,
   onSave,
+  closeSome,
   onBlock,
   onReset,
   onClose,
@@ -288,6 +307,7 @@ export function EditPanel({
             >
               {t.reset}
             </button>
+            {closeSome && <CloseSome c={closeSome} busy={busy} />}
           </div>
         </div>
 
@@ -304,7 +324,7 @@ export function EditPanel({
   );
 }
 
-export function PhoneEditSheet({ t, info, form, setForm, error, busy, currency, money, onSave, onClose }: Props) {
+export function PhoneEditSheet({ t, info, form, setForm, error, busy, currency, money, onSave, onClose, closeSome }: Props) {
   const { title } = header(t, info, () => "");
   const sub = `${t.dayRange(info.from, info.to)} · ${info.types.length === 1 ? info.types[0].name : t.unitTypesCount(info.types.length)}`;
   const several = info.types.length > 1 || info.from !== info.to;
@@ -382,6 +402,7 @@ export function PhoneEditSheet({ t, info, form, setForm, error, busy, currency, 
           <Segmented label={t.sale} value={form.stop} options={triOptions(t, "sale", "phone")} onChange={(stop) => set({ stop })} className="flex-1" itemClass={seg} />
         </div>
         <WeekdayChips t={t} form={form} setForm={setForm} phone />
+        {closeSome && <CloseSome c={closeSome} busy={busy} />}
         <button type="button" onClick={onSave} disabled={busy} className={`${primary} h-12 w-full`}>
           {t.save}
         </button>

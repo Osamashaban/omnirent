@@ -9,7 +9,7 @@
 // - stay within 20 ARI calls a minute in total and 10 a minute per property
 //   for each kind, and back off when Channex answers 429 or a server error.
 
-import { addDays, channexAvailability, type AriValues, type AvailabilityValue, type CalType, type ChannexIds, type Night, type RestrictionValue } from "./calendar-rules.ts";
+import { addDays, channexAvailability, ownRestrictions, type AriValues, type AvailabilityValue, type CalType, type ChannexIds, type Night, type RestrictionValue } from "./calendar-rules.ts";
 
 // A calendar save waits this long before it is sent, so saves made one after
 // another (and an undo inside its 10-second window) leave together in one
@@ -69,7 +69,13 @@ export function buildAriDelta(
       availability.push({ property_id: ids.propertyId, room_type_id: roomType, date_from: date, date_to: date, availability: channexAvailability(after) });
     }
   }
-  return { restrictions: compress(restrictions, "rate_plan_id"), availability: compress(availability, "room_type_id") };
+  // Design v111: the platforms' own rate plans get min stay and stop sell
+  // again wherever either changed.
+  const own = ownRestrictions(
+    ids,
+    nights.filter((n) => n.before.minStay !== n.after.minStay || n.before.stop !== n.after.stop).map((n) => ({ type: n.type, date: n.date, night: n.after })),
+  );
+  return { restrictions: compress([...restrictions, ...own], "rate_plan_id"), availability: compress(availability, "room_type_id") };
 }
 
 // Joins values for consecutive dates that say the same thing into one date

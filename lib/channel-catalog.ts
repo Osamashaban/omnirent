@@ -464,6 +464,36 @@ function build(lang: Lang): Built {
       ],
       fields: [PID("Traveloka")],
     },
+    // Design v111 (ChanInntopia): the owner does the steps in Inntopia
+    // instead of asking its support.
+    Inntopia: {
+      t: "ext",
+      req: [
+        T("لدى العقار عقد مباشر مع Inntopia.", "The property has a direct contract with Inntopia."),
+        T(
+          "المنتجات (أنواع الغرف والوحدات) مضافة في Inntopia.",
+          "Its products (room and unit types) are set up in Inntopia.",
+        ),
+      ],
+      steps: [
+        T("سجّل الدخول إلى Inntopia وافتح قائمة المنتجات.", "Sign in to Inntopia and open your products list."),
+        T(
+          "لكل منتج: اضغط زر الإعدادات ← Cross-reference codes.",
+          "For each product: press the settings button › Cross-reference codes.",
+        ),
+        T(
+          "في Remote system اختر Channex.io (شريك الربط الخاص بنا).",
+          "In Remote system, pick Channex.io (our connection partner).",
+        ),
+        T(
+          "في Cross-reference code اكتب رقم المنتج في Inntopia (الرقم بين القوسين في اسم المنتج) واحفظ.",
+          "In Cross-reference code, type the Inntopia product ID (the number in brackets in the product name) and save.",
+        ),
+      ],
+      idWhere: null,
+      fields: [F("pid", "رقم العقار في Inntopia", "Inntopia property ID", "40871")],
+      note: null,
+    },
     Hotelbeds: {
       t: "ext",
       req: [
@@ -604,7 +634,6 @@ function build(lang: Lang): Built {
         "Use one rate plan per room type on HRS to avoid double bookings.",
       ),
     ],
-    Inntopia: [1],
     KliknBook: [1, null, null, null, "code"],
     Klook: [0],
     MakeMyTrip: [

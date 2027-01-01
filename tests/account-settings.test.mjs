@@ -241,8 +241,13 @@ test("Calendar: chosen properties only, and no prices means dashes", () => {
     bookings: [{ id: "b1", propertyId: "p1", total: 1050, rate: null }, { id: "b2", propertyId: "p2", total: 50, rate: 5 }],
     platforms: [],
     failed: 0,
+    // Design v111: calendar-link blocks and nights closed on some platforms.
+    blocks: [{ id: "k1", unitTypeId: "t1" }, { id: "k2", unitTypeId: "t2" }],
+    closures: { "t1|2026-12-22": [{ id: "abb", name: "Airbnb" }], "t2|2026-12-22": [{ id: "abb", name: "Airbnb" }] },
   };
   const d = scopeCalendar(data, { propertyIds: ["p1"], seesMoney: false, seesContacts: true });
+  assert.deepEqual(d.blocks.map((b) => b.id), ["k1"]);
+  assert.deepEqual(Object.keys(d.closures), ["t1|2026-12-22"]);
   assert.deepEqual(d.types.map((t) => t.id), ["t1"]);
   assert.ok(Number.isNaN(d.types[0].price));
   assert.deepEqual(Object.keys(d.overrides).sort(), ["t1|2026-12-20", "t1|2026-12-21"]);
@@ -268,8 +273,11 @@ test("Channels: chosen properties only", () => {
     example: { unit: "x", price: 500, currency: "EGP" },
     issues: [],
     notices: [],
+    // Design v111: calendar links, one per unit type.
+    ical: [{ id: "i1", unitTypeId: "u1" }, { id: "i2", unitTypeId: "u2" }],
   };
   const d = scopeChannels(data, { propertyIds: ["p1"], seesMoney: false, seesContacts: true });
+  assert.deepEqual(d.ical.map((k) => k.id), ["i1"]);
   assert.deepEqual(d.props.map((p) => p.id), ["p1"]);
   assert.equal(d.conns.length, 1);
   assert.deepEqual(d.links.map((l) => l.unitTypeId), ["u1"]);

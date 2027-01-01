@@ -13,30 +13,33 @@ import { guideFor, guideSteps, isPropertyLevel, pictureFor, platformById, type P
 import {
   NO_RATE,
   accountOf,
-  checkMarkup,
   connsOf,
   defaultRatePlans,
   linkKey,
   linkedCount,
-  markedUp,
   pickList,
   platformState,
   readyMessage,
-  type PriceMode,
 } from "@/lib/channel-rules";
 import type { ConnectResult } from "@/lib/channel-data";
+
 import {
   askHelp,
+  checkConnection,
   connectPlatform,
   disconnect,
   linkUnit,
   pullListings,
   refreshChannels,
-  savePrice,
   saveRates,
   startAirbnb,
 } from "@/app/actions/channels";
 import { CheckIcon, DownloadIcon, ExternalIcon, Modal, Pill, ShieldIcon, Tile, btn, fieldClass } from "./parts";
+import { PriceSection } from "./PriceSection";
+import { CheckPanel, checkBlocked } from "./CheckPanel";
+import { CHECK_PLATFORMS, inntopiaIdOk } from "@/lib/connect-check-rules";
+import { V111_DICTS } from "@/lib/v111-i18n";
+import type { CheckView } from "@/lib/channel-data";
 import type { Ctx, Dlg } from "./types";
 
 const num = (n: number) => n.toLocaleString("en-US");
@@ -306,6 +309,14 @@ function GuideDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "guide" }> }) 
   const [fields, setFields] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
   const [vp, setVp] = useState(false);
+  // Design v111 "Check and connect": the check result, the currency picked and
+  // the Hotelbeds contracts picked.
+  const v111 = V111_DICTS[lang];
+  const [check, setCheck] = useState<CheckView | "loading" | null>(null);
+  const [cur, setCur] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [ctErr, setCtErr] = useState(false);
+  const checks = g.t === "ext" && isProp && (CHECK_PLATFORMS as readonly string[]).includes(p.id);
   const rejected = isProp && prop ? conns.find((c) => c.propertyId === prop && c.state === "rej") : undefined;
   const propName = data.props.find((x) => x.id === prop)?.name ?? "";
   const typed = (g.fields ?? []).some((f) => (fields[f.id] ?? "").trim());
@@ -325,10 +336,41 @@ function GuideDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "guide" }> }) 
     if (isProp && !prop) return setErr(t.errAllConnected);
     const send = g.t === "request" || (g.t === "unk" && !typed) || (g.t === "sup" && !typed) ? {} : fields;
     if (Object.keys(send).length && !filled) return setErr(t.errFill);
+    if (checks) {
+      if (p.id === "inntopia" && !inntopiaIdOk(fields.pid ?? "")) return setErr(v111.inntopiaErr);
+      return runCheck();
+    }
     const r = await ctx.run(() => connectPlatform({ platform: p.id, propertyId: isProp ? prop : undefined, fields: send }));
     if (!r) return;
     const e = afterConnect(ctx, p, r.result, propName, send, isProp ? prop : null);
     if (e) setErr(e);
+  };
+  const runCheck = async () => {
+    setCheck("loading");
+    setCtErr(false);
+    const r = await ctx.run(() => checkConnection({ platform: p.id, propertyId: prop, fields }));
+    if (!r) return setCheck(null);
+    setCheck(r.check);
+    if (r.check.kind !== "error") setCur(r.check.currency && r.check.currency !== r.check.own ? r.check.own : "");
+    if (r.check.kind === "ok" && r.check.contracts?.length) setPicked((x) => (x.length ? x : [r.check.kind === "ok" && r.check.contracts ? r.check.contracts[0].id : ""].filter(Boolean)));
+  };
+  const connectChecked = async () => {
+    if (!check || check === "loading") return;
+    if (checkBlocked(p, check)) return ctx.say(v111.fixFirst);
+    const hasContracts = check.kind === "ok" && !!check.contracts?.length;
+    if (hasContracts && !picked.length) return setCtErr(true);
+    const send = hasContracts ? { ...fields, contracts: picked.join(",").slice(0, 200) } : fields;
+    // The broker's own currency: we ask the platform to change it. The
+    // platform's: the exchange rate dialog follows.
+    const differs = check.kind !== "error" && !!check.currency && check.currency !== check.own;
+    const askChange = differs && cur === (check as Exclude<CheckView, { kind: "error" }>).own;
+    const r = await ctx.run(() => connectPlatform({ platform: p.id, propertyId: prop, fields: send, ...(askChange ? { currency: { mode: "ask" } } : {}) }));
+    if (!r) return;
+    const e = afterConnect(ctx, p, r.result, propName, send, prop);
+    if (e) {
+      setCheck(null);
+      setErr(e);
+    }
   };
   const help = async () => {
     if (await ctx.run(() => askHelp({ platform: p.id, propertyId: isProp ? prop : undefined }))) ctx.say(t.helpSent);
@@ -341,22 +383,52 @@ function GuideDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "guide" }> }) 
   return (
     <>
       <Modal
-        title={d.re ? t.gTitleRe(p.name) : isProp ? t.gTitleProp(p.name) : t.gTitle(p.name)}
+        title={check ? v111.checkTitle(p.name) : d.re ? t.gTitleRe(p.name) : isProp ? t.gTitleProp(p.name) : t.gTitle(p.name)}
         onClose={close(ctx)}
         closeLabel={t.close}
         side
         width={560}
         footer={
-          <>
-            <button type="button" onClick={go} disabled={ctx.busy || ctx.readOnly} className={`${btn.primary} flex-1`}>
-              {label}
-            </button>
-            <button type="button" onClick={close(ctx)} className={`${btn.secondary} max-[899px]:hidden`}>
-              {t.cancel}
-            </button>
-          </>
+          check ? (
+            <>
+              <button type="button" onClick={runCheck} disabled={ctx.busy || check === "loading"} className={`${btn.secondary} flex-1`}>
+                {v111.checkAgain}
+              </button>
+              <button
+                type="button"
+                onClick={connectChecked}
+                disabled={ctx.busy || check === "loading" || ctx.readOnly}
+                aria-disabled={check !== "loading" && checkBlocked(p, check)}
+                className={`${check !== "loading" && checkBlocked(p, check) ? `${btn.secondary} border-[#E5E7EB] bg-[#F3F4F6] text-[#6B7280]` : btn.primary} flex-1`}
+              >
+                {check !== "loading" && check.kind === "ok" && check.contracts?.length ? v111.connectContracts : v111.connect}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={go} disabled={ctx.busy || ctx.readOnly} className={`${btn.primary} flex-1`}>
+                {label}
+              </button>
+              <button type="button" onClick={close(ctx)} className={`${btn.secondary} max-[899px]:hidden`}>
+                {t.cancel}
+              </button>
+            </>
+          )
         }
       >
+        {check ? (
+          <>
+            <div className="flex items-center gap-3">
+              <Tile p={p} />
+              <span className="text-[14px] font-semibold">{propName}</span>
+            </div>
+            <CheckPanel ctx={ctx} p={p} pid={fields.pid ? `${g.fields?.find((f) => f.id === "pid")?.label ?? ""} ${fields.pid}` : ""} check={check} cur={cur} setCur={setCur} picked={picked} setPicked={(x) => (setPicked(x), setCtErr(false))} ctErr={ctErr} />
+            <button type="button" onClick={() => setCheck(null)} className={`${btn.link} self-start text-[14px]`}>
+              {t.back}
+            </button>
+          </>
+        ) : (
+          <>
         <div className="flex items-center gap-3">
           <Tile p={p} />
           <span className="text-[14px] leading-[1.6] text-[#4B5563]">{intro}</span>
@@ -483,6 +555,8 @@ function GuideDialog({ ctx, d }: { ctx: Ctx; d: Extract<Dlg, { k: "guide" }> }) 
           <span className="max-[899px]:hidden">{t.needHelp}</span>
           <span className="min-[900px]:hidden">{t.needHelpPhone}</span>
         </button>
+          </>
+        )}
       </Modal>
       {vp && <SignIn ctx={ctx} p={p} re={!!d.re} onClose={() => setVp(false)} />}
     </>
@@ -685,18 +759,6 @@ function ManageDialog({ ctx, p }: { ctx: Ctx; p: Platform }) {
   const acc = accountOf(data, p.id);
   const st = platformState(data, p);
   const isProp = isPropertyLevel(p);
-  const [mode, setMode] = useState<PriceMode>(acc?.priceMode ?? "same");
-  const [val, setVal] = useState(acc?.pricePct ? String(acc.pricePct) : "");
-  const [err, setErr] = useState("");
-  const pct = Number(val) || 0;
-  const ex = data.example;
-  const save = async () => {
-    const m = checkMarkup(mode, mode === "same" ? 0 : Number(val));
-    if (!m) return setErr(t.pctErr);
-    setErr("");
-    const r = await ctx.run(() => savePrice({ platform: p.id, mode: m.mode, pct: m.pct }));
-    if (r) ctx.say(m.mode === "same" ? t.priceSame(p.name) : t.priceSaved(p.name));
-  };
   const items = isProp
     ? connsOf(data, p.id).map((c) => {
         const prop = data.props.find((x) => x.id === c.propertyId);
@@ -721,7 +783,7 @@ function ManageDialog({ ctx, p }: { ctx: Ctx; p: Platform }) {
       onClose={close(ctx)}
       closeLabel={t.close}
       side
-      width={480}
+      width={560}
       footer={
         <>
           <button type="button" onClick={() => ctx.open({ k: "disc", p: p.id, blocked: false })} className={btn.dangerOutline}>
@@ -757,49 +819,7 @@ function ManageDialog({ ctx, p }: { ctx: Ctx; p: Platform }) {
         </div>
       )}
 
-      <div className="flex flex-col gap-2.5 rounded-[10px] border border-[#E5E7EB] p-3.5">
-        <span className="text-[15px] font-bold">{t.priceTitle}</span>
-        <span className="text-[13px] leading-[1.6] text-[#4B5563]">{t.priceBody}</span>
-        <div role="radiogroup" aria-label={t.priceTitle} className="flex rounded-lg bg-[#F3F4F6] p-[3px]">
-          {(
-            [
-              ["same", t.modeSame],
-              ["up", t.modeUp],
-              ["down", t.modeDown],
-            ] as [PriceMode, string][]
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => (setMode(m), setErr(""))}
-              className={`h-[34px] flex-1 cursor-pointer rounded-md border-0 text-[13px] font-semibold ${mode === m ? "bg-white text-[#111827] shadow-[0_1px_2px_rgba(0,0,0,0.12)]" : "bg-transparent text-[#4B5563]"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {mode !== "same" && (
-          <div className="relative flex max-w-[160px] items-center">
-            <input type="number" inputMode="numeric" min={1} max={50} value={val} onChange={(e) => (setVal(e.target.value), setErr(""))} aria-label={t.percentage} placeholder="15" className={fieldClass} />
-            <span className="absolute end-3 text-[14px] text-[#6B7280]">%</span>
-          </div>
-        )}
-        {ex && (
-          <span className="text-[13px] text-[#1D4ED8]">
-            {t.mkEx(num(ex.price), num(markedUp(ex.price, mode, mode === "same" ? 0 : pct)), p.name, ex.unit, ex.currency)}
-          </span>
-        )}
-        {err && (
-          <span role="alert" className="text-[13px] text-[#B91C1C]">
-            {err}
-          </span>
-        )}
-        <button type="button" onClick={save} disabled={ctx.busy || ctx.readOnly} className={`${btn.smallPrimary} self-start`}>
-          {t.savePrice}
-        </button>
-      </div>
+      <PriceSection ctx={ctx} p={p} />
 
       {isProp && (
         <>

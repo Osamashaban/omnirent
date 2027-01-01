@@ -12,6 +12,8 @@ import { accountOf, connsOf, filterCounts, kpis, linkedCount, platformList, plat
 import { apts, dateRangeText } from "@/lib/channel-i18n";
 import { dismissIssue } from "@/app/actions/channels";
 import { Pill, Tile, btn } from "./parts";
+import { IcalSection } from "./IcalSection";
+import { priceNote } from "@/lib/v111-i18n";
 import type { Ctx } from "./types";
 
 type Card = {
@@ -41,8 +43,7 @@ export function cardOf(ctx: Ctx, p: Platform): Card {
     : isPropertyLevel(p)
       ? t.countProp(conns.filter((c) => c.state === "on").length, n) + (conns.some((c) => c.state === "wait") ? t.countWaiting(conns.filter((c) => c.state === "wait").length) : "")
       : t.countLinked(n);
-  const mode = acc?.priceMode ?? "same";
-  const price = !off && mode !== "same" && acc?.pricePct ? (mode === "up" ? t.priceUp(acc.pricePct) : t.priceDown(acc.pricePct)) : null;
+  const price = off ? null : priceNote(acc, data.props[0]?.currency ?? "", ctx.lang, { up: t.priceUp, down: t.priceDown });
   const waitWhy = isPropertyLevel(p) ? (conns.find((c) => c.state === "wait")?.waitReason ?? null) : (acc?.waitReason ?? null);
   const note =
     st === "na"
@@ -412,6 +413,8 @@ export function PlatformsTab({ ctx }: { ctx: Ctx }) {
           </>
         )}
       </div>
+
+      <IcalSection ctx={ctx} />
     </>
   );
 }

@@ -48,6 +48,10 @@ import { EditPanel, PhoneEditSheet, type PanelForm } from "./EditPanel";
 import { BulkEdit } from "./BulkEdit";
 import { BookingChip, BookingDetails, DatesDialog, PlatformBadge, barStyle, barTitle } from "./bookings";
 import { LockedButton, PauseBanner, PausedNote } from "@/components/broker/Paused";
+import { V111_DICTS } from "@/lib/v111-i18n";
+import { platformById } from "@/lib/channel-catalog";
+import { CloseDialog } from "./CloseDialog";
+import { closeOnPlatforms } from "@/app/actions/calendar";
 
 // A selection: a block of unit type rows (grid) or one unit type (month and
 // phone views), from one night to another.
@@ -98,6 +102,7 @@ export function CalendarApp({
   // and the message names only the channels that receive the update.
   const live = Boolean(channels?.live && channels.sent.length + channels.failed.length > 0);
   const st = SYNC_DICTS[lang];
+  const v111 = V111_DICTS[lang];
   const t: CalendarDict = useMemo(() => ({ ...CALENDAR_DICTS[lang], save: saveLabel(live, st) }), [lang, live, st]);
   const sentLine = " " + savedMessage({ live, sent: channels?.sent ?? [], failed: channels?.failed ?? [], lang }, st);
   const notLivePill = !live && channels?.overall ? <TrustSyncPill sync={channels.overall} t={st} at={null} now={new Date()} /> : null;
@@ -189,6 +194,7 @@ export function CalendarApp({
   const mType = types.find((x) => x.id === mTypeId) ?? types[0];
 
   const [sel, setSel] = useState<Sel | null>(null);
+  const [closeDlg, setCloseDlg] = useState<{ typeIds: string[]; from: string; to: string; text: [string, string] } | null>(null);
   // The selection while the mouse button is down. Kept outside React state so
   // a quick click (down and up before a re-render) still opens the panel.
   const drag = useRef<Sel | null>(null);
@@ -614,6 +620,68 @@ export function CalendarApp({
         );
       });
 
+  // Design v111: dates a calendar link marks as taken, as grey "Blocked by …"
+  // bars (no guest, no amount). A block sits on the first apartment that has
+  // no booking on those dates.
+  const blockApt = (type: CalTypeView, blk: CalendarData["blocks"][number]) => {
+    for (let apt = 1; apt <= type.count; apt++) {
+      const busy = data.bookings.some((b) => b.unitTypeId === type.id && segmentsOf(slotOf(b)).some((sg) => sg.apt === apt && sg.arrival < blk.departure && blk.arrival < sg.departure));
+      if (!busy) return apt;
+    }
+    return 1;
+  };
+  const blockBars = (type: CalTypeView, apt: number) =>
+    data.blocks
+      .filter((blk) => blk.unitTypeId === type.id && blockApt(type, blk) === apt)
+      .map((blk) => {
+        const at = barSpan({ arrival: blk.arrival, departure: blk.departure }, start, GRID_SPAN);
+        if (!at) return null;
+        const label = v111.blockedBy(blk.platform);
+        return (
+          <div
+            key={blk.id}
+            title={`${label}\n${v111.blockedNote}`}
+            aria-label={label}
+            className="absolute top-[5px] bottom-[5px] z-[2] box-border flex items-center overflow-hidden whitespace-nowrap px-2 text-[12px] font-semibold text-[#374151]"
+            style={{
+              insetInlineStart: NAME_W + at.col * CELL_W + 3,
+              width: at.len * CELL_W - 6,
+              borderRadius: `${at.cutStart ? 0 : 6}px ${at.cutEnd ? 0 : 6}px ${at.cutEnd ? 0 : 6}px ${at.cutStart ? 0 : 6}px`,
+              background: "repeating-linear-gradient(135deg, #E5E7EB 0 6px, #D1D5DB 6px 8px)",
+            }}
+          >
+            <span className="truncate">{label}</span>
+          </div>
+        );
+      });
+  const closedOn = (typeId: string, d: string) => data.closures[overrideKey(typeId, d)] ?? [];
+  // "Close on some platforms": the connected platforms (not Direct).
+  const closePlatforms = data.platforms.filter((p) => !!platformById(p.id));
+  const closeSome =
+    si && !readOnly && closePlatforms.length > 0
+      ? {
+          label: v111.closeBtn,
+          onClick: () => {
+            const what = si.types.length === 1 ? `${propById.get(si.types[0].propertyId)?.name ?? ""} · ${si.types[0].name}` : t.unitTypesCount(si.types.length);
+            setCloseDlg({ typeIds: si.types.map((x) => x.id), from: si.from, to: si.to, text: [t.dayRange(si.from, si.to), what] });
+          },
+          reopen: si.types.some((x) => dateRange(si.from, si.to).some((d) => closedOn(x.id, d).length > 0))
+            ? {
+                label: v111.openAgain,
+                onClick: async () => {
+                  const r = await closeOnPlatforms({ typeIds: si.types.map((x) => x.id), from: si.from, to: si.to, platforms: [] }).catch(() => ({ ok: false as const, error: "failed" as const }));
+                  if (!r.ok) return setPErr(t.failed);
+                  closeAll();
+                  say(v111.reopened);
+                  refresh();
+                },
+              }
+            : null,
+        }
+      : null;
+  const blocksOn = (typeId: string, d: string) => data.blocks.filter((b) => b.unitTypeId === typeId && b.arrival <= d && d < b.departure).map((b) => v111.blockedBy(b.platform));
+  const closedLabel = (typeId: string, d: string) => (closedOn(typeId, d).length ? v111.closedMark(closedOn(typeId, d).map((x) => x.name).join(", ")) : null);
+
   return (
     <main className="flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-3 px-4 py-4 min-[900px]:gap-4 min-[900px]:px-9 min-[900px]:py-6">
       <PauseBanner />
@@ -834,12 +902,14 @@ export function CalendarApp({
                                   >
                                     <Corners cta={n.cta} ctd={n.ctd} />
                                     {notes[overrideKey(type.id, d)] && <NoteDot />}
+                                    {closedOn(type.id, d).length > 0 && <ClosedMark label={v111.closedMark(closedOn(type.id, d).map((x) => x.name).join(", "))} />}
                                     <span className={`text-[12px] font-semibold tabular-nums ${look.topClass}`}>{look.top}</span>
                                     <span className={`max-w-full truncate text-[11px] font-semibold ${look.subClass}`}>{look.sub}</span>
                                   </div>
                                 );
                               })}
                               {type.count === 1 && bars(type, 1)}
+                              {type.count === 1 && blockBars(type, 1)}
                             </div>
                             {type.count > 1 &&
                               Array.from({ length: type.count }, (_, u) => {
@@ -880,6 +950,7 @@ export function CalendarApp({
                                       );
                                     })}
                                     {bars(type, apt)}
+                                    {blockBars(type, apt)}
                                   </div>
                                 );
                               })}
@@ -949,6 +1020,7 @@ export function CalendarApp({
                   >
                     {!past && <Corners cta={n.cta} ctd={n.ctd} size={12} />}
                     {!past && notes[overrideKey(mType.id, d)] && <NoteDot />}
+                    {!past && closedOn(mType.id, d).length > 0 && <ClosedMark label={v111.closedMark(closedOn(mType.id, d).map((x) => x.name).join(", "))} />}
                     <div className="flex items-center justify-between">
                       <span
                         className={`flex h-[26px] w-[26px] items-center justify-center rounded-full text-[14px] font-bold ${
@@ -977,6 +1049,10 @@ export function CalendarApp({
                           {here.slice(0, 2).map((b) => (
                             <BookingChip key={b.id} t={t} b={b} today={today} dim={dim(b)} onOpen={() => open(b.id)} />
                           ))}
+                          {here.length < 2 &&
+                            blocksOn(mType.id, d)
+                              .slice(0, 2 - here.length)
+                              .map((label, k) => <BlockChip key={k} label={label} />)}
                           {here.length > 2 && (
                             <button
                               type="button"
@@ -1022,6 +1098,8 @@ export function CalendarApp({
         onMonth={moveMonth}
         night={night}
         bookingsOn={bookingsOn}
+              blocksOn={blocksOn}
+              closedLabel={closedLabel}
         dim={dim}
         onBooking={(id) => {
           setMoveErr("");
@@ -1062,6 +1140,7 @@ export function CalendarApp({
             onReset={doReset}
             newBooking={newBooking}
             onClose={closeAll}
+            closeSome={closeSome}
           />
           <PhoneEditSheet
             t={t}
@@ -1077,8 +1156,28 @@ export function CalendarApp({
             money={money}
             onSave={() => saveEdit({ ...spec, mode: "set", units: "", max: "", ctd: "keep" })}
             onClose={closeAll}
+            closeSome={closeSome}
           />
         </>
+      )}
+
+      {closeDlg && (
+        <CloseDialog
+          lang={lang}
+          typeIds={closeDlg.typeIds}
+          from={closeDlg.from}
+          to={closeDlg.to}
+          text={closeDlg.text}
+          platforms={closePlatforms}
+          failedText={t.failed}
+          onClose={() => setCloseDlg(null)}
+          onDone={(msg) => {
+            setCloseDlg(null);
+            closeAll();
+            say(msg);
+            refresh();
+          }}
+        />
       )}
 
       {bulk && !readOnly && (
@@ -1262,6 +1361,8 @@ function PhoneCalendar({
   onMonth,
   night,
   bookingsOn,
+  blocksOn,
+  closedLabel,
   dim,
   onBooking,
   money,
@@ -1289,6 +1390,8 @@ function PhoneCalendar({
   onMonth: (by: number) => void;
   night: (type: CalTypeView, date: string) => ReturnType<typeof nightOf>;
   bookingsOn: (typeId: string, date: string) => CalBooking[];
+  blocksOn: (typeId: string, date: string) => string[];
+  closedLabel: (typeId: string, date: string) => string | null;
   dim: (b: CalBooking) => boolean;
   onBooking: (id: string) => void;
   money: (n: number, type?: CalTypeView) => string;
@@ -1387,6 +1490,7 @@ function PhoneCalendar({
                   }`}
                 >
                   <Corners cta={n.cta} ctd={n.ctd} />
+                  {closedLabel(mType.id, d) && <ClosedMark label={closedLabel(mType.id, d)!} />}
                   <span className="flex w-11 flex-none flex-col items-center">
                     <span className="text-[11px] font-semibold text-[#6B7280]">{t.weekdayList[weekday(d)]}</span>
                     <span className={`text-[18px] font-bold ${d === today ? "text-[#3B6D11]" : "text-[#111827]"}`}>{Number(d.slice(8, 10))}</span>
@@ -1397,11 +1501,15 @@ function PhoneCalendar({
                     </span>
                     {(() => {
                       const here = bookingsOn(mType.id, d);
+                      const blk = blocksOn(mType.id, d);
                       return (
-                        here.length > 0 && (
+                        here.length + blk.length > 0 && (
                           <span className="flex flex-wrap gap-1">
                             {here.map((b) => (
                               <BookingChip key={b.id} t={t} b={b} today={today} dim={dim(b)} phone />
+                            ))}
+                            {blk.map((label, k) => (
+                              <BlockChip key={k} label={label} />
                             ))}
                           </span>
                         )
@@ -1606,4 +1714,26 @@ function usePressSelect(
       el.removeEventListener("contextmenu", menu);
     };
   }, [ref, view]);
+}
+
+// Design v111: a calendar link's taken dates in the month and phone views.
+function BlockChip({ label }: { label: string }) {
+  return (
+    <span
+      title={label}
+      className="flex w-full items-center truncate rounded px-1 py-0.5 text-start text-[11px] font-semibold text-[#374151]"
+      style={{ background: "repeating-linear-gradient(135deg, #E5E7EB 0 6px, #D1D5DB 6px 8px)" }}
+    >
+      {label}
+    </span>
+  );
+}
+
+// Design v111: a small mark on nights closed on some platforms only.
+function ClosedMark({ label }: { label: string }) {
+  return (
+    <span title={label} aria-label={label} className="absolute bottom-1 end-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#B91C1C] text-[9px] font-bold leading-none text-white">
+      ×
+    </span>
+  );
 }

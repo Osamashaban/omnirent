@@ -77,6 +77,8 @@ export function scopeCalendar(data: CalendarData, access: Scope): CalendarData {
     booked: keep(data.booked),
     notes: keep(data.notes),
     bookings,
+    blocks: ids === null ? data.blocks : data.blocks.filter((b) => typeIds.has(b.unitTypeId)),
+    closures: keep(data.closures),
   };
 }
 
@@ -97,6 +99,7 @@ export function scopeChannels(data: ChannelsData, access: Scope): ChannelsData {
     links: data.links.filter((l) => unitIds.has(l.unitTypeId)),
     future: Object.fromEntries(Object.entries(data.future).filter(([k]) => unitIds.has(k.split("|")[0]))),
     unlisted: data.unlisted.filter((k) => unitIds.has(k.split("|")[0])),
+    ical: data.ical.filter((k) => unitIds.has(k.unitTypeId)),
   };
 }
 

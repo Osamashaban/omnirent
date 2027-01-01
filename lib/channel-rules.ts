@@ -27,6 +27,11 @@ export type AccountView = {
   account: string;
   priceMode: PriceMode;
   pricePct: number;
+  // Design v111: percent or a fixed amount per night, and a longer min stay
+  // on this platform only (0 = none).
+  priceKind: "pct" | "fixed";
+  priceAmount: number;
+  minStay: number;
 };
 
 export type ConnView = {
@@ -44,7 +49,9 @@ export type ConnView = {
 
 export type PropView = { id: string; name: string; published: boolean; currency: string };
 export type RateView = { id: string; name: string; derived: boolean };
-export type UnitView = { id: string; propertyId: string; name: string; count: number; guests: number; rates: RateView[] };
+// price and minStay: the standard rate's (design v111 price examples and the
+// general min stay).
+export type UnitView = { id: string; propertyId: string; name: string; count: number; guests: number; rates: RateView[]; price: number; minStay: number };
 export type PlatformRate = { id: string; title: string; occupancy: number | null };
 export type ListingView = {
   id: string;
@@ -71,6 +78,9 @@ export type LinkView = {
   // login stopped.
   error: { code: "unpublished" | "platform" | "reach" | "paused"; msg: string } | null;
   ratePlans: Record<string, string> | null;
+  // Design v111: this unit type's own price value on the platform (null =
+  // the platform's).
+  priceValue: number | null;
 };
 export type Booking = { code: string; guest: string; arrival: string; departure: string };
 
@@ -357,6 +367,8 @@ export function settingsFor(params: AdapterParam[], fields: Record<string, strin
   const sorted = [...params].filter((p) => p.type !== "hidden").sort((a, b) => a.position - b.position);
   const pick = (name: string) => {
     const n = name.toLowerCase();
+    // Design v111: Hotelbeds contracts picked on "Check and connect".
+    if (/contract/.test(n)) return "contracts";
     if (/pass|secret/.test(n)) return "pw";
     if (/token|api_?key|access/.test(n)) return "tok";
     if (/user|login|email/.test(n)) return "u";
@@ -390,7 +402,7 @@ export function settingsFor(params: AdapterParam[], fields: Record<string, strin
 export function readFields(raw: unknown): Record<string, string> | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const out: Record<string, string> = {};
-  for (const k of ["pid", "u", "pw", "tok", "name"]) {
+  for (const k of ["pid", "u", "pw", "tok", "name", "contracts"]) {
     const v = (raw as Record<string, unknown>)[k];
     if (v === undefined) continue;
     if (typeof v !== "string" || v.length > 200) return null;

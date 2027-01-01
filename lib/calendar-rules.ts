@@ -9,6 +9,8 @@
 // date), so nothing shifts with time zones.
 // ---------------------------------------------------------------------------
 
+import { ownNight } from "./platform-price-rules.ts";
+
 // How far ahead the calendar can be edited: Channex keeps 500 days.
 export const DAYS_AHEAD = 500;
 // Bulk edit: prices can't go below 60% of the unit type's base price, and more
@@ -392,7 +394,13 @@ export type ChannexIds = {
   propertyId: string;
   roomTypes: Record<string, string>; // unit type id -> Channex room type id
   ratePlans: Record<string, string>; // unit type id -> Channex standard rate plan id
+  // Design v111: a platform's own rate plans for one unit type (its own min
+  // stay, or nights closed on that platform only). They follow the standard
+  // plan's price and other rules; only min stay and stop sell are sent.
+  own?: Record<string, OwnPlan[]>;
 };
+
+export type OwnPlan = { plan: string; minStay: number; closed: string[] };
 
 export type RestrictionValue = {
   property_id: string;
@@ -458,7 +466,34 @@ export function buildAri(
       else availability.push(value);
     }
   }
-  return { restrictions, availability };
+  return { restrictions: [...restrictions, ...joinDates(ownRestrictions(ids, sorted))], availability };
+}
+
+// Design v111: min stay and stop sell for the platforms' own rate plans, for
+// the given nights: the night's own values, with the platform's longer min
+// stay and its own closed nights.
+export function ownRestrictions(ids: ChannexIds, nights: { type: CalType; date: string; night: Night }[]): RestrictionValue[] {
+  if (!ids.own) return [];
+  const out: RestrictionValue[] = [];
+  for (const { type, date, night } of nights) {
+    for (const o of ids.own[type.id] ?? []) {
+      const v = ownNight({ minStay: night.minStay, stop: night.stop }, o.minStay, o.closed.includes(date));
+      out.push({ property_id: ids.propertyId, rate_plan_id: o.plan, date_from: date, date_to: date, ...v });
+    }
+  }
+  return out;
+}
+
+// Consecutive dates of one rate plan with the same values become one range.
+export function joinDates(values: RestrictionValue[]): RestrictionValue[] {
+  const sorted = [...values].sort((a, b) => (a.rate_plan_id !== b.rate_plan_id ? (a.rate_plan_id < b.rate_plan_id ? -1 : 1) : a.date_from < b.date_from ? -1 : 1));
+  const out: RestrictionValue[] = [];
+  for (const v of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.rate_plan_id === v.rate_plan_id && sameExceptDates(last, v) && addDays(last.date_to, 1) === v.date_from) last.date_to = v.date_to;
+    else out.push({ ...v });
+  }
+  return out;
 }
 
 function sameExceptDates<T extends { date_from: string; date_to: string }>(a: T, b: T): boolean {

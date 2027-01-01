@@ -3,7 +3,7 @@
 // properties.
 
 import { aptNamesOf } from "./unit-names";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { OPS_TIME_ZONE } from "./dates";
 import { channexConfigured } from "./channex";
@@ -94,6 +94,12 @@ export type CalendarData = {
   failed: number;
   // Saves waiting in the queue (held for a few seconds, then sent together).
   queued: number;
+  // Design v111: dates a calendar link marks as taken (grey "Blocked by …"
+  // bars, no guest and no amount; departure = the day after the last night).
+  blocks: { id: string; unitTypeId: string; arrival: string; departure: string; platform: string }[];
+  // Design v111: nights closed on some platforms only, keyed like overrides,
+  // with the platforms' names.
+  closures: Record<string, { id: string; name: string }[]>;
 };
 
 // "Today" for the calendar is Cairo's date, where brokers work today (an
@@ -250,7 +256,22 @@ export async function loadCalendar(brokerId: string, lang: Lang): Promise<Calend
   }
   for (const b of bookings) if (!platformNames.has(b.platform) && b.platformName !== "-") platformNames.set(b.platform, b.platformName);
   const platforms = [...platformNames].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-  const booked = Object.fromEntries(bookedNights(bookings.map((b) => ({ unitTypeId: b.unitTypeId, arrival: b.arrival, departure: b.departure, status: "new", rooms: b.rooms }))));
+  const typeIds = types.map((t) => t.id);
+  const [blockRows, closureRows] = typeIds.length
+    ? await Promise.all([
+        prisma.icalBlock.findMany({ where: { unitTypeId: { in: typeIds }, end: { gt: new Date(monthStart) } }, orderBy: { start: "asc" }, select: { id: true, unitTypeId: true, start: true, end: true, link: { select: { platform: true } } } }),
+        prisma.channelClosure.findMany({ where: { unitTypeId: { in: typeIds }, date: { gte: new Date(today) } }, select: { unitTypeId: true, platform: true, date: true } }),
+      ])
+    : [[], []];
+  const blocks = blockRows.map((b) => ({ id: b.id, unitTypeId: b.unitTypeId, arrival: b.start.toISOString().slice(0, 10), departure: b.end.toISOString().slice(0, 10), platform: b.link.platform }));
+  const closures: Record<string, { id: string; name: string }[]> = {};
+  for (const c of closureRows) (closures[overrideKey(c.unitTypeId, c.date.toISOString().slice(0, 10))] ??= []).push({ id: c.platform, name: platformById(c.platform)?.name ?? c.platform });
+  const booked = Object.fromEntries(
+    bookedNights([
+      ...bookings.map((b) => ({ unitTypeId: b.unitTypeId, arrival: b.arrival, departure: b.departure, status: "new", rooms: b.rooms })),
+      ...blocks.map((b) => ({ unitTypeId: b.unitTypeId, arrival: b.arrival, departure: b.departure, status: "new", rooms: 1 })),
+    ]),
+  );
   return {
     today,
     properties: props
@@ -271,6 +292,8 @@ export async function loadCalendar(brokerId: string, lang: Lang): Promise<Calend
     platforms,
     failed,
     queued,
+    blocks,
+    closures,
   };
 }
 
@@ -282,7 +305,10 @@ export async function bookedLookup(typeIds: string[], from: string, to: string):
     where: { unitTypeId: { in: typeIds }, status: { not: "cancelled" }, arrival: { lte: new Date(to) }, departure: { gt: new Date(from) } },
     select: { unitTypeId: true, arrival: true, departure: true, rooms: true },
   });
-  const map = bookedNights(rows.map((r) => ({ unitTypeId: r.unitTypeId, arrival: r.arrival.toISOString().slice(0, 10), departure: r.departure.toISOString().slice(0, 10), status: "new", rooms: r.rooms })));
+  const map = bookedNights([
+    ...rows.map((r) => ({ unitTypeId: r.unitTypeId, arrival: r.arrival.toISOString().slice(0, 10), departure: r.departure.toISOString().slice(0, 10), status: "new", rooms: r.rooms })),
+    ...(await icalTaken(prisma, typeIds, from, to)),
+  ]);
   return (typeId, date) => map.get(overrideKey(typeId, date)) ?? 0;
 }
 
@@ -473,6 +499,27 @@ async function channexIds(tx: Tx, propertyIds: string[]): Promise<Map<string, Ch
     }
     out.set(p.id, ids);
   }
+  // Design v111: the platforms' own rate plans (own min stay or closed nights).
+  const links = await tx.channelLink.findMany({
+    where: { syncOn: true, ownPlans: { not: Prisma.DbNull }, unitType: { propertyId: { in: [...out.keys()] } } },
+    select: { unitTypeId: true, platform: true, ownPlans: true, unitType: { select: { propertyId: true, property: { select: { brokerId: true } } } } },
+  });
+  if (links.length) {
+    const today = new Date().toISOString().slice(0, 10);
+    const [accounts, closures] = await Promise.all([
+      tx.channelAccount.findMany({ where: { brokerId: { in: [...new Set(links.map((l) => l.unitType.property.brokerId))] }, platform: { in: [...new Set(links.map((l) => l.platform))] } }, select: { brokerId: true, platform: true, minStay: true } }),
+      tx.channelClosure.findMany({ where: { unitTypeId: { in: links.map((l) => l.unitTypeId) }, date: { gte: new Date(today) } }, select: { unitTypeId: true, platform: true, date: true } }),
+    ]);
+    for (const l of links) {
+      const ids = out.get(l.unitType.propertyId);
+      const plans = Object.values((l.ownPlans ?? {}) as Record<string, string>).filter((x) => typeof x === "string");
+      if (!ids || !plans.length) continue;
+      const minStay = accounts.find((a) => a.brokerId === l.unitType.property.brokerId && a.platform === l.platform)?.minStay ?? 0;
+      const closed = closures.filter((c) => c.unitTypeId === l.unitTypeId && c.platform === l.platform).map((c) => c.date.toISOString().slice(0, 10));
+      ids.own ??= {};
+      (ids.own[l.unitTypeId] ??= []).push(...plans.map((plan) => ({ plan, minStay, closed })));
+    }
+  }
   return out;
 }
 
@@ -507,6 +554,15 @@ export async function calendarAri(propertyId: string, from: string, to: string):
   return buildAri(ids, nights);
 }
 
+// Design v111: min stay and stop sell for some of a platform's own rate
+// plans, from `from` to `to`. Sent when the plans are made (the plans are new
+// to Channex) and, for the chosen nights only, when nights are closed on some
+// platforms or opened again. Never on a timer.
+export async function ownPlanValues(propertyId: string, plans: string[], from: string, to: string) {
+  const mine = new Set(plans);
+  return (await calendarAri(propertyId, from, to)).restrictions.filter((r) => mine.has(r.rate_plan_id));
+}
+
 // The other unit types of the same properties that are linked (whole
 // apartment and its rooms), whose bookings close each other's nights.
 async function linkedTypes(tx: Tx | typeof prisma, list: { id: string; propertyId: string; link: CalType["link"] }[]): Promise<CalType[]> {
@@ -534,9 +590,50 @@ async function bookedMap(tx: Tx | typeof prisma, nights: { type: { id: string };
     },
     select: { unitTypeId: true, arrival: true, departure: true, status: true, rooms: true },
   });
-  return bookedNights(
-    rows.map((r) => ({ ...r, arrival: r.arrival.toISOString().slice(0, 10), departure: r.departure.toISOString().slice(0, 10) })),
-  );
+  return bookedNights([
+    ...rows.map((r) => ({ ...r, arrival: r.arrival.toISOString().slice(0, 10), departure: r.departure.toISOString().slice(0, 10) })),
+    ...(await icalTaken(tx, [...new Set(nights.map((n) => n.type.id))], dates[0], dates[dates.length - 1])),
+  ]);
+}
+
+// Design v111: nights a calendar link marks as taken count as one unit
+// booked each, so they close on every connected platform. `skipLink` leaves
+// out one link's own nights (its export must not send them back to it).
+async function icalTaken(tx: Tx | typeof prisma, typeIds: string[], from: string, to: string, skipLink?: string) {
+  if (!typeIds.length) return [];
+  const rows = await tx.icalBlock.findMany({
+    where: { unitTypeId: { in: typeIds }, start: { lte: new Date(to) }, end: { gt: new Date(from) }, ...(skipLink ? { NOT: { linkId: skipLink } } : {}) },
+    select: { unitTypeId: true, start: true, end: true },
+  });
+  return rows.map((r) => ({ unitTypeId: r.unitTypeId, arrival: r.start.toISOString().slice(0, 10), departure: r.end.toISOString().slice(0, 10), status: "new", rooms: 1 }));
+}
+
+// Design v111: the nights of one unit type nothing more can be sold on
+// (every unit booked, blocked, stopped or closed by a linked booking), for
+// the Omnirent calendar link. `skipLink` leaves out that link's own nights.
+export async function takenNights(unitTypeId: string, from: string, to: string, skipLink?: string): Promise<string[]> {
+  const row = await prisma.unitType.findUnique({ where: { id: unitTypeId }, include: typeInclude });
+  const type = row ? toCalType(row) : null;
+  if (!type) return [];
+  const types = [type, ...(await linkedTypes(prisma, [type]))];
+  const ids = types.map((t) => t.id);
+  const [days, rows, ical] = await Promise.all([
+    prisma.calendarDay.findMany({ where: { unitTypeId, date: { gte: new Date(from), lte: new Date(to) } } }),
+    prisma.channelBooking.findMany({
+      where: { unitTypeId: { in: ids }, status: { not: "cancelled" }, arrival: { lte: new Date(to) }, departure: { gt: new Date(from) } },
+      select: { unitTypeId: true, arrival: true, departure: true, rooms: true },
+    }),
+    icalTaken(prisma, ids, from, to, skipLink),
+  ]);
+  const stored = new Map(days.map((d) => [d.date.toISOString().slice(0, 10), rowToOverride(d)]));
+  const booked = bookedNights([
+    ...rows.map((r) => ({ unitTypeId: r.unitTypeId, arrival: r.arrival.toISOString().slice(0, 10), departure: r.departure.toISOString().slice(0, 10), status: "new", rooms: r.rooms })),
+    ...ical,
+  ]);
+  return dateRange(from, to).filter((date) => {
+    const night = nightOf(type, date, stored.get(date), booked.get(overrideKey(type.id, date)) ?? 0, linkedClosed(type, types, (id) => booked.get(overrideKey(id, date)) ?? 0));
+    return night.left === 0;
+  });
 }
 
 // The calendar price of each night of one unit type, from `from` up to (not

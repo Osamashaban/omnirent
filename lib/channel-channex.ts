@@ -368,3 +368,40 @@ export async function ensureWebhook(callbackUrl: string, secret: string): Promis
     await channex("PUT", `/webhooks/${existing.id}`, { webhook });
   webhookChecked = true;
 }
+
+// Design v111: a platform's own rate plans.
+export async function createRatePlan(body: Record<string, unknown>): Promise<string> {
+  return answerId(await channex("POST", "/rate_plans", { rate_plan: body }));
+}
+
+export async function deleteRatePlan(id: string): Promise<void> {
+  await channex("DELETE", `/rate_plans/${id}`).catch((e) => {
+    if (!(e instanceof ChannexError && e.status === 404)) throw e;
+  });
+}
+
+// Design v111 "Check and connect": the test and the connection details as the
+// platform answered them, so the screen can show what's on and its words.
+export async function checkRaw(code: string, settings: Record<string, unknown>): Promise<{ passed: boolean; reached: boolean; body: unknown; details: unknown }> {
+  let passed = false;
+  let reached = true;
+  let body: unknown = null;
+  try {
+    const answer = await channex("POST", "/channels/test_connection", { channel: code, settings });
+    body = answer.body;
+    passed = testPassed(answer.body);
+  } catch (e) {
+    if (!(e instanceof ChannexError)) throw e;
+    body = e.body;
+    reached = e.status >= 400 && e.status < 500;
+  }
+  let details: unknown = null;
+  if (passed) {
+    try {
+      details = (await channex("POST", "/channels/connection_details", { channel: code, settings })).body;
+    } catch {
+      details = null;
+    }
+  }
+  return { passed, reached, body, details };
+}

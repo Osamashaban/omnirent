@@ -9,12 +9,12 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { linksInScope, may, notAllowed, scopeOf, unitTypesInScope } from "@/lib/team-access";
+import { linksInScope, may, notAllowed, propertyInScope, scopeOf, unitTypesInScope } from "@/lib/team-access";
 import { getCurrentBroker, type CurrentBroker } from "@/lib/broker-auth";
 import { isRowId } from "@/lib/action-args";
 import { getLang } from "@/lib/lang";
 import { isPropertyLevel, platformById, type Platform } from "@/lib/channel-catalog";
-import { checkMarkup, readFields } from "@/lib/channel-rules";
+import { readFields } from "@/lib/channel-rules";
 import {
   airbnbStart,
   askForHelp,
@@ -27,6 +27,9 @@ import {
   loadChannels,
   pullAirbnb,
   saveMarkup,
+  generalMinStay,
+  checkProperty,
+  type CheckView,
   saveRatePlans,
   startLink,
   stopLink,
@@ -35,6 +38,10 @@ import {
   type ConnectResult,
   type SyncOutcome,
 } from "@/lib/channel-data";
+import { createLinks, removeLink, saveImportUrl } from "@/lib/ical-data";
+import { cleanName } from "@/lib/ical-rules";
+import { CHECK_PLATFORMS } from "@/lib/connect-check-rules";
+import { readPriceInput, type PriceErrors } from "@/lib/platform-price-rules";
 
 type Fail = { ok: false; error: "signedOut" | "failed" | "noRole" };
 const signedOut: Fail = { ok: false, error: "signedOut" };
@@ -197,14 +204,27 @@ export async function setSyncing(input: { linkIds: unknown; on: unknown }): Prom
 // ---------------------------------------------------------------------------
 // Manage
 
-export async function savePrice(input: { platform: unknown; mode: unknown; pct: unknown }): Promise<{ ok: true; data: ChannelsData } | Fail> {
+// Design v111: the platform's price (same, or higher or lower by a percent
+// or a fixed amount), a value per unit type, and its own min stay.
+export async function savePrice(input: {
+  platform: unknown;
+  mode: unknown;
+  kind: unknown;
+  value: unknown;
+  types: unknown;
+  minStay: unknown;
+}): Promise<{ ok: true; data: ChannelsData } | { ok: false; error: "invalid"; errors: PriceErrors } | Fail> {
   const current = await getCurrentBroker();
   if (!current) return signedOut;
   if (!may(current, "chan") || !current.access.seesMoney) return notAllowed;
   const p = platformOf(input?.platform);
-  const m = checkMarkup(input?.mode, input?.pct);
-  if (!p || !m || p.how === "na") return failed;
-  await saveMarkup(current.broker.id, p.id, m.mode, m.pct);
+  if (!p || p.how === "na") return failed;
+  const { typeIds, general } = await generalMinStay(current.broker.id, p.id);
+  const inScope = [];
+  for (const id of typeIds) if (await unitTypesInScope(current, [id])) inScope.push(id);
+  const read = readPriceInput(input, inScope, general);
+  if (!read.ok) return { ok: false, error: "invalid", errors: read.errors };
+  await saveMarkup(current.broker.id, p.id, read.input, inScope);
   return { ok: true, data: await fresh(current) };
 }
 
@@ -248,5 +268,62 @@ export async function dismissIssue(input: { id: unknown }): Promise<{ ok: true; 
   if (!may(current, "chan")) return notAllowed;
   if (!isRowId(input?.id)) return failed;
   await prisma.channelIssue.updateMany({ where: { id: input.id, brokerId: current.broker.id, dismissedAt: null }, data: { dismissedAt: new Date() } });
+  return { ok: true, data: await fresh(current) };
+}
+
+// ---------------------------------------------------------------------------
+// Check and connect (design v111): what the platform says, before connecting.
+
+export async function checkConnection(input: { platform: unknown; propertyId: unknown; fields: unknown }): Promise<{ ok: true; check: CheckView } | Fail> {
+  const current = await getCurrentBroker();
+  if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
+  const p = platformOf(input?.platform);
+  const fields = readFields(input?.fields ?? {});
+  if (!p || !fields || !isPropertyLevel(p) || !(CHECK_PLATFORMS as readonly string[]).includes(p.id) || !isRowId(input.propertyId)) return failed;
+  if (!propertyInScope(current, input.propertyId)) return notAllowed;
+  const check = await checkProperty({ brokerId: current.broker.id, platform: p, propertyId: input.propertyId, fields });
+  return { ok: true, check };
+}
+
+// ---------------------------------------------------------------------------
+// Calendar links (design v111)
+
+export async function addCalendarLinks(input: { platform: unknown; unitTypeIds: unknown }): Promise<{ ok: true; n: number; data: ChannelsData } | Fail> {
+  const current = await getCurrentBroker();
+  if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
+  const name = cleanName(input?.platform);
+  const ids = readIds(input?.unitTypeIds, 200);
+  if (!name || !ids?.length) return failed;
+  if (!(await unitTypesInScope(current, ids))) return notAllowed;
+  const n = await createLinks(current.broker.id, name, ids);
+  return { ok: true, n, data: await fresh(current) };
+}
+
+async function calendarLinkInScope(current: CurrentBroker, id: unknown): Promise<string | null> {
+  if (!isRowId(id)) return null;
+  const link = await prisma.icalLink.findFirst({ where: { id, brokerId: current.broker.id }, select: { id: true, unitTypeId: true } });
+  if (!link || !(await unitTypesInScope(current, [link.unitTypeId]))) return null;
+  return link.id;
+}
+
+export async function setCalendarLink(input: { id: unknown; url: unknown }): Promise<{ ok: true; result: "ok" | "bad" | "cleared" | "invalid" | "missing"; data: ChannelsData } | Fail> {
+  const current = await getCurrentBroker();
+  if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
+  const id = await calendarLinkInScope(current, input?.id);
+  if (!id || typeof input?.url !== "string" || input.url.length > 1000) return failed;
+  const result = await saveImportUrl(current.broker.id, id, input.url);
+  return { ok: true, result, data: await fresh(current) };
+}
+
+export async function removeCalendarLink(input: { id: unknown }): Promise<{ ok: true; data: ChannelsData } | Fail> {
+  const current = await getCurrentBroker();
+  if (!current) return signedOut;
+  if (!may(current, "chan")) return notAllowed;
+  const id = await calendarLinkInScope(current, input?.id);
+  if (!id) return failed;
+  await removeLink(current.broker.id, id);
   return { ok: true, data: await fresh(current) };
 }

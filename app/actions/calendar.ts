@@ -13,6 +13,8 @@ import { getCurrentBroker } from "@/lib/broker-auth";
 import { isFlag, isRowId } from "@/lib/action-args";
 import { bookedLookup, brokerTypes, calendarToday, restoreNights, saveNights, saveNotes, type BeforeRow } from "@/lib/calendar-data";
 import { retryFailed, sendAfterHold } from "@/lib/ari-queue";
+import { setClosures, syncingPlatforms } from "@/lib/channel-data";
+import { checkClosePick } from "@/lib/platform-price-rules";
 import {
   BLOCK_REASONS,
   UNDO_GRACE_SECONDS,
@@ -172,4 +174,33 @@ export async function saveCalendarNote(input: { typeIds: unknown; from: unknown;
   } catch {
     return { ok: false, error: "failed" };
   }
+}
+
+// Design v111: close these nights on some platforms only, or open them again
+// on every platform (`platforms` empty). At least one platform, and not every
+// one the unit types sync with (that's "Close dates").
+export async function closeOnPlatforms(input: { typeIds: unknown; from: unknown; to: unknown; platforms: unknown }): Promise<{ ok: true; done: number } | { ok: false; error: "signedOut" | "failed" | "noRole" | "none" | "all" }> {
+  const current = await getCurrentBroker();
+  if (!current) return { ok: false, error: "signedOut" };
+  if (!may(current, "cal") || !may(current, "chan") || !(await unitTypesInScope(current, input?.typeIds))) return notAllowed;
+  const typeIds = readIds(input?.typeIds);
+  const today = calendarToday();
+  const from = input?.from;
+  const to = input?.to;
+  if (!typeIds?.length || !isIsoDate(from) || !isIsoDate(to) || from > to || from < today || to > lastEditable(today)) return { ok: false, error: "failed" };
+  const owned = await prisma.unitType.count({ where: { id: { in: typeIds }, property: { brokerId: current.broker.id, archivedAt: null } } });
+  if (owned !== typeIds.length) return { ok: false, error: "failed" };
+  const raw = Array.isArray(input?.platforms) ? (input.platforms as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 100) : null;
+  if (!raw) return { ok: false, error: "failed" };
+  const dates = dateRange(from, to);
+  if (raw.length) {
+    const connected = await syncingPlatforms(current.broker.id, typeIds);
+    const bad = checkClosePick(raw, connected);
+    if (bad) return { ok: false, error: bad.all ? "all" : "none" };
+    await setClosures(current.broker.id, typeIds, dates, raw.filter((p) => connected.includes(p)));
+  } else {
+    await setClosures(current.broker.id, typeIds, dates, []);
+  }
+  revalidatePath("/broker/calendar");
+  return { ok: true, done: dates.length };
 }
